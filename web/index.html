@@ -494,6 +494,70 @@
       .fcheck .fc-head {
         font-weight: 700;
       }
+      /* compact box in the form: fixed height (head + 2 lines), details in the right panel */
+      #fcheck .fc-top {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      #fcheck .fc-top {
+        height: 30px;
+      }
+      #fcheck .fc-top .fc-head {
+        flex: 1;
+        min-width: 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      #fcheck .fc-more {
+        margin: 0;
+        flex: none;
+      }
+      #fcheck .fc-line {
+        margin-top: 4px;
+        font-size: 14px;
+        height: 1.6em;
+        line-height: 1.6em;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      #fcheck .fc-line.err {
+        color: var(--err);
+      }
+      #fcheck .fc-line.warn {
+        color: var(--warn);
+      }
+      .fc-detail {
+        position: fixed;
+        top: 12px;
+        right: 12px;
+        bottom: 12px;
+        width: min(480px, calc(100vw - 24px));
+        z-index: 35;
+        display: flex;
+        flex-direction: column;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        box-shadow: -12px 0 40px rgba(0, 0, 0, 0.22);
+        animation: iv-in 0.16s ease-out;
+      }
+      .fc-detail-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 12px 14px;
+        border-bottom: 1px solid var(--line);
+      }
+      .fc-detail #fcDetailBody {
+        flex: 1;
+        overflow: auto;
+        margin: 0;
+        border: 0;
+        border-radius: 0 0 14px 14px;
+      }
       .fcheck .fc-head.ok {
         color: var(--ok);
       }
@@ -1380,6 +1444,10 @@
         }
       }
       /* left half: the request image (the passport images open on the right) */
+      /* "Ảnh yêu cầu ban đầu" of the start form: half the usual width */
+      .imgview.half {
+        width: clamp(320px, 26vw, 500px);
+      }
       .imgview.left {
         right: auto;
         left: 12px;
@@ -1873,6 +1941,14 @@
             <div class="hint drop-change">bấm để đổi thư mục · × để bỏ</div>
           </div>
           <div id="fcheck" class="fcheck hidden" aria-live="polite"></div>
+          <!-- full folder check: fixed on the right, over the page (the form below does not move) -->
+          <aside id="fcDetail" class="fc-detail hidden" role="dialog" aria-label="Chi tiết kiểm tra thư mục">
+            <div class="fc-detail-head">
+              <b>Kiểm tra thư mục</b>
+              <button id="fcDetailClose" class="secondary mini" type="button">Đóng</button>
+            </div>
+            <div id="fcDetailBody" class="fcheck"></div>
+          </aside>
           <input
             id="dir"
             type="file"
@@ -3027,6 +3103,7 @@
         const box = $("fcheck");
         if (!picked.length || !window.FileCheck) {
           box.classList.add("hidden");
+          setFcDetail(false);
           return null;
         }
         const r = FileCheck.checkFolder(
@@ -3068,17 +3145,41 @@
             return `<div${tip}><b>${esc(g.label)} (${g.files.length})</b>${list}${note}</div>`;
           })
           .join("");
-        box.innerHTML =
+        // right panel: everything (groups, every error / warning, Đổi tên)
+        $("fcDetailBody").innerHTML =
           head +
           (sum ? `<div class="fc-sum">${sum}</div>` : "") +
           (folder.length || files.length ? `<ul>${[...folder, ...files].join("")}</ul>` : "") +
           (files.length
             ? `<div class="hint" style="margin-top:6px">${okCount} file khác ổn. "Đổi tên" chỉ đổi tên khi tải lên, file trên máy giữ nguyên.</div>`
             : "");
+        // box in the form: fixed height — head + "Xem chi tiết", file count per group, the first problem
+        const counts = (r.summary || []).map((g) => `${esc(g.label)} ${g.files.length}`).join(" · ");
+        const first =
+          [...r.folder, ...r.files.flatMap((f) => f.issues.map((i) => ({ ...i, msg: `${f.rel}: ${i.msg}` })))]
+            .filter((i) => i.level === "err" || i.level === "warn")
+            .sort((a, b) => FC_ORDER[a.level] - FC_ORDER[b.level])[0];
+        box.innerHTML =
+          `<div class="fc-top">${head}<button type="button" class="secondary mini fc-more">Xem chi tiết ›</button></div>` +
+          `<div class="fc-line hint" title="${esc(counts)}">${counts || "&nbsp;"}</div>` +
+          `<div class="fc-line ${first ? first.level : "hint"}" title="${esc(first ? first.msg : "")}">${
+            first ? `${FC_ICON[first.level]} ${esc(first.msg)}` : "Không có lỗi hay cảnh báo."
+          }</div>`;
         box.classList.remove("hidden");
         return r;
       }
+      function setFcDetail(open) {
+        $("fcDetail").classList.toggle("hidden", !open);
+      }
       $("fcheck").addEventListener("click", (e) => {
+        if (e.target.closest(".fc-more")) setFcDetail(true);
+      });
+      $("fcDetailClose").onclick = () => setFcDetail(false);
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && !$("fcDetail").classList.contains("hidden") && $("imgView").classList.contains("hidden"))
+          setFcDetail(false);
+      });
+      $("fcDetailBody").addEventListener("click", (e) => {
         const b = e.target.closest(".fc-fix");
         const x = b && picked[Number(b.dataset.i)];
         if (!x) return;
@@ -3336,7 +3437,7 @@
         if (e.target.closest("#reqRemove")) return;
         // the image itself: show it big (the drop around it still picks another image)
         if (e.target.closest("#reqImg") && reqUrl) {
-          openImgView(reqUrl, "Ảnh yêu cầu ban đầu");
+          openImgView(reqUrl, "Ảnh yêu cầu ban đầu", "half");
           return;
         }
         $("reqFile").click();
@@ -3410,7 +3511,7 @@
           ) {
             const fc = runFileCheck();
             if (fc && fc.errors && FC_BLOCK_ERRORS) {
-              $("fcheck").scrollIntoView({ behavior: "smooth", block: "center" });
+              setFcDetail(true);
               throw new Error(
                 `Thư mục còn ${fc.errors} lỗi (❌ trong khung kiểm tra dưới ô thư mục) — sửa rồi Gửi lại`,
               );
@@ -3434,7 +3535,7 @@
                 cancelText: "Xem lại",
               }))
             ) {
-              $("fcheck").scrollIntoView({ behavior: "smooth", block: "center" });
+              setFcDetail(true);
               throw new Error("Đã dừng để xem lại thư mục (khung kiểm tra dưới ô thư mục)");
             }
             b.textContent = "Đang tải lên…";
@@ -5108,6 +5209,7 @@
       function openImgView(url, title, side) {
         Object.assign(iv, { scale: 1, rot: 0, fit: true });
         $("imgView").classList.toggle("left", side === "left");
+        $("imgView").classList.toggle("half", side === "half");
         $("ivTitle").textContent = title;
         $("ivImg").onload = ivLayout;
         $("ivImg").src = url;
