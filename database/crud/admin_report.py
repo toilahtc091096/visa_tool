@@ -264,33 +264,44 @@ PROFIT_OLD_PRICE = {"revenue": 20, "cost": 14}
 PROFIT_NEW_COST = 15
 PROFIT_NEW_REVENUE_BY_HOUSE = {"HAI": 25}
 PROFIT_NEW_REVENUE_DEFAULT = 30
+# Records made by ADMIN (staff_code): cost 7k lower, so 7k more profit (any month).
+PROFIT_ADMIN_STAFF = "ADMIN"
+PROFIT_ADMIN_SAVING = 7
 
 
-def profit_price(month: date, house: str) -> dict[str, int]:
-    """Revenue and cost (k) of one record created in ``month`` (any day of it) by ``house``."""
+def profit_price(month: date, house: str, by_admin: bool = False) -> dict[str, int]:
+    """Revenue and cost (k) of one record created in ``month`` (any day of it) by
+    ``house``; ``by_admin``: made by ADMIN (cost PROFIT_ADMIN_SAVING lower)."""
     if month < PROFIT_NEW_PRICE_FROM:
-        return dict(PROFIT_OLD_PRICE)
-    revenue = PROFIT_NEW_REVENUE_BY_HOUSE.get(str(house or "").upper(), PROFIT_NEW_REVENUE_DEFAULT)
-    return {"revenue": revenue, "cost": PROFIT_NEW_COST}
+        price = dict(PROFIT_OLD_PRICE)
+    else:
+        revenue = PROFIT_NEW_REVENUE_BY_HOUSE.get(str(house or "").upper(), PROFIT_NEW_REVENUE_DEFAULT)
+        price = {"revenue": revenue, "cost": PROFIT_NEW_COST}
+    if by_admin:
+        price["cost"] -= PROFIT_ADMIN_SAVING
+    return price
 
 
 def profit_summary(filters: dict[str, Any]) -> dict[str, Any]:
-    """Records per (month, house) with revenue, cost and profit (k); every record counts."""
+    """Records per (month, house, made by ADMIN or not) with revenue, cost and
+    profit (k); every record counts."""
     where, params = build_filters({k: filters.get(k) for k in ("date_from", "date_to", "house")})
     rows = _fetch_all(
         f"""SELECT date_trunc('month', vr.created_at AT TIME ZONE %s)::date AS month,
-                   vr.house AS house, COUNT(*) AS n
+                   vr.house AS house, (UPPER(vr.staff_code) = %s) AS by_admin, COUNT(*) AS n
             FROM visa_registrations vr {where}
-            GROUP BY 1, 2 ORDER BY 1 DESC, 2""",
-        [_tz(), *params],
+            GROUP BY 1, 2, 3 ORDER BY 1 DESC, 2, 3""",
+        [_tz(), PROFIT_ADMIN_STAFF, *params],
     )
     out, total = [], {"n": 0, "revenue": 0, "cost": 0, "profit": 0}
     for r in rows:
         n = int(r["n"])
-        price = profit_price(r["month"], r["house"])
+        by_admin = bool(r.get("by_admin"))
+        price = profit_price(r["month"], r["house"], by_admin)
         row = {
             "month": r["month"].strftime("%Y-%m"),
             "house": r["house"] or "",
+            "by_admin": by_admin,
             "n": n,
             "price_revenue": price["revenue"],
             "price_cost": price["cost"],
@@ -311,5 +322,6 @@ def profit_summary(filters: dict[str, Any]) -> dict[str, Any]:
             "new_cost": PROFIT_NEW_COST,
             "new_revenue_by_house": PROFIT_NEW_REVENUE_BY_HOUSE,
             "new_revenue_default": PROFIT_NEW_REVENUE_DEFAULT,
+            "admin_saving": PROFIT_ADMIN_SAVING,
         },
     }

@@ -3892,6 +3892,7 @@
             <li>Hồ sơ tạo <b>trước ${since}</b>: thu <b>${kMoney(old.revenue)}</b>, chi phí <b>${kMoney(old.cost)}</b> → lãi <b>${kMoney(old.revenue - old.cost)}</b> / bộ (mọi nhà).</li>
             <li>Hồ sơ tạo <b>từ ${since}</b>: chi phí <b>${kMoney(rules.new_cost)}</b>; thu ${byHouse}, các nhà còn lại <b>${kMoney(rules.new_revenue_default)}</b>
               → lãi ${Object.entries(rules.new_revenue_by_house || {}).map(([h, v]) => `nhà ${esc(h)} <b>${kMoney(v - rules.new_cost)}</b>`).join(", ")}, nhà khác <b>${kMoney(rules.new_revenue_default - rules.new_cost)}</b> / bộ.</li>
+            <li>Hồ sơ do <b>ADMIN</b> tự làm: chi phí mỗi bộ <b>bớt ${kMoney(rules.admin_saving)}</b> → lãi <b>thêm ${kMoney(rules.admin_saving)}</b> / bộ (mọi tháng, mọi nhà).</li>
             <li><b>Doanh thu</b> = số bộ × giá thu. <b>Chi phí</b> = số bộ × chi phí. <b>Lãi</b> = doanh thu − chi phí.</li>
           </ul>`;
       }
@@ -3909,16 +3910,16 @@
         $("pHow").innerHTML = profitHow(d.rules);
         const money = (n) => `<td class="num${n < 0 ? " loss" : n ? "" : " zero"}">${kMoney(n)}</td>`;
         $("pTable").innerHTML = d.rows.length
-          ? `<tr><th>Tháng</th><th>Nhà</th><th class="num">Số bộ</th><th class="num">Thu / bộ</th><th class="num">Chi / bộ</th><th class="num">Lãi / bộ</th><th class="num">Doanh thu</th><th class="num">Chi phí</th><th class="num">Lãi</th></tr>` +
+          ? `<tr><th>Tháng</th><th>Nhà</th><th>Người làm</th><th class="num">Số bộ</th><th class="num">Thu / bộ</th><th class="num">Chi / bộ</th><th class="num">Lãi / bộ</th><th class="num">Doanh thu</th><th class="num">Chi phí</th><th class="num">Lãi</th></tr>` +
             d.rows
               .map(
                 (r) =>
-                  `<tr><td>${monthLabel(r.month)}</td><td>${esc(r.house || "?")}</td>${cell(r.n)}` +
+                  `<tr><td>${monthLabel(r.month)}</td><td>${esc(r.house || "?")}</td><td>${r.by_admin ? "<b>ADMIN</b>" : "Nhân viên"}</td>${cell(r.n)}` +
                   `<td class="num">${kMoney(r.price_revenue)}</td><td class="num">${kMoney(r.price_cost)}</td><td class="num">${kMoney(r.price_profit)}</td>` +
                   `${money(r.revenue)}${money(r.cost)}${money(r.profit)}</tr>`,
               )
               .join("") +
-            `<tr class="total"><td>Tổng</td><td></td>${cell(t.n)}<td></td><td></td><td></td>${money(t.revenue)}${money(t.cost)}${money(t.profit)}</tr>`
+            `<tr class="total"><td>Tổng</td><td></td><td></td>${cell(t.n)}<td></td><td></td><td></td>${money(t.revenue)}${money(t.cost)}${money(t.profit)}</tr>`
           : '<tr><td class="hint">Không có hồ sơ nào trong khoảng này</td></tr>';
       }
 
