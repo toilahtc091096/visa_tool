@@ -590,6 +590,95 @@
           padding-top: 16px;
         }
       }
+      /* "Ảnh yêu cầu ban đầu" of the start form: fixed on the left, vertically centred.
+         Narrow (default): small tab on the left edge + panel that opens beside it.
+         Wide (room for 360px left of the 880px form): the panel is always shown, no tab. */
+      .req-dock {
+        position: fixed;
+        left: 0;
+        top: 50%;
+        transform: translateY(-50%);
+        z-index: 30;
+      }
+      .req-tab {
+        margin: 0;
+        width: 58px;
+        height: 58px;
+        padding: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        border: 1px solid var(--line);
+        border-left: 0;
+        border-radius: 0 10px 10px 0;
+        background: var(--card);
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15);
+        font-size: 26px;
+      }
+      .req-tab img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+      .req-dock.open .req-tab,
+      .req-dock .req-tab:hover {
+        border-color: var(--accent);
+      }
+      .req-panel {
+        display: none;
+        position: absolute;
+        left: 66px;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 360px;
+        max-width: calc(100vw - 78px);
+        max-height: 92vh;
+        overflow: auto;
+        padding: 14px;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        box-shadow: 0 8px 28px rgba(0, 0, 0, 0.22);
+      }
+      .req-dock.open .req-panel {
+        display: block;
+      }
+      .req-close {
+        float: right;
+      }
+      .req-panel .req-label {
+        padding-right: 64px;
+      }
+      .req-panel .drop {
+        min-height: 0;
+        padding: 22px 14px;
+      }
+      .req-panel .req-preview img {
+        max-height: 70vh;
+        cursor: zoom-in;
+      }
+      @media (min-width: 1640px) {
+        .req-dock {
+          left: calc(50vw - 804px);
+          width: 360px;
+        }
+        .req-tab,
+        .req-close {
+          display: none !important;
+        }
+        .req-panel {
+          display: block;
+          position: static;
+          transform: none;
+          width: 360px;
+          max-width: none;
+          box-shadow: none;
+        }
+        .req-panel .req-label {
+          padding-right: 0;
+        }
+      }
       /* "Ảnh yêu cầu ban đầu": start form (paste / drop / pick) and curl tab (between Đọc curl and the JSON) */
       .req-drop {
         padding: 14px;
@@ -1712,39 +1801,58 @@
               <span class="spin-icon" aria-hidden="true">↻</span> Làm mới
             </button>
           </div>
-          <!-- the request comes first: everything below is filled from it -->
-          <label style="margin-top: 0"
-            >Ảnh yêu cầu ban đầu
-            <span class="hint"
-              >không bắt buộc — ảnh chụp tin nhắn yêu cầu, hiện lại ở tab Chạy
-              curl để người làm theo dõi</span
-            ></label
-          >
-          <div
-            id="reqDrop"
-            class="drop req-drop"
-            tabindex="0"
-            role="button"
-            aria-label="Dán, kéo thả hoặc bấm để chọn ảnh yêu cầu"
-          >
-            <button id="reqRemove" class="drop-x" type="button" title="Bỏ ảnh yêu cầu" aria-label="Bỏ ảnh yêu cầu">×</button>
-            <div id="reqEmpty">
-              <div class="drop-icon" aria-hidden="true">🖼️</div>
-              <div class="drop-title">
-                Dán ảnh (Ctrl+V) hoặc kéo thả vào đây
+          <!-- "Ảnh yêu cầu ban đầu": fixed on the left of the form, vertically centred (stays while the form scrolls).
+               Wide screen: always open, 360px. Narrow: a small tab on the left edge, click to open / close the panel. -->
+          <aside id="reqDock" class="req-dock">
+            <button
+              id="reqTab"
+              class="req-tab"
+              type="button"
+              title="Ảnh yêu cầu ban đầu — bấm để mở / đóng"
+              aria-controls="reqPanel"
+              aria-expanded="false"
+            >
+              <img id="reqThumb" class="hidden" alt="" />
+              <span id="reqTabIcon" aria-hidden="true">🖼️</span>
+            </button>
+            <div id="reqPanel" class="req-panel">
+              <button id="reqPanelClose" class="secondary mini req-close" type="button">Đóng</button>
+            <!-- the request comes first: everything below is filled from it -->
+            <label style="margin-top: 0" class="req-label"
+              >Ảnh yêu cầu ban đầu
+              <span class="hint"
+                >không bắt buộc — ảnh chụp tin nhắn yêu cầu, hiện lại ở tab Chạy
+                curl để người làm theo dõi</span
+              ></label
+            >
+            <div
+              id="reqDrop"
+              class="drop req-drop"
+              tabindex="0"
+              role="button"
+              aria-label="Dán, kéo thả hoặc bấm để chọn ảnh yêu cầu"
+            >
+              <button id="reqRemove" class="drop-x" type="button" title="Bỏ ảnh yêu cầu" aria-label="Bỏ ảnh yêu cầu">×</button>
+              <div id="reqEmpty">
+                <div class="drop-icon" aria-hidden="true">🖼️</div>
+                <div class="drop-title">
+                  Dán ảnh (Ctrl+V) hoặc kéo thả vào đây
+                </div>
+                <div class="hint">hoặc bấm để chọn ảnh</div>
               </div>
-              <div class="hint">hoặc bấm để chọn ảnh</div>
-            </div>
-            <div id="reqPreview" class="req-preview hidden">
-              <img id="reqImg" alt="Ảnh yêu cầu ban đầu" />
-              <div class="req-meta">
-                <span id="reqInfo" class="hint"></span>
+              <div id="reqPreview" class="req-preview hidden">
+                <img id="reqImg" alt="Ảnh yêu cầu ban đầu" />
+                <div class="req-meta">
+                  <span id="reqInfo" class="hint"></span>
+                  <span class="hint">· bấm ảnh để xem to</span>
+                </div>
               </div>
             </div>
-          </div>
-          <input id="reqFile" type="file" accept="image/*" class="hidden" />
+            <input id="reqFile" type="file" accept="image/*" class="hidden" />
+            </div>
+          </aside>
 
-          <label
+          <label style="margin-top: 0"
             >Thư mục hồ sơ trên máy
             <span class="hint"
               >tuỳ chọn: tải lên bucket của nhà đã chọn</span
@@ -3171,7 +3279,24 @@
         $("reqEmpty").classList.toggle("hidden", !!blob);
         $("reqPreview").classList.toggle("hidden", !blob);
         $("reqDrop").classList.toggle("has", !!blob);
+        // small tab (narrow screens): the thumbnail once there is an image
+        $("reqThumb").src = reqUrl;
+        $("reqThumb").classList.toggle("hidden", !blob);
+        $("reqTabIcon").classList.toggle("hidden", !!blob);
       }
+      // narrow screens: open / close the request image panel beside the small tab
+      function setReqDock(open) {
+        $("reqDock").classList.toggle("open", open);
+        $("reqTab").setAttribute("aria-expanded", String(open));
+      }
+      $("reqTab").onclick = () => setReqDock(!$("reqDock").classList.contains("open"));
+      $("reqPanelClose").onclick = () => setReqDock(false);
+      // dragging an image over the closed tab opens the panel, so it can be dropped there
+      $("reqTab").addEventListener("dragenter", () => setReqDock(true));
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && $("reqDock").classList.contains("open") && $("imgView").classList.contains("hidden"))
+          setReqDock(false);
+      });
       async function shrinkImage(file) {
         const MAX_SIDE = 2000;
         try {
@@ -3208,7 +3333,13 @@
         setReqImage(img);
       }
       $("reqDrop").addEventListener("click", (e) => {
-        if (!e.target.closest("#reqRemove")) $("reqFile").click();
+        if (e.target.closest("#reqRemove")) return;
+        // the image itself: show it big (the drop around it still picks another image)
+        if (e.target.closest("#reqImg") && reqUrl) {
+          openImgView(reqUrl, "Ảnh yêu cầu ban đầu");
+          return;
+        }
+        $("reqFile").click();
       });
       $("reqDrop").addEventListener("keydown", (e) => {
         if (e.key === "Enter" || e.key === " ") {
