@@ -484,6 +484,23 @@
         color: var(--ok);
       }
       /* kiểm tra thư mục trước khi tải lên (web/file_check.js, update.md K2) */
+      /* start form: what is about to be sent, in one sentence (only the filled fields) */
+      .start-sum {
+        margin: 14px 0 12px;
+        padding: 10px 12px;
+        border-radius: 10px;
+        background: var(--info-bg);
+        color: var(--text);
+        font-size: 14px;
+        line-height: 1.55;
+      }
+      .start-sum .ss-who {
+        color: var(--info);
+        font-weight: 700;
+      }
+      .start-sum b {
+        font-weight: 700;
+      }
       .fcheck {
         margin-top: 10px;
         border: 1px solid var(--line);
@@ -2062,6 +2079,9 @@
             </div>
           </div>
 
+          <!-- summary of the filled fields, updated as you type -->
+          <div id="startSum" class="start-sum hidden" aria-live="polite"></div>
+
           <button id="startBtn">Gửi</button>
           <div id="startMsg"></div>
         </div>
@@ -2831,6 +2851,54 @@
       }
       $("visa").addEventListener("change", onVisa);
 
+      // ---------- start form summary: "Nhà HAI — Bạn đang làm hồ sơ du lịch (L) 15 ngày, …" ----------
+      const VISA_PURPOSE = {
+        L: "du lịch",
+        M: "thương mại",
+        F: "giao lưu / thăm",
+        Q1: "thăm thân dài hạn",
+        Q2: "thăm thân ngắn hạn",
+        S2: "thăm thân (người làm việc ở Trung)",
+        X1: "du học dài hạn",
+        X2: "du học ngắn hạn",
+      };
+      const DAYS_DEFAULT = { M: 90, F: 15 };
+      const ENTRIES_TEXT = { S: "1 lần", D: "2 lần", M: "nhiều lần" };
+      function renderStartSummary() {
+        const box = $("startSum");
+        if (!box) return;
+        const v = $("visa").value;
+        if (!v) {
+          box.classList.add("hidden");
+          return;
+        }
+        const val = (id) => $(id).value.trim();
+        const house = $("house").value;
+        let line = `Bạn đang làm hồ sơ <b>${esc(VISA_PURPOSE[v] || "visa")} (${esc(v)})</b>`;
+        const days = val("days");
+        if (days) line += ` <b>${esc(days)} ngày</b>`;
+        else if (DAYS_DEFAULT[v]) line += ` ${DAYS_DEFAULT[v]} ngày (mặc định)`;
+        if (val("months")) line += `, visa <b>${esc(val("months"))} tháng</b>`;
+        if ($("entries").value) line += `, nhập cảnh <b>${ENTRIES_TEXT[$("entries").value]}</b>`;
+        line += ".";
+        const more = [];
+        const visit = phoneRequired.includes(v);
+        if (val("payMobile"))
+          more.push(`${visit ? "SĐT người được mời" : "SĐT người khai"}: <b>${esc(val("payMobile"))}</b>`);
+        if (visit && val("inviterPhone")) more.push(`SĐT người mời: <b>${esc(val("inviterPhone"))}</b>`);
+        if ($("relationBox").style.display !== "none" && relationValue) {
+          const r = RELATIONS.find((x) => x.value === relationValue);
+          more.push(`Quan hệ: <b>${esc(r ? relText(r) : relationValue)}</b>`);
+        }
+        if (val("prefix")) more.push(`Thư mục: <b>${esc(val("prefix"))}</b>`);
+        box.innerHTML =
+          `${house ? `<span class="ss-who">Nhà ${esc(house)}</span> — ` : ""}${line}` +
+          (more.length ? `<br />${more.join(" · ")}` : "");
+        box.classList.remove("hidden");
+      }
+      $("startCard").addEventListener("input", renderStartSummary);
+      $("startCard").addEventListener("change", renderStartSummary);
+
       function renderGuide() {
         const v = $("visa").value;
         const g = guideFill($("guideBody"), v, $("house").value);
@@ -3120,6 +3188,7 @@
       const FC_ORDER = { err: 0, warn: 1, info: 2 };
       const fcExt = (rel) => (rel.match(/\.[^./]+$/) || [""])[0];
       function runFileCheck() {
+        renderStartSummary();
         if (!fcOn) return null;
         const box = $("fcheck");
         if (!picked.length || !window.FileCheck) {
@@ -3831,6 +3900,7 @@
         stopWatch();
         ls.set("visa_web_job", "");
         $("jobCard").classList.add("hidden");
+        renderStartSummary();
       }
       $("resetBtn").onclick = () => {
         if ($("startBtn").disabled) {
@@ -5584,6 +5654,35 @@
         );
       }
 
+      // "Chạy /run?" popup: what this curl is, in one sentence + the filled fields (empty ones left out)
+      function curlSummary(body) {
+        const vt = String(body.visa_type || "").trim().toUpperCase();
+        const code =
+          Object.keys(VISA_PURPOSE)
+            .sort((a, b) => b.length - a.length)
+            .find((k) => vt.startsWith(k)) || vt.slice(0, 1);
+        const days = String(body.visa_duration || "").trim() || vt.slice(code.length).replace(/\D/g, "");
+        let line = `hồ sơ ${VISA_PURPOSE[code] || "visa"} (${vt || "?"})`;
+        if (days) line += ` ${days} ngày`;
+        const months = body.apply_visa_validity;
+        if (months !== undefined && months !== null && String(months).trim() !== "")
+          line += `, visa ${months} tháng`;
+        if (body.entries_type) line += `, nhập cảnh ${ENTRIES_TEXT[body.entries_type] || body.entries_type}`;
+        line += ".";
+        const s = (k) => String(body[k] ?? "").trim();
+        const visit = /^[QS]/.test(code);
+        const rows = [
+          ["Ngày đi – về", s("arrivalDate") || s("departureDate") ? `${s("arrivalDate") || "?"} → ${s("departureDate") || "?"}` : ""],
+          [visit ? "SĐT người được mời" : "SĐT người khai", s("phone") || s("payMobile")],
+          ["Người mời", s("inviterName")],
+          ["SĐT người mời", s("inviterPhone")],
+          ["Quan hệ", s("inviterRelation") || s("relation")],
+          ["Công ty mời", s("inviteCompanyName")],
+          ["Trường mời", s("inviteSchoolName")],
+        ];
+        return { line, rows };
+      }
+
       $("runBtn").onclick = async () => {
         const b = $("runBtn");
         clear($("curlMsg"));
@@ -5600,15 +5699,16 @@
           show($("curlMsg"), 'Bấm "Đọc curl" trước', false);
           return;
         }
+        const sum = curlSummary(body);
         const runOk = await ask({
           icon: "▶",
           title: "Chạy /run?",
-          message:
-            "Hồ sơ sẽ được tạo / cập nhật trên trang visa. Mất khoảng 1–2 phút.",
+          message: `Nhà ${PORT_HOUSE[curlPort]} — ${sum.line} Hồ sơ sẽ được tạo / cập nhật trên trang visa, mất khoảng 1–2 phút.`,
           details: [
             ["Nhà", `${PORT_HOUSE[curlPort]} (cổng ${curlPort})`],
             ["Hộ chiếu", body.passportNumber],
             ["Loại visa", body.visa_type],
+            ...sum.rows,
             [
               "first_applyid",
               body.first_applyid ? body.first_applyid : "trống — tạo hồ sơ mới",
