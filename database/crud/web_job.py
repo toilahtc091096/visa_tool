@@ -24,10 +24,12 @@ def _row(cursor) -> dict[str, Any] | None:
     return out
 
 
-def create_web_job(job: dict[str, str], username: str, first_step: dict[str, Any]) -> None:
+def create_web_job(job: dict[str, str], username: str, first_step: dict[str, Any],
+                   overrides: dict[str, Any] | None = None) -> None:
+    """overrides: start form fields written over the job's curl on the curl tab (curl_overrides)."""
     sql = """
-        INSERT INTO web_jobs (job_id, username, staff_code, house, visa_type, source_prefix, steps)
-        VALUES (%s, %s, %s, %s, %s, %s, %s::jsonb)
+        INSERT INTO web_jobs (job_id, username, staff_code, house, visa_type, source_prefix, steps, curl_overrides)
+        VALUES (%s, %s, %s, %s, %s, %s, %s::jsonb, %s::jsonb)
         ON CONFLICT (job_id) DO NOTHING
     """
     conn = get_connection()
@@ -35,7 +37,41 @@ def create_web_job(job: dict[str, str], username: str, first_step: dict[str, Any
         with conn:
             with conn.cursor() as cursor:
                 cursor.execute(sql, (job["job_id"], username, job["staff"], job["house"], job["visa_type"],
-                                     job["source_prefix"], json.dumps([first_step], ensure_ascii=False)))
+                                     job["source_prefix"], json.dumps([first_step], ensure_ascii=False),
+                                     json.dumps(overrides or {}, ensure_ascii=False)))
+    finally:
+        conn.close()
+
+
+OVERRIDE_DAYS = 30
+
+
+def find_curl_overrides(passport: str = "", job_id: str = "") -> dict[str, Any] | None:
+    """The start form overrides of the job a curl belongs to: {"job_id", "overrides"}, None when no job.
+    By job_id when the curl has one, else the newest job (OVERRIDE_DAYS) whose stored curl (WF-13,
+    which carries no job_id) is for this passportNumber — same link as the request image."""
+    job_id = str(job_id or "").strip()
+    passport = str(passport or "").strip().upper()
+    conn = get_connection()
+    try:
+        with conn.cursor() as cursor:
+            if job_id:
+                cursor.execute("SELECT job_id, curl_overrides FROM web_jobs WHERE job_id = %s", (job_id,))
+                row = cursor.fetchone()
+                if row:
+                    return {"job_id": row[0], "overrides": row[1] or {}}
+            if not passport.isalnum():
+                return None
+            cursor.execute(
+                f"""
+                SELECT job_id, curl_overrides FROM web_jobs
+                WHERE started_at >= NOW() - INTERVAL '{OVERRIDE_DAYS} days' AND curl ~* %s
+                ORDER BY started_at DESC LIMIT 1
+                """,
+                (r'"passportNumber"\s*:\s*"' + passport + '"',),
+            )
+            row = cursor.fetchone()
+            return {"job_id": row[0], "overrides": row[1] or {}} if row else None
     finally:
         conn.close()
 

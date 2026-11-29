@@ -1995,6 +1995,27 @@
               <input id="days" inputmode="numeric" />
             </div>
           </div>
+          <!-- not sent to n8n: kept with the job, written over apply_visa_validity / entries_type
+               of its curl on the "Chạy curl" tab -->
+          <div class="row">
+            <div>
+              <label for="months"
+                >Số tháng <span class="hint">hiệu lực visa — trống: theo curl</span></label
+              >
+              <input id="months" inputmode="numeric" placeholder="vd: 3" />
+            </div>
+            <div>
+              <label for="entries"
+                >Nhập cảnh <span class="hint">trống: theo curl</span></label
+              >
+              <select id="entries">
+                <option value="">— Theo curl —</option>
+                <option value="S">1 lần</option>
+                <option value="D">2 lần</option>
+                <option value="M">Nhiều lần</option>
+              </select>
+            </div>
+          </div>
           <div id="relationBox">
             <label for="relation"
               >Quan hệ
@@ -3546,6 +3567,8 @@
             house: $("house").value,
             visa_code: $("visa").value,
             days: $("days").value.trim(),
+            months: $("months").value.trim(),
+            entries: $("entries").value,
             relation: relationValue,
             source_prefix: $("prefix").value,
             inviter_phone: needPhone ? $("inviterPhone").value.trim() : "",
@@ -3797,6 +3820,8 @@
         $("upText").textContent = "";
         $("visa").selectedIndex = 0;
         $("days").value = "";
+        $("months").value = "";
+        $("entries").value = "";
         pickRelation(null);
         onVisa();
         $("prefix").value = "";
@@ -4676,12 +4701,56 @@
             String(body.job_id || "").trim(),
             String(body.passportNumber || "").trim(),
           );
+          applyCurlOverrides(
+            port,
+            String(body.passportNumber || "").trim(),
+            String(body.job_id || "").trim(),
+          );
         } catch (e) {
           show($("curlMsg"), e.message, false);
           $("curlEdit").classList.add("hidden");
           clearCaseImages();
         }
       };
+
+      // Start form "Số tháng" / "Nhập cảnh" of the job this curl belongs to (by job_id, else passport):
+      // written over apply_visa_validity / entries_type (n8n is not changed: it sends its own values).
+      const ENTRIES_LABEL = { S: "1 lần", D: "2 lần", M: "nhiều lần" };
+      async function applyCurlOverrides(port, passport, jobId) {
+        if (!passport && !jobId) return;
+        let r;
+        try {
+          r = await api(
+            `/web/curl-overrides?passport=${encodeURIComponent(passport)}&job_id=${encodeURIComponent(jobId)}`,
+          );
+        } catch (e) {
+          return; // nothing found / no DB: the curl stays as it is
+        }
+        const ov = (r && r.overrides) || {};
+        if (!Object.keys(ov).length || curlPort !== port) return;
+        let body;
+        try {
+          body = JSON.parse($("curlBody").value);
+        } catch (e) {
+          return;
+        }
+        if (String(body.passportNumber || "").trim() !== passport) return; // another curl was read meanwhile
+        const done = [];
+        if (ov.apply_visa_validity !== undefined) {
+          if (String(body.apply_visa_validity ?? "") !== String(ov.apply_visa_validity))
+            done.push(`số tháng ${body.apply_visa_validity ?? "(trống)"} → ${ov.apply_visa_validity}`);
+          body.apply_visa_validity = ov.apply_visa_validity;
+        }
+        if (ov.entries_type) {
+          if (String(body.entries_type || "") !== ov.entries_type)
+            done.push(`nhập cảnh ${ENTRIES_LABEL[body.entries_type] || body.entries_type || "(trống)"} → ${ENTRIES_LABEL[ov.entries_type]}`);
+          body.entries_type = ov.entries_type;
+        }
+        if (!done.length) return; // the curl already has these values
+        $("curlBody").value = groupedJson(body);
+        $("curlBodyInfo").textContent += ` · ghi đè theo form khởi chạy: ${done.join(", ")}`;
+        toast(`Đã ghi đè theo form khởi chạy: ${done.join(", ")}`);
+      }
 
       // Curl from n8n has "authorization": "" (the server uses the house's stored token): show that token in the JSON.
       async function fillAuthorization(house, port) {

@@ -131,6 +131,27 @@ def new_job_id() -> str:
     return "job-" + "".join(secrets.choice(alphabet) for _ in range(8))
 
 
+# Start form "Nhập cảnh": entries_type of the curl (S 1 lần, D 2 lần, M nhiều lần).
+ENTRIES_CHOICES = {"S": "1 lần", "D": "2 lần", "M": "Nhiều lần"}
+
+
+def curl_overrides(form: dict[str, Any]) -> dict[str, Any]:
+    """Start form "Số tháng" / "Nhập cảnh" -> fields written over the job's curl on the curl tab
+    (apply_visa_validity, entries_type). Empty fields are left out; not sent to n8n."""
+    out: dict[str, Any] = {}
+    months = str(form.get("months") or "").strip()
+    if months:
+        if not months.isdigit() or not 1 <= int(months) <= 120:
+            raise FormError(f"Số tháng không hợp lệ: {months} (số nguyên từ 1 đến 120)")
+        out["apply_visa_validity"] = int(months)
+    entries = str(form.get("entries") or "").strip().upper()
+    if entries:
+        if entries not in ENTRIES_CHOICES:
+            raise FormError(f"Nhập cảnh không hợp lệ: {entries} (S, D hoặc M)")
+        out["entries_type"] = entries
+    return out
+
+
 def build_start_payload(staff_code: str, form: dict[str, Any]) -> dict[str, str]:
     """Same fields WF-01 node 2 sends to WF01-GENERAL."""
     house = house_config(form.get("house"))

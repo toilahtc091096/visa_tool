@@ -200,3 +200,7 @@ CREATE TABLE IF NOT EXISTS web_request_images (
     data BYTEA NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- Start form "Số tháng" / "Nhập cảnh" (not sent to n8n): written over apply_visa_validity /
+-- entries_type of the job's curl when it is read on the curl tab. {} = nothing to write.
+ALTER TABLE web_jobs ADD COLUMN IF NOT EXISTS curl_overrides JSONB NOT NULL DEFAULT '{}'::jsonb;

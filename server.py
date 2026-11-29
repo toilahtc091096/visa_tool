@@ -47,6 +47,7 @@ from utils.access_guard import GuardConfig, decide
 from database.crud.web_user import authenticate_web_user, get_web_user_by_api_key
 from services.web_portal import FormError as WebFormError
 from services.web_portal import build_start_payload, start_case
+from services.web_portal import curl_overrides as web_curl_overrides
 from services.web_portal import history_entry as web_history_entry
 from database.crud import web_curl
 from database.crud import web_request_image
@@ -63,7 +64,7 @@ from services.web_portal import run_progress as web_run_progress
 from utils import run_progress
 from services import web_portal
 from services import bio_token
-from database.crud.web_job import add_web_job_step, create_web_job, get_job_staff, get_web_job
+from database.crud.web_job import add_web_job_step, create_web_job, find_curl_overrides, get_job_staff, get_web_job
 from database.crud.web_job import now_iso as web_now_iso
 from database.crud import admin_report
 from database.house import HOUSES as HOUSE_NAMES
@@ -370,9 +371,10 @@ def web_start(request: Request, payload: dict[str, Any] = Body(...)):
     user = _web_user(request)
     try:
         case = build_start_payload(user["staff_code"], payload)
+        overrides = web_curl_overrides(payload)   # kept with the job, not sent to n8n
     except WebFormError as exc:
         raise HTTPException(status_code=400, detail={"ok": False, "error": str(exc)})
-    create_web_job(case, user["username"], web_make_step("received", "", web_now_iso()))
+    create_web_job(case, user["username"], web_make_step("received", "", web_now_iso()), overrides)
     try:
         result = start_case(case)
     except Exception as exc:
@@ -838,6 +840,15 @@ async def web_request_image_get(request: Request, job_id: str):
     if not found:
         raise HTTPException(status_code=404, detail={"ok": False, "error": "Hồ sơ này không có ảnh yêu cầu"})
     return Response(content=found[1], media_type=found[0], headers={"Cache-Control": "no-store"})
+
+
+@app.get("/web/curl-overrides")
+async def web_curl_overrides_find(request: Request, passport: str = Query(""), job_id: str = Query("")):
+    # Curl tab: start form "Số tháng" / "Nhập cảnh" of the job this curl belongs to (by job_id, else
+    # passport), written over apply_visa_validity / entries_type by the page.
+    _web_user(request)
+    found = await asyncio.to_thread(find_curl_overrides, passport, job_id)
+    return {"ok": True, "job_id": (found or {}).get("job_id", ""), "overrides": (found or {}).get("overrides", {})}
 
 
 @app.get("/web/request-image")

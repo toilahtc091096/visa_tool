@@ -37,6 +37,16 @@ class FormTest(unittest.TestCase):
                              "inviter_phone": "13800138000", "pay_mobile": "0912345678", "phone": "0912345678",
                              "source_prefix": "Be giau- Q2-180N/", "folder_name": "t"})
 
+    def test_curl_overrides_from_start_form(self):
+        self.assertEqual(wp.curl_overrides({}), {})
+        self.assertEqual(wp.curl_overrides({"months": " ", "entries": ""}), {})
+        self.assertEqual(wp.curl_overrides({"months": "3", "entries": "m"}), {"apply_visa_validity": 3, "entries_type": "M"})
+        self.assertEqual(wp.curl_overrides({"entries": "S"}), {"entries_type": "S"})
+        self.assertEqual(wp.curl_overrides({"months": "12"}), {"apply_visa_validity": 12})
+        for bad in ({"months": "0"}, {"months": "121"}, {"months": "3.5"}, {"months": "abc"}, {"entries": "X"}):
+            with self.assertRaises(wp.FormError, msg=str(bad)):
+                wp.curl_overrides(bad)
+
     def test_relation_rules(self):
         base = {"house": "HAI", "days": "", "source_prefix": "x", "inviter_phone": "13800138000", "pay_mobile": "0912345678"}
         with self.assertRaises(wp.FormError):
@@ -185,7 +195,7 @@ class EndpointTest(unittest.TestCase):
             mock.patch.dict(os.environ, {"ACCESS_GUARD": "enforce", "VISA_API_KEY": "shared"}),
             mock.patch.object(self.server, "get_web_user_by_api_key", side_effect=lambda k: user if k == "user-key" else None),
             mock.patch.object(self.server, "authenticate_web_user", side_effect=lambda u, pw: dict(user) if (u, pw) == ("bao", "pw") else None),
-            mock.patch.object(self.server, "create_web_job", side_effect=lambda job, u, step: self.jobs.setdefault(job["job_id"], {"username": u, "staff": job["staff"], "steps": [step], "status": "running"})),
+            mock.patch.object(self.server, "create_web_job", side_effect=lambda job, u, step, overrides=None: self.jobs.setdefault(job["job_id"], {"username": u, "staff": job["staff"], "steps": [step], "status": "running", "curl_overrides": overrides or {}})),
             mock.patch.object(self.server, "add_web_job_step", side_effect=self._add_step),
             mock.patch.object(self.server, "get_web_job", side_effect=lambda jid: self.jobs.get(jid) and {"job_id": jid, **self.jobs[jid]}),
             mock.patch.object(self.server.web_curl, "save_curl", side_effect=lambda e: self.saved.append(e) or len(self.saved)),
@@ -222,6 +232,32 @@ class EndpointTest(unittest.TestCase):
         self.assertEqual(r.status_code, 200, r.text)
         self.assertEqual(sc.call_args.args[0]["staff"], "BAO")  # not the "staff" sent by the browser
         self.assertEqual(r.json()["visa_type"], "L30")
+
+    def test_start_keeps_months_and_entries_with_the_job_not_for_n8n(self):
+        form = {"house": "HAI", "visa_code": "L", "days": "30", "source_prefix": "L30 - A", "months": "3", "entries": "M"}
+        with mock.patch.object(self.server, "start_case", side_effect=lambda c: {"ok": True, "job_id": c["job_id"]}) as sc:
+            r = self.client.post("/web/start", json=form, headers={"X-Api-Key": "user-key"})
+        self.assertEqual(r.status_code, 200, r.text)
+        sent = sc.call_args.args[0]
+        self.assertNotIn("months", sent)
+        self.assertNotIn("apply_visa_validity", sent)
+        self.assertNotIn("entries_type", sent)
+        self.assertEqual(self.jobs[sent["job_id"]]["curl_overrides"], {"apply_visa_validity": 3, "entries_type": "M"})
+        bad = self.client.post("/web/start", json={**form, "months": "0"}, headers={"X-Api-Key": "user-key"})
+        self.assertEqual(bad.status_code, 400)
+        self.assertIn("Số tháng", bad.json()["detail"]["error"])
+
+    def test_curl_overrides_endpoint(self):
+        found = {"job_id": "job-abc", "overrides": {"apply_visa_validity": 6, "entries_type": "D"}}
+        with mock.patch.object(self.server, "find_curl_overrides", return_value=found) as f:
+            r = self.client.get("/web/curl-overrides?passport=C123&job_id=", headers={"X-Api-Key": "user-key"})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json(), {"ok": True, **found})
+        self.assertEqual(f.call_args.args, ("C123", ""))
+        with mock.patch.object(self.server, "find_curl_overrides", return_value=None):
+            r = self.client.get("/web/curl-overrides?passport=C999", headers={"X-Api-Key": "user-key"})
+        self.assertEqual(r.json(), {"ok": True, "job_id": "", "overrides": {}})
+        self.assertEqual(self.client.get("/web/curl-overrides?passport=C123").status_code, 401)
 
     def test_start_form_error_is_400(self):
         r = self.client.post("/web/start", json={"house": "HAI", "visa_code": "L", "days": "60", "source_prefix": "x"},
