@@ -881,6 +881,24 @@
           grid-template-columns: 1fr 1fr;
         }
       }
+      .p-how {
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 12px 16px;
+        margin: 14px 0 4px;
+        font-size: 15px;
+      }
+      .p-how ul {
+        margin: 6px 0 0;
+        padding-left: 20px;
+      }
+      .tile.profit .n {
+        color: var(--ok);
+      }
+      .tile.loss .n,
+      td.loss {
+        color: var(--err);
+      }
       .tile {
         border: 1px solid var(--line);
         border-radius: 10px;
@@ -1607,6 +1625,7 @@
           <button id="tabRerun">Chạy lại hồ sơ</button>
           <button id="tabCurl">Chạy curl</button>
           <button id="tabAdmin" class="hidden">Quản trị</button>
+          <button id="tabProfit" class="hidden">Lời lãi</button>
         </div>
 
         <div id="startCard" class="card">
@@ -2041,6 +2060,37 @@
           </div>
           <div id="rerunMsg"></div>
         </div>
+        <div id="profitCard" class="card hidden">
+          <h3 style="margin-top: 0">Ước tính lời lãi</h3>
+          <div class="hint">
+            Con số <b>ước tính</b>: lấy số bộ hồ sơ nhân với giá mỗi bộ. Mọi hồ
+            sơ đã khai đều được tính (cả nháp, bị từ chối), mỗi bộ 1 lần, theo
+            ngày tạo hồ sơ lần đầu.
+          </div>
+          <div class="filters">
+            <div>
+              <label for="pFrom">Từ ngày</label><input id="pFrom" type="date" />
+            </div>
+            <div>
+              <label for="pTo">Đến ngày</label><input id="pTo" type="date" />
+            </div>
+            <div>
+              <label for="pHouse">Nhà</label><select id="pHouse"></select>
+            </div>
+          </div>
+          <div class="quick">
+            <button class="secondary" data-prange="month">Tháng này</button>
+            <button class="secondary" data-prange="lastmonth">Tháng trước</button>
+            <button class="secondary" data-prange="year">Năm nay</button>
+            <button class="secondary" data-prange="all">Từ trước tới nay</button>
+            <button id="pLoad">Xem</button>
+          </div>
+          <div id="profitMsg"></div>
+          <div class="tiles" id="pTiles"></div>
+          <div class="p-how" id="pHow"></div>
+          <h2>Theo tháng và nhà</h2>
+          <div class="tbl-wrap"><table class="data" id="pTable"></table></div>
+        </div>
         <div id="adminCard" class="card hidden">
           <div class="sync-box">
             <h3>Đồng bộ trạng thái theo nhà</h3>
@@ -2451,6 +2501,7 @@
         onVisa();
         isAdmin = info.staff === "ADMIN";
         $("tabAdmin").classList.toggle("hidden", !isAdmin);
+        $("tabProfit").classList.toggle("hidden", !isAdmin);
         if (isAdmin) {
           fill($("aVisa"), [
             { value: "", label: "Tất cả" },
@@ -3694,6 +3745,7 @@
         tabRerun: "rerunCard",
         tabCurl: "curlCard",
         tabAdmin: "adminCard",
+        tabProfit: "profitCard",
       };
       Object.keys(TABS).forEach((tab) => {
         $(tab).onclick = () => {
@@ -3707,11 +3759,12 @@
           );
           document
             .querySelector("main")
-            .classList.toggle("wide", tab === "tabAdmin" || tab === "tabCurl");
+            .classList.toggle("wide", tab === "tabAdmin" || tab === "tabProfit" || tab === "tabCurl");
           document
             .querySelector("main")
             .classList.toggle("curl", tab === "tabCurl");
           if (tab === "tabAdmin" && !adminLoaded) adminLoad();
+          if (tab === "tabProfit" && !profitLoaded) profitLoad();
         };
       });
 
@@ -3808,6 +3861,103 @@
         });
         return q.toString();
       }
+
+      // ---------- admin: profit estimate (records x price per record) ----------
+      let profitLoaded = false;
+      // prices come in thousand VND (1k = 1.000 đ); shown in đồng
+      const kMoney = (n) => `${num(Math.round(n * 1000))} đ`;
+      const monthLabel = (m) => `Tháng ${Number(m.slice(5))}/${m.slice(0, 4)}`;
+
+      function setProfitRange(r) {
+        const t = new Date();
+        let from = new Date(t.getFullYear(), t.getMonth(), 1),
+          to = new Date(t);
+        if (r === "lastmonth") {
+          from = new Date(t.getFullYear(), t.getMonth() - 1, 1);
+          to = new Date(t.getFullYear(), t.getMonth(), 0);
+        } else if (r === "year") from = new Date(t.getFullYear(), 0, 1);
+        $("pFrom").value = r === "all" ? "" : isoDay(from);
+        $("pTo").value = r === "all" ? "" : isoDay(to);
+      }
+
+      function profitHow(rules) {
+        const d = rules.new_from; // YYYY-MM-DD, first day of the new prices
+        const since = `${Number(d.slice(8))}/${Number(d.slice(5, 7))}/${d.slice(0, 4)}`;
+        const old = rules.old;
+        const byHouse = Object.entries(rules.new_revenue_by_house || {})
+          .map(([h, v]) => `nhà ${esc(h)}: <b>${kMoney(v)}</b>`)
+          .join(", ");
+        return `<b>Cách tính</b> (cho mỗi bộ hồ sơ)
+          <ul>
+            <li>Hồ sơ tạo <b>trước ${since}</b>: thu <b>${kMoney(old.revenue)}</b>, chi phí <b>${kMoney(old.cost)}</b> → lãi <b>${kMoney(old.revenue - old.cost)}</b> / bộ (mọi nhà).</li>
+            <li>Hồ sơ tạo <b>từ ${since}</b>: chi phí <b>${kMoney(rules.new_cost)}</b>; thu ${byHouse}, các nhà còn lại <b>${kMoney(rules.new_revenue_default)}</b>
+              → lãi ${Object.entries(rules.new_revenue_by_house || {}).map(([h, v]) => `nhà ${esc(h)} <b>${kMoney(v - rules.new_cost)}</b>`).join(", ")}, nhà khác <b>${kMoney(rules.new_revenue_default - rules.new_cost)}</b> / bộ.</li>
+            <li><b>Doanh thu</b> = số bộ × giá thu. <b>Chi phí</b> = số bộ × chi phí. <b>Lãi</b> = doanh thu − chi phí.</li>
+          </ul>`;
+      }
+
+      function renderProfit(d) {
+        const t = d.totals;
+        const tile = (n, l, cls = "") =>
+          `<div class="tile ${cls}"><div class="n">${n}</div><div class="l">${l}</div></div>`;
+        $("pTiles").innerHTML =
+          tile(num(t.n), "Số bộ hồ sơ") +
+          tile(kMoney(t.revenue), "Doanh thu (tiền thu vào)") +
+          tile(kMoney(t.cost), "Chi phí (tiền bỏ ra)") +
+          tile(kMoney(t.profit), t.profit < 0 ? "Lỗ" : "Lãi (thu − chi)", t.profit < 0 ? "loss" : "profit") +
+          tile(t.n ? kMoney(t.profit / t.n) : "—", "Lãi trung bình / bộ");
+        $("pHow").innerHTML = profitHow(d.rules);
+        const money = (n) => `<td class="num${n < 0 ? " loss" : n ? "" : " zero"}">${kMoney(n)}</td>`;
+        $("pTable").innerHTML = d.rows.length
+          ? `<tr><th>Tháng</th><th>Nhà</th><th class="num">Số bộ</th><th class="num">Thu / bộ</th><th class="num">Chi / bộ</th><th class="num">Lãi / bộ</th><th class="num">Doanh thu</th><th class="num">Chi phí</th><th class="num">Lãi</th></tr>` +
+            d.rows
+              .map(
+                (r) =>
+                  `<tr><td>${monthLabel(r.month)}</td><td>${esc(r.house || "?")}</td>${cell(r.n)}` +
+                  `<td class="num">${kMoney(r.price_revenue)}</td><td class="num">${kMoney(r.price_cost)}</td><td class="num">${kMoney(r.price_profit)}</td>` +
+                  `${money(r.revenue)}${money(r.cost)}${money(r.profit)}</tr>`,
+              )
+              .join("") +
+            `<tr class="total"><td>Tổng</td><td></td>${cell(t.n)}<td></td><td></td><td></td>${money(t.revenue)}${money(t.cost)}${money(t.profit)}</tr>`
+          : '<tr><td class="hint">Không có hồ sơ nào trong khoảng này</td></tr>';
+      }
+
+      async function profitLoad() {
+        if (!profitLoaded) {
+          profitLoaded = true;
+          setProfitRange("month");
+          try {
+            const o = await api("/web/admin/options");
+            fill($("pHouse"), [{ value: "", label: "Tất cả" }, ...o.houses]);
+          } catch (e) {
+            show($("profitMsg"), e.message, false);
+          }
+        }
+        const b = $("pLoad");
+        b.disabled = true;
+        clear($("profitMsg"));
+        const q = new URLSearchParams({
+          date_from: $("pFrom").value,
+          date_to: $("pTo").value,
+          house: $("pHouse").value,
+        });
+        [...q.keys()].forEach((k) => {
+          if (!q.get(k)) q.delete(k);
+        });
+        try {
+          renderProfit(await api("/web/admin/profit?" + q.toString()));
+        } catch (e) {
+          show($("profitMsg"), e.message, false);
+        }
+        b.disabled = false;
+      }
+      $("pLoad").onclick = profitLoad;
+      document.querySelectorAll("[data-prange]").forEach((b) => {
+        b.onclick = () => {
+          setProfitRange(b.dataset.prange);
+          profitLoad();
+        };
+      });
 
       // ---------- admin: draft-status sync, one button per house ----------
       const SYNC_SOURCE = {

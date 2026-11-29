@@ -571,6 +571,13 @@ def web_admin_charts(request: Request):
     return {"ok": True, **admin_report.chart_summary(_admin_filters(request))}
 
 
+@app.get("/web/admin/profit")
+def web_admin_profit(request: Request):
+    # Profit estimate (ADMIN only): records per month and house x price per record.
+    _web_admin(request)
+    return {"ok": True, **admin_report.profit_summary(_admin_filters(request))}
+
+
 _STATS_PAGE = Path(__file__).resolve().parent / "web" / "stats.html"
 
 

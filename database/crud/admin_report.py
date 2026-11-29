@@ -252,3 +252,64 @@ def chart_summary(filters: dict[str, Any]) -> dict[str, Any]:
         "by_staff": grouped(f"COALESCE(NULLIF(vr.staff_code, ''), '{UNKNOWN_STAFF}')"),
         "by_house": by_house,
     }
+
+
+# ---------- profit estimate (ADMIN only) ----------
+# Price of one record, in thousand VND ("k": 1k = 1,000 VND), by the month the
+# record was first created (Vietnam time). Every record counts (drafts too).
+# Before PROFIT_NEW_PRICE_FROM: one price for every house; from that day:
+# cost 15k, revenue 25k for house HAI and 30k for the others.
+PROFIT_NEW_PRICE_FROM = date(2026, 11, 1)
+PROFIT_OLD_PRICE = {"revenue": 20, "cost": 14}
+PROFIT_NEW_COST = 15
+PROFIT_NEW_REVENUE_BY_HOUSE = {"HAI": 25}
+PROFIT_NEW_REVENUE_DEFAULT = 30
+
+
+def profit_price(month: date, house: str) -> dict[str, int]:
+    """Revenue and cost (k) of one record created in ``month`` (any day of it) by ``house``."""
+    if month < PROFIT_NEW_PRICE_FROM:
+        return dict(PROFIT_OLD_PRICE)
+    revenue = PROFIT_NEW_REVENUE_BY_HOUSE.get(str(house or "").upper(), PROFIT_NEW_REVENUE_DEFAULT)
+    return {"revenue": revenue, "cost": PROFIT_NEW_COST}
+
+
+def profit_summary(filters: dict[str, Any]) -> dict[str, Any]:
+    """Records per (month, house) with revenue, cost and profit (k); every record counts."""
+    where, params = build_filters({k: filters.get(k) for k in ("date_from", "date_to", "house")})
+    rows = _fetch_all(
+        f"""SELECT date_trunc('month', vr.created_at AT TIME ZONE %s)::date AS month,
+                   vr.house AS house, COUNT(*) AS n
+            FROM visa_registrations vr {where}
+            GROUP BY 1, 2 ORDER BY 1 DESC, 2""",
+        [_tz(), *params],
+    )
+    out, total = [], {"n": 0, "revenue": 0, "cost": 0, "profit": 0}
+    for r in rows:
+        n = int(r["n"])
+        price = profit_price(r["month"], r["house"])
+        row = {
+            "month": r["month"].strftime("%Y-%m"),
+            "house": r["house"] or "",
+            "n": n,
+            "price_revenue": price["revenue"],
+            "price_cost": price["cost"],
+            "price_profit": price["revenue"] - price["cost"],
+            "revenue": n * price["revenue"],
+            "cost": n * price["cost"],
+        }
+        row["profit"] = row["revenue"] - row["cost"]
+        for k in total:
+            total[k] += row[k]
+        out.append(row)
+    return {
+        "rows": out,
+        "totals": total,
+        "rules": {
+            "new_from": PROFIT_NEW_PRICE_FROM.isoformat(),
+            "old": PROFIT_OLD_PRICE,
+            "new_cost": PROFIT_NEW_COST,
+            "new_revenue_by_house": PROFIT_NEW_REVENUE_BY_HOUSE,
+            "new_revenue_default": PROFIT_NEW_REVENUE_DEFAULT,
+        },
+    }
