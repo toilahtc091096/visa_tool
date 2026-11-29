@@ -1271,7 +1271,28 @@
         background: rgba(15, 18, 25, 0.55);
         animation: dlg-fade 0.15s ease-out;
       }
+      .dlg-x {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        width: 32px;
+        height: 32px;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        border-radius: 8px;
+        background: transparent;
+        color: var(--muted);
+        font-size: 22px;
+        line-height: 1;
+        cursor: pointer;
+      }
+      .dlg-x:hover {
+        background: var(--track);
+        color: var(--text);
+      }
       .dlg {
+        position: relative;
         width: min(480px, 100%);
         max-height: calc(100vh - 32px);
         overflow: auto;
@@ -2621,6 +2642,7 @@
       aria-describedby="dlgBody"
     >
       <div class="dlg" id="dlgBox">
+        <button class="dlg-x" id="dlgX" type="button" title="Đóng" aria-label="Đóng">×</button>
         <div class="dlg-icon" id="dlgIcon" aria-hidden="true">?</div>
         <h3 id="dlgTitle"></h3>
         <div class="dlg-body" id="dlgBody"></div>
@@ -2741,7 +2763,7 @@
           const done = (v) => {
             back.classList.add("hidden");
             document.removeEventListener("keydown", onKey, true);
-            $("dlgOk").onclick = $("dlgCancel").onclick = back.onclick = null;
+            $("dlgOk").onclick = $("dlgCancel").onclick = $("dlgX").onclick = back.onclick = null;
             try {
               before && before.focus();
             } catch (e) {}
@@ -2768,6 +2790,7 @@
           document.addEventListener("keydown", onKey, true);
           $("dlgOk").onclick = () => done(true);
           $("dlgCancel").onclick = () => done(false);
+          $("dlgX").onclick = () => done(false);
           back.onclick = (e) => {
             if (e.target === back) done(false);
           };
@@ -2895,6 +2918,37 @@
           `${house ? `<span class="ss-who">Nhà ${esc(house)}</span> — ` : ""}${line}` +
           (more.length ? `<br />${more.join(" · ")}` : "");
         box.classList.remove("hidden");
+      }
+      // same summary for the Gửi popup: one plain sentence + one row per filled field
+      function startSummaryLine() {
+        const t = ($("startSum").innerText || "").split("\n")[0].trim();
+        return t || `Nhà ${$("house").value} — visa ${$("visa").value}.`;
+      }
+      function startSummaryRows() {
+        const v = $("visa").value;
+        const val = (id) => $(id).value.trim();
+        const visit = phoneRequired.includes(v);
+        const r = relationValue ? RELATIONS.find((x) => x.value === relationValue) : null;
+        return [
+          ["Nhà", $("house").value],
+          ["Loại visa", `${v} — ${VISA_PURPOSE[v] || ""}`],
+          ["Số ngày", val("days") || (DAYS_DEFAULT[v] ? `${DAYS_DEFAULT[v]} (mặc định)` : "")],
+          ["Số tháng", val("months")],
+          ["Nhập cảnh", ENTRIES_TEXT[$("entries").value] || ""],
+          [visit ? "SĐT người được mời" : "SĐT người khai", val("payMobile")],
+          ["SĐT người mời", visit ? val("inviterPhone") : ""],
+          ["Quan hệ", relationValue ? (r ? relText(r) : relationValue) : ""],
+          ["Thư mục R2", val("prefix")],
+          [
+            "File tải lên",
+            !picked.length
+              ? ""
+              : uploadedTo === `${$("house").value}|${val("prefix")}`
+                ? `${picked.length} file (đã tải lên rồi, không tải lại)`
+                : `${picked.length} file`,
+          ],
+          ["Ảnh yêu cầu", reqBlob ? "có" : ""],
+        ];
       }
       $("startCard").addEventListener("input", renderStartSummary);
       $("startCard").addEventListener("change", renderStartSummary);
@@ -3595,39 +3649,49 @@
             throw new Error(
               "Điền 2 số điện thoại: người mời (bên Trung) và người được mời (bên Việt)",
             );
-          if (
+          const needUpload =
             picked.length &&
-            uploadedTo !== `${$("house").value}|${$("prefix").value.trim()}`
+            uploadedTo !== `${$("house").value}|${$("prefix").value.trim()}`;
+          const fc = needUpload ? runFileCheck() : null;
+          if (fc && fc.errors && FC_BLOCK_ERRORS) {
+            setFcDetail(true);
+            throw new Error(
+              `Thư mục còn ${fc.errors} lỗi (❌ trong khung kiểm tra dưới ô thư mục) — sửa rồi Gửi lại`,
+            );
+          }
+          // always confirm: summary of the form (+ folder errors / warnings); × / Sửa lại = back to the form
+          const bad = fc && (fc.errors || fc.warns);
+          if (
+            !(await ask({
+              icon: bad ? "!" : "➤",
+              tone: !bad ? "info" : fc.errors ? "danger" : "warn",
+              title: !bad
+                ? "Xác nhận gửi hồ sơ?"
+                : fc.errors
+                  ? "Thư mục còn lỗi — vẫn gửi?"
+                  : "Thư mục còn cảnh báo — vẫn gửi?",
+              message:
+                startSummaryLine() +
+                (!bad
+                  ? ""
+                  : fc.errors
+                    ? " Các dòng ❌ trong kiểm tra thư mục: hệ thống có thể không nhận đúng file."
+                    : " Xem lại các dòng ⚠️ trong kiểm tra thư mục."),
+              details: [
+                ...startSummaryRows(),
+                ["Lỗi thư mục", fc && fc.errors ? `${fc.errors}` : ""],
+                ["Cảnh báo thư mục", fc && fc.warns ? `${fc.warns}` : ""],
+              ],
+              okText: bad ? "Vẫn gửi" : "Gửi",
+              cancelText: "Sửa lại",
+            }))
           ) {
-            const fc = runFileCheck();
-            if (fc && fc.errors && FC_BLOCK_ERRORS) {
-              setFcDetail(true);
-              throw new Error(
-                `Thư mục còn ${fc.errors} lỗi (❌ trong khung kiểm tra dưới ô thư mục) — sửa rồi Gửi lại`,
-              );
-            }
-            if (
-              fc &&
-              (fc.errors || fc.warns) &&
-              !(await ask({
-                tone: fc.errors ? "danger" : "warn",
-                title: fc.errors ? "Thư mục còn lỗi" : "Thư mục còn cảnh báo",
-                message: fc.errors
-                  ? "Các dòng ❌ dưới ô thư mục: hệ thống có thể không nhận đúng file. Nên sửa trước; chắc chắn đúng thì vẫn gửi."
-                  : "Xem lại các dòng ⚠️ dưới ô thư mục. Chắc chắn đúng thì vẫn gửi.",
-                details: [
-                  ["Lỗi", fc.errors ? `${fc.errors}` : ""],
-                  ["Cảnh báo", fc.warns ? `${fc.warns}` : ""],
-                  ["Visa", $("visa").value],
-                  ["Nhà", $("house").value],
-                ],
-                okText: "Vẫn gửi",
-                cancelText: "Xem lại",
-              }))
-            ) {
-              setFcDetail(true);
-              throw new Error("Đã dừng để xem lại thư mục (khung kiểm tra dưới ô thư mục)");
-            }
+            if (bad) setFcDetail(true);
+            b.disabled = false;
+            b.textContent = "Gửi";
+            return;
+          }
+          if (needUpload) {
             b.textContent = "Đang tải lên…";
             await uploadPicked();
           }
