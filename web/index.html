@@ -404,6 +404,67 @@
         border-style: solid;
         border-color: var(--ok);
       }
+      /* "×" in the corner: only when something is picked */
+      .drop {
+        position: relative;
+      }
+      .drop-x {
+        display: none;
+        position: absolute;
+        top: 8px;
+        right: 8px;
+        width: 32px;
+        height: 32px;
+        margin: 0;
+        padding: 0;
+        border: 1px solid var(--line);
+        border-radius: 50%;
+        background: var(--card);
+        color: var(--muted);
+        font-size: 20px;
+        line-height: 1;
+        align-items: center;
+        justify-content: center;
+      }
+      .drop-x:hover,
+      .drop-x:focus-visible {
+        background: var(--err-bg);
+        color: var(--err);
+        border-color: var(--err);
+      }
+      .drop.has > .drop-x {
+        display: flex;
+      }
+      /* folder picked: small bar (icon + folder info); empty: the big drop zone */
+      .drop-change {
+        display: none;
+      }
+      #drop.has {
+        min-height: 0;
+        padding: 12px 52px 12px 16px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        text-align: left;
+      }
+      #drop.has .drop-icon {
+        font-size: 26px;
+      }
+      #drop.has .drop-title,
+      #drop.has > .hint:not(.drop-change) {
+        display: none;
+      }
+      #drop.has .drop-info {
+        margin-top: 0;
+        flex: 1;
+      }
+      #drop.has .drop-change {
+        display: block;
+        white-space: nowrap;
+      }
+      #drop.has.over .drop-title {
+        display: block;
+      }
       .drop-icon {
         font-size: 46px;
         line-height: 1;
@@ -1666,6 +1727,7 @@
             role="button"
             aria-label="Dán, kéo thả hoặc bấm để chọn ảnh yêu cầu"
           >
+            <button id="reqRemove" class="drop-x" type="button" title="Bỏ ảnh yêu cầu" aria-label="Bỏ ảnh yêu cầu">×</button>
             <div id="reqEmpty">
               <div class="drop-icon" aria-hidden="true">🖼️</div>
               <div class="drop-title">
@@ -1676,14 +1738,45 @@
             <div id="reqPreview" class="req-preview hidden">
               <img id="reqImg" alt="Ảnh yêu cầu ban đầu" />
               <div class="req-meta">
-                <span id="reqInfo" class="hint"></span
-                ><button id="reqRemove" class="secondary mini" type="button">
-                  × Bỏ ảnh
-                </button>
+                <span id="reqInfo" class="hint"></span>
               </div>
             </div>
           </div>
           <input id="reqFile" type="file" accept="image/*" class="hidden" />
+
+          <label
+            >Thư mục hồ sơ trên máy
+            <span class="hint"
+              >tuỳ chọn: tải lên bucket của nhà đã chọn</span
+            ></label
+          >
+          <div
+            id="drop"
+            class="drop"
+            tabindex="0"
+            role="button"
+            aria-label="Kéo thả thư mục hồ sơ vào đây hoặc bấm để chọn"
+          >
+            <button id="dirClear" class="drop-x" type="button" title="Bỏ thư mục đã chọn" aria-label="Bỏ thư mục đã chọn">×</button>
+            <div class="drop-icon" aria-hidden="true">📁</div>
+            <div class="drop-title">Kéo thả thư mục hồ sơ vào đây</div>
+            <div class="hint">hoặc bấm để chọn thư mục</div>
+            <div id="dirInfo" class="drop-info"></div>
+            <div class="hint drop-change">bấm để đổi thư mục · × để bỏ</div>
+          </div>
+          <div id="fcheck" class="fcheck hidden" aria-live="polite"></div>
+          <input
+            id="dir"
+            type="file"
+            webkitdirectory
+            directory
+            multiple
+            class="hidden"
+          />
+          <div id="upBox" class="hidden">
+            <div class="progress"><div id="upBar"></div></div>
+            <div id="upText" class="hint"></div>
+          </div>
 
           <label for="house">Nhà</label>
           <select id="house"></select>
@@ -1691,7 +1784,7 @@
           <label for="prefix"
             >Thư mục hồ sơ trên R2
             <span class="hint"
-              >tự điền khi kéo thả / chọn thư mục ở dưới; hoặc gõ tên thư mục đã có</span
+              >tự điền khi kéo thả / chọn thư mục ở trên; hoặc gõ tên thư mục đã có</span
             ></label
           >
           <input id="prefix" placeholder="vd: L30 - NGUYEN VAN A" />
@@ -1762,37 +1855,6 @@
                 placeholder="vd: 13800138000"
               />
             </div>
-          </div>
-          <label
-            >Thư mục hồ sơ trên máy
-            <span class="hint"
-              >tuỳ chọn: tải lên bucket của nhà đã chọn</span
-            ></label
-          >
-          <div
-            id="drop"
-            class="drop"
-            tabindex="0"
-            role="button"
-            aria-label="Kéo thả thư mục hồ sơ vào đây hoặc bấm để chọn"
-          >
-            <div class="drop-icon" aria-hidden="true">📁</div>
-            <div class="drop-title">Kéo thả thư mục hồ sơ vào đây</div>
-            <div class="hint">hoặc bấm để chọn thư mục</div>
-            <div id="dirInfo" class="drop-info"></div>
-          </div>
-          <div id="fcheck" class="fcheck hidden" aria-live="polite"></div>
-          <input
-            id="dir"
-            type="file"
-            webkitdirectory
-            directory
-            multiple
-            class="hidden"
-          />
-          <div id="upBox" class="hidden">
-            <div class="progress"><div id="upBar"></div></div>
-            <div id="upText" class="hint"></div>
           </div>
 
           <button id="startBtn">Gửi</button>
@@ -2964,7 +3026,19 @@
         }
       }
       const drop = $("drop");
-      drop.addEventListener("click", () => $("dir").click());
+      drop.addEventListener("click", (e) => {
+        if (!e.target.closest("#dirClear")) $("dir").click();
+      });
+      // × : drop the picked folder (the R2 folder name filled from it goes too)
+      $("dirClear").onclick = (e) => {
+        e.stopPropagation();
+        const top = picked[0] && picked[0].top;
+        if (top && $("prefix").value.trim() === top) $("prefix").value = "";
+        $("dir").value = "";
+        setPicked([]);
+        $("dirInfo").textContent = "";
+        $("upBox").classList.add("hidden");
+      };
       drop.addEventListener("keydown", (e) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
