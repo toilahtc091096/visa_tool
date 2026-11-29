@@ -469,6 +469,16 @@
         font-weight: 700;
         word-break: break-all;
       }
+      .fcheck .fc-sum {
+        margin-top: 8px;
+        padding: 8px 10px;
+        border-radius: 6px;
+        background: var(--bg);
+        line-height: 1.7;
+      }
+      .fcheck .fc-sum .fc-file {
+        font-weight: 600;
+      }
       .fcheck .fc-fix {
         margin: 0 0 0 6px;
         padding: 1px 8px;
@@ -2874,8 +2884,23 @@
             }),
           );
         const okCount = r.files.filter((f) => !f.issues.length).length;
+        // Tóm tắt: các file sẽ tải lên là gì (theo tên, như n8n sẽ hiểu). File cơ bản: chỉ đếm, tên ở tooltip.
+        const sum = (r.summary || [])
+          .map((g) => {
+            const list = g.files.some((f) => f.what)
+              ? ": " +
+                g.files
+                  .map((f) => `<span class="fc-file">${esc(f.name.replace(/\.[^.]+$/, ""))}</span>${f.what ? ` <span class="hint">${esc(f.what)}</span>` : ""}`)
+                  .join(" · ")
+              : "";
+            const note = g.note ? ` <span class="hint">— ${esc(g.note)}</span>` : "";
+            const tip = g.files.some((f) => f.what) ? "" : ` title="${esc(g.files.map((f) => f.name).join("\n"))}"`;
+            return `<div${tip}><b>${esc(g.label)} (${g.files.length})</b>${list}${note}</div>`;
+          })
+          .join("");
         box.innerHTML =
           head +
+          (sum ? `<div class="fc-sum">${sum}</div>` : "") +
           (folder.length || files.length ? `<ul>${[...folder, ...files].join("")}</ul>` : "") +
           (files.length
             ? `<div class="hint" style="margin-top:6px">${okCount} file khác ổn. "Đổi tên" chỉ đổi tên khi tải lên, file trên máy giữ nguyên.</div>`

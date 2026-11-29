@@ -27,10 +27,10 @@ Quy tắc: mỗi lần làm 1–2 hạng mục, xong (Đạt) mới sang hạng 
 | K4  | n8n WF-04 nhận diện theo cùng file quy tắc                               | K1        | Chưa làm   |            |
 | K5  | Kiểm tra cấp 2: AI xem nội dung file cơ bản trước khi Gửi                | K2        | Chưa làm   |            |
 | K6  | Kiểm tra cấp 3: quy tắc mới từ lý do bị trả                              | U1, K2    | Chưa làm   |            |
-| HK1 | Khảo sát visa Hồng Kông (nhu cầu đại lý + quy trình + kênh nộp)          | —         | Tạm hoãn   |            |
-| HK2 | Khai thử tay 1–3 bộ HK, ghi lại form / API                              | HK1       | Tạm hoãn   |            |
-| HK3 | Tách "hồ sơ khách" chuẩn hoá khỏi body COVA                              | HK2       | Tạm hoãn   |            |
-| HK4 | MVP Hồng Kông                                                           | HK3       | Tạm hoãn   |            |
+| HK1 | Khai tay 1 hồ sơ thật, ghi lại network (HAR)                             | —         | Đang làm   | 2026-11-28 |
+| HK2 | Chốt nghiệp vụ HK (1 luồng hay Bắc/Nam, tên file, sponsor)               | HK1       | Chưa làm   |            |
+| HK3 | Tách "hồ sơ khách" chuẩn hoá khỏi body COVA                              | HK2       | Chưa làm   |            |
+| HK4 | MVP Hồng Kông                                                           | HK3       | Chưa làm   |            |
 
 ---
 
@@ -195,7 +195,8 @@ Quy tắc (nháp, cần duyệt trước khi code):
 
 ## HK. Visa Hồng Kông
 
-> **Tạm hoãn (2026-11-28)**: làm sau, ưu tiên U + K trước.
+> **Bắt đầu lại (2026-11-28)**, làm **từng bước**: xong bước trước mới sang bước sau.
+> Thông tin form ImmD đã tìm hiểu: `huongdan-hongkong.md` (có dữ liệu khách thật → **không đưa vào git**).
 
 ### Đã biết (cần kiểm lại trên trang chính thức trước khi dựa vào)
 - Công dân Việt Nam (hộ chiếu phổ thông) cần visa vào Hồng Kông. Visa do **Sở Di trú Hồng Kông (ImmD)** cấp, **không phải** lãnh sự quán Trung Quốc → **không dùng COVA**.
@@ -210,11 +211,29 @@ Quy tắc (nháp, cần duyệt trước khi code):
 4. Ai đứng tên nộp: người xin visa tự nộp, hay đại lý / bên bảo lãnh nộp hộ?
 5. Thời gian xử lý, lệ phí, tỉ lệ đậu ước tính.
 
-### HK1 — Khảo sát
-**Kỳ vọng**: trả lời đủ 5 câu trên, có nguồn; quyết định **làm / không làm** dựa trên số bộ/tháng × thời gian tiết kiệm.
+### HK1 — Khai tay 1 hồ sơ thật, ghi lại network (HAR) — **Đang làm**
 
-### HK2 — Khai thử tay
-**Kỳ vọng**: khai 1–3 bộ thật trên e-Visa với DevTools (F12 → Network), ghi lại: các trang form, trường, các request (có JSON API không), cách đăng nhập, upload. Ước lượng % tự động được.
+Mục đích: biết ImmD nhận dữ liệu thế nào → quyết định cách tự động (gọi API như COVA, hay điều khiển trình duyệt).
+
+**Người dùng làm:**
+1. Chọn 1 hồ sơ HK **thật** đang cần nộp (khách đã đồng ý nộp). Không bịa hồ sơ.
+2. Chrome → mở trang khai e-Visa của ImmD → **F12** → tab **Network** → tick **Preserve log** (và **Disable cache**).
+3. Khai **từ đầu đến hết**: Step 1 (1.1 → 1.6, tải giấy tờ, Declaration, Sign) → Step 2 (xem lại, **Submit**).
+   Có sponsor thì ghi luôn Step 3–4 (cùng cách, file HAR thứ 2).
+4. Xong: chuột phải trong danh sách request → **Save all as HAR with content** → lưu `hk_khai_1.har`.
+5. Ghi chú tay song song (1 file txt): bước nào có captcha, bước nào phải bấm email xác minh, nút Sign làm gì, có lỗi gì.
+6. Gửi file HAR + ghi chú (đặt trong thư mục dự án, **không commit**; có thể nén zip). Xử lý xong thì xoá.
+
+**Kỳ vọng** (Claude đọc HAR và trả lời):
+1. Có / không có API gọi trực tiếp được; dạng dữ liệu (JSON / form); cần token / cookie gì; có captcha không.
+2. Danh sách trường của từng mục (1.1 → 1.6), giá trị dropdown (trả lời mục 6.2 của `huongdan-hongkong.md`).
+3. Cách tải file (mục nào, giới hạn), cách Sign và Submit.
+4. Kết luận cách làm + ước lượng % tự động được → ghi vào "Hiện tại", rồi mới sang HK2.
+
+**Hiện tại**: chờ file HAR.
+
+### HK2 — Chốt nghiệp vụ HK (sau HK1)
+**Kỳ vọng**: chốt 1 luồng chung hay tách Bắc / Nam (đề xuất: chung — ImmD không theo miền); tên file (đề xuất: hộ chiếu / ảnh thẻ giữ tên gốc; giấy riêng HK có tiền tố `hk`: `hksd_` số dư, `hkcv_` công việc + lương, `hknp_` nghỉ phép, `hkve_`, `hkks_`, `hkkhac_` — không dùng `cong_viec` vì n8n hiểu là "thông tin công việc"); khi nào dùng sponsor.
 
 ### HK3 — Hồ sơ khách chuẩn hoá
 **Kỳ vọng**: kiểu dữ liệu `Applicant` (người, gia đình, công việc, chuyến đi, giấy tờ đã đọc) độc lập với COVA; luồng COVA hiện tại chuyển sang dùng nó mà **snapshot test không đổi**.
@@ -233,3 +252,4 @@ Quy tắc (nháp, cần duyệt trước khi code):
 | 2026-11-28 | Bỏ K2 quy tắc 15 (bằng chứng quan hệ Q vợ/chồng): để `qkhac_`, bổ sung sau được. |
 | 2026-11-28 | K1 + K2 code xong (`web/file_check.js`, form `/web`), 109 test Node qua, khớp n8n. Chờ test trên hồ sơ thật. |
 | 2026-11-28 | K2: ❌ tạm không chặn (hỏi xác nhận, `FC_BLOCK_ERRORS = false`); M / F thiếu giấy → ⚠️ nhắc Áp dụng M / F. |
+| 2026-11-28 | HK bắt đầu lại, từng bước. HK1 = khai tay 1 hồ sơ thật + ghi HAR (chờ người dùng). |

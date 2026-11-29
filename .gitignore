@@ -23,3 +23,8 @@ backups/
 
 # token file of each house (utils/token_store.py: token_<house>.json)
 resources/token_*.json
+
+# HK: network recordings (customer data, passwords) and the HK notes with real customer data
+*.har
+hk_khai_*
+huongdan-hongkong.md

@@ -315,12 +315,70 @@
     return {
       files: out,
       folder,
+      summary: summarize(rows),
       errors: all.filter((i) => i.level === 'err').length,
       warns: all.filter((i) => i.level === 'warn').length,
     };
   }
 
-  const api = { checkFolder, checkFile, n8nGroup, slug, series, NORTH_REL_MAX };
+  // ----- tóm tắt "các file sẽ tải lên là gì", theo cách n8n sẽ hiểu tên -----
+  // [nhãn nhóm, các nhóm n8n, ghi chú]
+  const SUMMARY_GROUPS = [
+    ['File cơ bản', ['general_document'], 'hệ thống tự nhận: hộ chiếu, ảnh thẻ, trang trắng, CT07, visa cũ…'],
+    ['Người thân (cắt từ hộ khẩu)', ['family_father', 'family_mother', 'family_spouse', 'family_child']],
+    ['Người đi cùng', ['companion_passport']],
+    ['Giấy dưới 18', ['minor_payer', 'minor_document']],
+    ['Giấy công ty (M)', ['invitation_letter', 'china_registration', 'vietnam_registration', 'assignment_decision']],
+    ['Giấy trường (F / X)', ['study_documents']],
+    ['Giấy tờ người mời', ['visit_inviter_id', 'visit_inviter_relative']],
+    ['Giấy chứng minh quan hệ', ['visit_relationship']],
+    ['Thư mời khách đưa', ['visit_invitation_letter']],
+    ['Chữ ký', ['visit_signature']],
+    ['Giấy khác', ['visit_other_document', 'work_info', 'education_info', 'info']],
+  ];
+  // Mô tả ngắn 1 file (lname = tên đã bỏ dấu, chữ thường, không đuôi).
+  function describe(lname, group) {
+    let m;
+    const n = (lname.match(/[_-](\d+)(?:[_-]goc)?$/) || [])[1];
+    const nth = n ? ` ${n}` : '';
+    if (group === 'minor_payer') return 'người trả tiền chuyến đi';
+    if ((m = lname.match(/^duoi18[_-]?tt[_-]?(\d+)$/))) return `giấy tờ dưới 18, tờ ${m[1]}`;
+    if (/^duoi18[_-]?ks/.test(lname)) return 'giấy khai sinh';
+    if ((m = lname.match(/^duoi18[_-]?dc[_-]?(\d+)$/))) return `người đi cùng ${m[1]}`;
+    const fixed = {
+      family_father: 'bố', family_mother: 'mẹ', family_spouse: 'vợ / chồng', companion_passport: `hộ chiếu người đi cùng${nth}`,
+      invitation_letter: 'thư mời công ty TQ', china_registration: 'đăng ký KD công ty TQ', vietnam_registration: 'đăng ký KD công ty VN',
+      assignment_decision: 'quyết định cử đi công tác', work_info: 'thông tin công việc', education_info: 'thông tin học vấn', info: 'info.pdf',
+      visit_inviter_relative: 'giấy của chính người mời', visit_relationship: `giấy quan hệ${nth}`, visit_other_document: `giấy khác${nth}`,
+      visit_invitation_letter: 'thư mời khách tự đưa',
+    };
+    if (group === 'family_child') return n ? `con thứ ${n}` : 'con';
+    if (group === 'visit_inviter_id') return `giấy tờ người mời${n ? `, tờ ${n}` : ''}`;
+    if (group === 'visit_signature') {
+      const who = /^(qbaolanh|qbl|qchuk[iy][_-]?baolanh)/.test(lname) ? 'người bảo lãnh' : 'người mời';
+      return `chữ ký ${who}${/goc/.test(lname) ? ' (giữ nét gốc)' : ''}`;
+    }
+    if (group === 'study_documents') {
+      if (/^fthumoi/.test(lname)) return 'thư mời của trường TQ';
+      if (/^fqddh/.test(lname)) return 'quyết định cử đi học';
+      if (/^xnh/.test(lname)) return 'giấy báo nhập học';
+      if (/^xjw/.test(lname)) return 'JW201 / JW202';
+    }
+    return fixed[group] || '';
+  }
+  // -> [{ label, note, files: [{ name, what }] }] theo thứ tự SUMMARY_GROUPS, bỏ nhóm trống.
+  function summarize(rows) {
+    return SUMMARY_GROUPS.map(([label, groups, note]) => ({
+      label,
+      note: note || '',
+      files: rows
+        .filter((r) => groups.includes(r.group))
+        .map((r) => ({ name: splitName(r.rel).base, what: r.group === 'general_document' ? '' : describe(r.lname, r.group) }))
+        .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })),
+    })).filter((g) => g.files.length);
+  }
+
+  const api = { checkFolder, checkFile, n8nGroup, slug, series, summarize, NORTH_REL_MAX };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.FileCheck = api;
 })(typeof window !== 'undefined' ? window : globalThis);

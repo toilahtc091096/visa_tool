@@ -196,6 +196,33 @@ test('16 anh_con.jpg -> warn bị hiểu là con', () => assert.ok(/con/.test(fi
 test('16 thong_tin_cong_viec.jpg -> warn (cho biết hệ thống hiểu là gì)', () => assert.strictEqual(fileOf(run([...BASIC_N, 'thong_tin_cong_viec.jpg'], 'L'), 'thong_tin_cong_viec.jpg').level, 'warn'));
 test('đường dẫn thư mục con: chỉ xét tên file', () => assert.strictEqual(fileOf(run([...BASIC_N, 'sub/tt_me.jpg'], 'L'), 'sub/tt_me.jpg').level, 'ok'));
 
+// ---------- tóm tắt các file sẽ tải lên ----------
+const sumOf = (files, visa = 'L', house = 'HAI') => run(files, visa, house).summary
+  .map((g) => `${g.label} (${g.files.length})` + (g.files.some((f) => f.what) ? ': ' + g.files.map((f) => `${f.name}=${f.what}`).join(', ') : ''));
+test('tóm tắt: thư mục dưới 18 miền Bắc (3 cơ bản, pay, tt1, tt2, mẹ)', () => assert.deepStrictEqual(sumOf([
+  '1795879923848_1186946361155714914_g6261581318853338367_c4e.jpg', '1795879923849_1186946361155714914_g6261581318853338367_edc.jpg',
+  '1795879923850_1186946361155714914_g6261581318853338367_53f0.jpg', 'DUOI18_PAY.jpg', 'DUOI18_TT1.jpg', 'DUOI18_TT2.jpg', 'TT_ME.jpg']), [
+  'File cơ bản (3)',
+  'Người thân (cắt từ hộ khẩu) (1): TT_ME.jpg=mẹ',
+  'Giấy dưới 18 (3): DUOI18_PAY.jpg=người trả tiền chuyến đi, DUOI18_TT1.jpg=giấy tờ dưới 18, tờ 1, DUOI18_TT2.jpg=giấy tờ dưới 18, tờ 2',
+]));
+test('tóm tắt: Q2 (người mời, quan hệ, chữ ký gốc, bảo lãnh, khác)', () => assert.deepStrictEqual(sumOf(
+  [...BASIC_N, 'qmoi_2.jpg', 'qmoi_1.jpg', 'qcm_1.jpg', 'qchuki_1_goc.png', 'qbaolanh_1.png', 'qkhac_1.jpg', 'qthumoi_1.pdf'], 'Q2'), [
+  'File cơ bản (3)',
+  'Giấy tờ người mời (2): qmoi_1.jpg=giấy tờ người mời, tờ 1, qmoi_2.jpg=giấy tờ người mời, tờ 2',
+  'Giấy chứng minh quan hệ (1): qcm_1.jpg=giấy quan hệ 1',
+  'Thư mời khách đưa (1): qthumoi_1.pdf=thư mời khách tự đưa',
+  'Chữ ký (2): qbaolanh_1.png=chữ ký người bảo lãnh, qchuki_1_goc.png=chữ ký người mời (giữ nét gốc)',
+  'Giấy khác (1): qkhac_1.jpg=giấy khác 1',
+]));
+test('tóm tắt: M + người đi cùng, sắp con_2 sau con_1, con_10 sau con_2', () => assert.deepStrictEqual(sumOf(
+  [...BASIC_N, 'thumoi.jpg', 'dktq_1.jpg', 'dkvn.jpg', 'qdct.jpg', 'cv_1.jpg', 'con_10.jpg', 'con_2.jpg', 'con_1.jpg'], 'M'), [
+  'File cơ bản (3)',
+  'Người thân (cắt từ hộ khẩu) (3): con_1.jpg=con thứ 1, con_2.jpg=con thứ 2, con_10.jpg=con thứ 10',
+  'Người đi cùng (1): cv_1.jpg=hộ chiếu người đi cùng 1',
+  'Giấy công ty (M) (4): dktq_1.jpg=đăng ký KD công ty TQ, dkvn.jpg=đăng ký KD công ty VN, qdct.jpg=quyết định cử đi công tác, thumoi.jpg=thư mời công ty TQ',
+]));
+
 // ---------- n8nGroup = code thật của n8n (khi có bản export trong n8n-flow/workflows, bị gitignore) ----------
 const SAMPLES = ['IMG_2041.jpg', 'info.pdf', 'cv_1.jpg', 'cv1.jpg', 'fthumoi_1.jpg', 'fqddh_1.pdf', 'xnh_1.jpg', 'xjw_1.jpg',
   'qthumoi_1.jpg', 'sthumoi_1.pdf', 'smoi_ruot_1.jpg', 'smoiruot.jpg', 'smoi_1_ruot.jpg', 'qkhac_1.jpg', 'skhac_2.jpg', 'qmoi_1.jpg',
