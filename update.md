@@ -27,10 +27,12 @@ Quy tắc: mỗi lần làm 1–2 hạng mục, xong (Đạt) mới sang hạng 
 | K4  | n8n WF-04 nhận diện theo cùng file quy tắc                               | K1        | Chưa làm   |            |
 | K5  | Kiểm tra cấp 2: AI xem nội dung file cơ bản trước khi Gửi                | K2        | Chưa làm   |            |
 | K6  | Kiểm tra cấp 3: quy tắc mới từ lý do bị trả                              | U1, K2    | Chưa làm   |            |
-| HK1 | Khai tay 1 hồ sơ thật, ghi lại network (HAR)                             | —         | Đang làm   | 2026-11-28 |
-| HK2 | Chốt nghiệp vụ HK (1 luồng hay Bắc/Nam, tên file, sponsor)               | HK1       | Chưa làm   |            |
-| HK3 | Tách "hồ sơ khách" chuẩn hoá khỏi body COVA                              | HK2       | Chưa làm   |            |
-| HK4 | MVP Hồng Kông                                                           | HK3       | Chưa làm   |            |
+| HK1 | Khai tay 1 hồ sơ thật, ghi lại network (HAR)                             | —         | Đạt (Step 1) | 2026-11-28 |
+| HK2 | Đặc tả luồng HK: tên file, `hk_thongtin.txt`, AI n8n, JSON, map form (`docs/hk_spec.md`) | HK1 | Chờ duyệt | 2026-11-29 |
+| HK3 | Web: **trang / link riêng HK** (không chung luồng TQ) + kiểm tra thư mục HK | HK2    | Chưa làm   |            |
+| HK4 | n8n WF-HK: phân loại + AI đọc → JSON hồ sơ HK                            | HK3       | Chưa làm   |            |
+| HK5 | Server: tính toán + cảnh báo, lưu JSON theo job, API cho userscript      | HK4       | Chưa làm   |            |
+| HK6 | Userscript điền popup ImmD đến trước Sign (cần HTML popup)               | HK5       | Chưa làm   |            |
 
 ---
 
@@ -217,12 +219,35 @@ Mục đích: biết ImmD nhận dữ liệu thế nào → quyết định các
 
 **Người dùng làm:**
 1. Chọn 1 hồ sơ HK **thật** đang cần nộp (khách đã đồng ý nộp). Không bịa hồ sơ.
-2. Chrome → mở trang khai e-Visa của ImmD → **F12** → tab **Network** → tick **Preserve log** (và **Disable cache**).
+2. ImmD mở form trong **cửa sổ popup**. DevTools của tab chính **không ghi** request của popup, nên phải bật trước:
+   F12 → ⚙ Settings → Preferences → tick **Auto-open DevTools for popups**.
+   Rồi ở tab chính: tab **Network** → tick **Preserve log** (và **Disable cache**). Khi popup mở ra, DevTools tự mở theo:
+   ở DevTools **của popup** cũng tick **Preserve log** ngay.
 3. Khai **từ đầu đến hết**: Step 1 (1.1 → 1.6, tải giấy tờ, Declaration, Sign) → Step 2 (xem lại, **Submit**).
    Có sponsor thì ghi luôn Step 3–4 (cùng cách, file HAR thứ 2).
-4. Xong: chuột phải trong danh sách request → **Save all as HAR with content** → lưu `hk_khai_1.har`.
+4. Xong: chuột phải trong danh sách request → **Save all as HAR with content**, ở **cả 2 cửa sổ**:
+   tab chính → `hk_khai_1_main.har`, popup → `hk_khai_1_popup.har` (popup quan trọng hơn: dữ liệu khai nằm ở đó).
+   Lưu HAR **trước khi** đóng popup (đóng là mất log).
 5. Ghi chú tay song song (1 file txt): bước nào có captcha, bước nào phải bấm email xác minh, nút Sign làm gì, có lỗi gì.
 6. Gửi file HAR + ghi chú (đặt trong thư mục dự án, **không commit**; có thể nén zip). Xử lý xong thì xoá.
+
+**Kết quả HAR Step 1 (`hk_khai_1_popup.har`, 29/11/2026 — đã xoá sau khi đọc):**
+- Host `webapp.es2.immd.gov.hk`. **API JSON** (giống COVA), không phải form HTML. Không cookie; mọi request mang header `ticketId` (`<appId>-<uuid>`, appId 838) do "surgeGate" cấp (hàng chờ), gia hạn bằng `POST surgeGate//renewTicket`.
+- Đầu phiên có **captcha ảnh BotDetect** (`common-services/captcha_4_0_beta_3_5/botdetectcaptcha` → `captchaValidate {captchaCode (4 ký tự), captchaId}`) → cần người gõ hoặc OCR.
+- Mã hồ sơ: `GET eservice2/common/getTrnNew?appId=838` (trn 16 số), `getSecureTrn`.
+- Tải file: `POST eservice2/common/uploadGetThumbTrn?trn=..&dependent_trn=..` body JSON `{files:[{base64value, filename, filemime{ext,mime}, filesize, fileType, id, maxFiles:5}]}`.
+  fileType: `PHOTO`, `TRAVEL_DOC`, `INCOME_DOC_PROOF`, `DEPOSIT_DOC_PROOF`, `TRANSPORT_ARRANGE`, `OTHER`.
+- Form: `POST eservice2/pnv/visit/drawFormA` (dựng PDF) → `signingFormA` (trả `signature` ảnh base64) → `saveCase?lang=en-US` (trả `refNo` = số tạm, `saveExpiredOn`). appType `2VT4`, partyRole `10`, appVer `2511`.
+  Body: `{appType, appVer, partyRole, trn, lang, applicationInfo{...}, form1003A{...}, form1003B:null}`. form1003A ~250 trường phẳng
+  (engSurName, engGivenName, alias, male/female, dobDay/Month/Year, maritalStatus `B`, nationality `VNM`, travelDocType `P`, tdIncluded `N`,
+  contactNoCtryCd, currentDomicile, residenceYear/Month, prCountry, monthSalary, deposit, proposedEntry*, proposedDuration `07` + Unit `Day`,
+  proposedNoVisit `S`, travelPurpose `V`, visitForLeisure `Y`, anyJoinedTour `N`, invitedCompany `N`, leisureItineraryInfo, haveSponsor `N`, noInfoReason,
+  nameChanged/blockedHKEntry/refusedHKVisa `N`, declaredby `A`, suppDocList[], comp*1..8 (người đi cùng)).
+  Địa chỉ là object `{addrFmt: "O" nước ngoài | "S" HK có cấu trúc, langInd "E"/"C", unitDescptr, floorDescn, unit, addrLine1..3, addrDisplay, ...}`;
+  địa chỉ HK lấy từ `GET common-services/cdsapi2/rest/api/addresslookup/<chuỗi>`.
+- Sign: `waitFileWithTrn` (chờ file `SIGNATURE#APP1.png`) + `clearCompositeSignFiles` → chữ ký là **ảnh** (cần biết người dùng ký bằng gì).
+- Chưa có: trang đầu (lấy ticketId, captcha hiển thị), Step 2 (Submit), xác minh email → cần HAR Step 2.
+- Kết luận sơ bộ: **tự động được phần lớn bằng API** (giống COVA); điểm chặn: captcha đầu phiên + ảnh chữ ký + bấm link email.
 
 **Kỳ vọng** (Claude đọc HAR và trả lời):
 1. Có / không có API gọi trực tiếp được; dạng dữ liệu (JSON / form); cần token / cookie gì; có captcha không.
@@ -230,7 +255,18 @@ Mục đích: biết ImmD nhận dữ liệu thế nào → quyết định các
 3. Cách tải file (mục nào, giới hạn), cách Sign và Submit.
 4. Kết luận cách làm + ước lượng % tự động được → ghi vào "Hiện tại", rồi mới sang HK2.
 
-**Hiện tại**: chờ file HAR.
+**Hiện tại**: HAR Step 1 đã đọc (kết quả ở trên). Còn HAR Step 2 (Submit) — lấy khi làm HK2b.
+
+### Quyết định (người dùng, 2026-11-29) — cách tự động HK
+- **Nhân viên** làm: mở form, gõ **captcha** → popup form hiện ra.
+- **Tool** tự điền popup **từ đầu đến trước nút Sign** (mục 1 → 6, chỗ ở, tải giấy tờ).
+- **Nhân viên** vẽ chữ ký bằng chuột (Sign) → Save and Continue → Step 2 xem lại → **Submit**.
+- **Email** khai trong form = **email của admin** (nhận số tạm, link xác minh, kết quả, link trả phí) — không dùng email khách.
+- Đề xuất cách điền: **userscript Tampermonkey** chạy trong popup ImmD (giống `visa-token.user.js` của bio token), lấy dữ liệu hồ sơ + file từ server của mình rồi điền vào giao diện. Lý do: phiên (ticketId, trn) nằm trong popup của nhân viên, captcha và chữ ký cũng ở đó.
+
+### HK2a — Lấy mã HTML của popup (bước tiếp theo)
+**Người dùng làm**: mở form, captcha, khi popup hiện: F12 → **Elements** → chuột phải thẻ `<html>` → **Copy → Copy outerHTML** → dán vào file `hk_khai_2_popup.html` (thư mục dự án, gitignore). Chưa cần điền gì.
+**Kỳ vọng**: biết tên / id các ô, framework của trang → viết được userscript điền form.
 
 ### HK2 — Chốt nghiệp vụ HK (sau HK1)
 **Kỳ vọng**: chốt 1 luồng chung hay tách Bắc / Nam (đề xuất: chung — ImmD không theo miền); tên file (đề xuất: hộ chiếu / ảnh thẻ giữ tên gốc; giấy riêng HK có tiền tố `hk`: `hksd_` số dư, `hkcv_` công việc + lương, `hknp_` nghỉ phép, `hkve_`, `hkks_`, `hkkhac_` — không dùng `cong_viec` vì n8n hiểu là "thông tin công việc"); khi nào dùng sponsor.
@@ -253,3 +289,5 @@ Mục đích: biết ImmD nhận dữ liệu thế nào → quyết định các
 | 2026-11-28 | K1 + K2 code xong (`web/file_check.js`, form `/web`), 109 test Node qua, khớp n8n. Chờ test trên hồ sơ thật. |
 | 2026-11-28 | K2: ❌ tạm không chặn (hỏi xác nhận, `FC_BLOCK_ERRORS = false`); M / F thiếu giấy → ⚠️ nhắc Áp dụng M / F. |
 | 2026-11-28 | HK bắt đầu lại, từng bước. HK1 = khai tay 1 hồ sơ thật + ghi HAR (chờ người dùng). |
+| 2026-11-29 | HK1: xong Step 1 của hồ sơ thật (số tạm lưu đến 13/12/2026; chi tiết trong `huongdan-hongkong.md` 6.4, không commit). Form mở trong popup → ghi HAR ở DevTools của popup. Còn Step 2 + Submit. |
+| 2026-11-29 | HAR Step 1 đã phân tích (API JSON, captcha đầu phiên, chữ ký vẽ chuột) rồi xoá. Quyết định: nhân viên captcha + ký + Submit, tool điền form 1, email admin, n8n đọc giấy tờ, tên file `hk_`, `hk_ve`/`hk_cho` tool tự tạo như L30, HK3 là trang riêng. Đặc tả: `docs/hk_spec.md` (HK2 chờ duyệt). **Dừng, mai đọc `docs/hk_spec.md` (khung đầu file) rồi làm tiếp.** Step 2 hồ sơ thật: chỉ kiểm tra + Submit, không cần phân tích. |
