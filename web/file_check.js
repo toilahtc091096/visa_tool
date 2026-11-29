@@ -34,6 +34,7 @@
   // Tên kiểu miền Nam (ks / dc1 / dc2) ở miền Bắc vẫn nhận và được tải lên như file tt.
   const U18_PAY = 'duoi18_pay';
   const U18_TT_RE = /^duoi18_tt(\d+)$/;
+  const U18_NORTH_MAX = 5;
   // Đánh số liên tục 1, 2, 3… (thứ tự trang / thứ tự người)
   const NUMBERED = ['qmoi', 'smoi', 'qcm', 'scm', 'qkhac', 'skhac', 'qthumoi', 'sthumoi', 'smoi_ruot', 'cv', 'con',
                     'fthumoi', 'fqddh', 'xnh', 'xjw', 'thumoi', 'dktq', 'dkvn', 'qdct'];
@@ -293,6 +294,9 @@
       const miss = [];
       for (let i = 1; i <= (n[n.length - 1] || 0); i++) if (!n.includes(i)) miss.push(`duoi18_tt${i}`);
       if (miss.length) addF('warn', `Đánh số nhảy cóc: thiếu ${miss.join(', ')} — đánh số lại liên tục 1, 2, 3…`);
+      // Bắc chỉ có 5 ô giấy dưới 18 (constants.py: _under_18_files, limit 5)
+      if (u18rows.length > U18_NORTH_MAX)
+        addF('warn', `Miền Bắc chỉ tải lên ${U18_NORTH_MAX} file dưới 18 — đang có ${u18rows.length} file duoi18_, sẽ có ${u18rows.length - U18_NORTH_MAX} file KHÔNG được tải. Gộp bớt (vd ghép nhiều trang vào 1 file PDF).`);
     } else {
       const u18 = u18rows.map((r) => r.lname.replace(/[_-]\d+$/, ''));
       if (u18.length && U18_VISAS.includes(visa)) {

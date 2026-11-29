@@ -179,6 +179,9 @@ test('13 Bắc tên duoi18 lạ -> warn, gợi ý duoi18_tt1', () => {
   assert.strictEqual(f.issues[0].fix, 'duoi18_tt1');
 });
 test('13 Bắc duoi18_tt_1 -> warn, gợi ý duoi18_tt1', () => assert.strictEqual(fileOf(run([...BASIC_N, 'duoi18_pay.jpg', 'duoi18_tt_1.jpg'], 'L', 'HAI'), 'duoi18_tt_1.jpg').issues[0].fix, 'duoi18_tt1'));
+test('13 Bắc 5 file duoi18_ -> không cảnh báo số lượng', () => assert.ok(!hasMsg(run([...BASIC_N, 'duoi18_pay.jpg', 'duoi18_tt1.jpg', 'duoi18_tt2.jpg', 'duoi18_tt3.jpg', 'duoi18_tt4.jpg'], 'L', 'HAI'), 'warn', /chỉ tải lên 5/)));
+test('13 Bắc 6 file duoi18_ -> warn 1 file không tải', () => assert.ok(hasMsg(run([...BASIC_N, 'duoi18_pay.jpg', 'duoi18_ks.jpg', 'duoi18_tt1.jpg', 'duoi18_tt2.jpg', 'duoi18_tt3.jpg', 'duoi18_tt4.jpg'], 'L', 'HAI'), 'warn', /chỉ tải lên 5 file dưới 18 — đang có 6 .* 1 file KHÔNG/)));
+test('13 Nam 6 file duoi18_ -> không cảnh báo số lượng', () => assert.ok(!hasMsg(run(['a.jpg', 'b.jpg', 'duoi18_pay.jpg', 'duoi18_ks.jpg', 'duoi18_dc1.jpg', 'duoi18_dc2.jpg', 'duoi18_x.jpg', 'duoi18_y.jpg'], 'L', 'TAI'), 'warn', /chỉ tải lên/)));
 test('13 Bắc nhảy số tt1, tt3 -> warn', () => assert.ok(hasMsg(run([...BASIC_N, 'duoi18_pay.jpg', 'duoi18_tt1.jpg', 'duoi18_tt3.jpg'], 'L', 'HAI'), 'warn', /thiếu duoi18_tt2/)));
 
 // ---------- 14. nhắc người đi cùng ----------
