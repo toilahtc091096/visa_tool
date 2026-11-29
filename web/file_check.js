@@ -27,8 +27,13 @@
   };
   const M_FILES = ['thumoi', 'dktq', 'dkvn', 'qdct'];
   const F_FILES = ['fthumoi', 'fqddh'];
+  // Dưới 18 miền Nam: bộ ks / dc1 / dc2 (+ pay).
   const U18_NEED = ['duoi18_ks', 'duoi18_dc1', 'duoi18_dc2'];
   const U18_NAMES = [...U18_NEED, 'duoi18_pay'];
+  // Dưới 18 miền Bắc: duoi18_pay bắt buộc, các file còn lại duoi18_tt1, duoi18_tt2…
+  // Tên kiểu miền Nam (ks / dc1 / dc2) ở miền Bắc vẫn nhận và được tải lên như file tt.
+  const U18_PAY = 'duoi18_pay';
+  const U18_TT_RE = /^duoi18_tt(\d+)$/;
   // Đánh số liên tục 1, 2, 3… (thứ tự trang / thứ tự người)
   const NUMBERED = ['qmoi', 'smoi', 'qcm', 'scm', 'qkhac', 'skhac', 'qthumoi', 'sthumoi', 'smoi_ruot', 'cv', 'con',
                     'fthumoi', 'fqddh', 'xnh', 'xjw', 'thumoi', 'dktq', 'dkvn', 'qdct'];
@@ -137,7 +142,8 @@
     if ((m = lname.match(/^smoi[-]?ruot(?:[_-]?(\d+))?$/)) && !/^smoi_ruot/.test(lname)) add('warn', 'Nên đặt đúng mẫu smoi_ruot_1', `smoi_ruot_${m[1] || 1}`);
     if ((m = lname.match(/^(qchuk[iy]|schuk[iy]|qbaolanh|qbl)[_-]?goc[_-]?(\d+)$/))) add('warn', `Đuôi _goc phải đặt cuối tên: ${m[1]}_${m[2]}_goc`, `${m[1]}_${m[2]}_goc`);
     if (/^duoi[_\-\s]*18/.test(lname) && !/^(minor_)/.test(n8nGroup(name + '.' + ext))) {
-      const rest = lname.replace(/^duoi[_\-\s]*18[_-]?/, '');
+      let rest = lname.replace(/^duoi[_\-\s]*18[_-]?/, '');
+      if (ctx.north) rest = rest === 'pay' ? 'pay' : `tt${(rest.match(/^tt[_-]?(\d+)$/) || [, 1])[1]}`;
       add('err', `Giấy dưới 18 phải bắt đầu bằng duoi18_ — "${stem}" không được nhận`, `duoi18_${rest || 'ks'}`);
       return out;
     }
@@ -154,7 +160,16 @@
     }
 
     // dưới 18: tên lạ
-    if (group === 'minor_document' || group === 'minor_payer') {
+    if ((group === 'minor_document' || group === 'minor_payer') && ctx.north) {
+      // fix duoi18_ttN: số thứ tự điền ở checkFolder (u18tt), mặc định duoi18_tt1
+      const tt = (level, msg) => out.push({ level, msg, fix: 'duoi18_tt1', u18tt: true });
+      if (lname === U18_PAY || U18_TT_RE.test(lname)) { /* đúng mẫu */ }
+      else if ((m = lname.match(/^duoi18[_-]?tt[_-]?(\d+)$/))) add('warn', `Nên đặt đúng mẫu duoi18_tt${m[1]}`, `duoi18_tt${m[1]}`);
+      else if (group === 'minor_payer') add('warn', `Giấy người trả tiền phải tên ${U18_PAY}`, U18_PAY);
+      else if (U18_NEED.includes(lname)) { /* tên kiểu miền Nam: miền Bắc vẫn nhận, không chặn */ }
+      else tt('warn', `Miền Bắc: giấy dưới 18 đặt duoi18_tt1, duoi18_tt2… (người trả tiền: ${U18_PAY})`);
+      if (!U18_VISAS.includes(visa)) add('warn', `Visa ${visa} không có bộ giấy dưới 18 trong hướng dẫn`);
+    } else if (group === 'minor_document' || group === 'minor_payer') {
       const base = lname.replace(/[_-]\d+$/, '');
       if (!U18_NAMES.includes(base)) add('warn', `Tên giấy dưới 18 nên là 1 trong: ${U18_NAMES.join(', ')}`);
       if (!U18_VISAS.includes(visa)) add('warn', `Visa ${visa} không có bộ giấy dưới 18 trong hướng dẫn`);
@@ -259,10 +274,31 @@
       addF('err', 'Thiếu giấy của trường: xnh_1 (giấy báo nhập học) hoặc xjw_1 (JW201 / JW202)');
 
     // 13. dưới 18: có 1 giấy duoi18_ thì phải đủ bộ
-    const u18 = rows.filter((r) => r.group === 'minor_document' || r.group === 'minor_payer').map((r) => r.lname.replace(/[_-]\d+$/, ''));
-    if (u18.length && U18_VISAS.includes(visa)) {
-      const miss = U18_NEED.filter((n) => !u18.includes(n));
-      if (miss.length) addF('err', `Hồ sơ dưới 18 thiếu: ${miss.join(', ')}`);
+    const u18rows = rows.filter((r) => r.group === 'minor_document' || r.group === 'minor_payer');
+    if (ctx.north) {
+      // Bắc: bắt buộc duoi18_pay; tt đánh số liên tục; file cần đổi sang duoi18_ttN lấy số trống tiếp theo
+      const lnames = u18rows.map((r) => r.lname);
+      if (u18rows.length && U18_VISAS.includes(visa) && !lnames.includes(U18_PAY))
+        addF('err', `Hồ sơ dưới 18 (miền Bắc) thiếu ${U18_PAY} (thông tin người sẽ thanh toán chuyến đi)`);
+      const used = new Set(lnames.map((n) => (n.match(U18_TT_RE) || [])[1]).filter(Boolean).map(Number));
+      let next = 1;
+      u18rows.slice().sort((a, b) => a.lname.localeCompare(b.lname)).forEach((r) => r.issues.forEach((i) => {
+        if (!i.u18tt) return;
+        while (used.has(next)) next++;
+        used.add(next);
+        i.fix = `duoi18_tt${next}`;
+        delete i.u18tt;
+      }));
+      const n = [...used].sort((a, b) => a - b);
+      const miss = [];
+      for (let i = 1; i <= (n[n.length - 1] || 0); i++) if (!n.includes(i)) miss.push(`duoi18_tt${i}`);
+      if (miss.length) addF('warn', `Đánh số nhảy cóc: thiếu ${miss.join(', ')} — đánh số lại liên tục 1, 2, 3…`);
+    } else {
+      const u18 = u18rows.map((r) => r.lname.replace(/[_-]\d+$/, ''));
+      if (u18.length && U18_VISAS.includes(visa)) {
+        const miss = U18_NEED.filter((n) => !u18.includes(n));
+        if (miss.length) addF('err', `Hồ sơ dưới 18 thiếu: ${miss.join(', ')}`);
+      }
     }
 
     // 14. người đi cùng: chỉ nhắc

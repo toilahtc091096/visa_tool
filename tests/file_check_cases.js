@@ -30,7 +30,9 @@ const GOOD = [
   ['Q1', 'HAI', [...BASIC_N, 'qmoi_1.jpg', 'qmoi_2.jpg', 'qcm_1.jpg', 'qcm_2.jpg', 'qcm_3.jpg', 'qcm_4.jpg', 'qchuki_1_goc.png', 'qbaolanh_1.png', 'qkhac_1.jpg', 'qthumoi_1.jpg']],
   ['Q2', 'TAI', ['IMG_2041.jpg', 'IMG_2042.jpg', 'qmoi_1.jpg', 'qmoi_2.jpg', 'qmoi_3.jpg', 'qmoi_4.jpg', 'qcm_1.jpg', 'qcm_2.jpg', 'qcm_3.jpg', 'qcm_4.jpg', 'qcm_5.jpg', 'qchuki_1.png']],
   ['S2', 'PHONG', [...BASIC_N, 'smoi_1.jpg', 'smoi_2.jpg', 'smoi_ruot_1.jpg', 'scm_1.jpg', 'scm_2.jpg', 'schuki_1.png', 'skhac_1.jpg', 'sthumoi_1.pdf']],
-  ['Q2', 'HAI', [...BASIC_N, 'qmoi_1.jpg', 'qcm_1.jpg', 'duoi18_ks.jpg', 'duoi18_dc1.jpg', 'duoi18_dc2.jpg']],
+  ['Q2', 'TAI', [...BASIC_N, 'qmoi_1.jpg', 'qcm_1.jpg', 'duoi18_ks.jpg', 'duoi18_dc1.jpg', 'duoi18_dc2.jpg']],
+  ['Q2', 'HAI', [...BASIC_N, 'qmoi_1.jpg', 'qcm_1.jpg', 'duoi18_pay.jpg', 'duoi18_tt1.jpg', 'duoi18_tt2.jpg']],
+  ['L', 'PHONG', [...BASIC_N, 'duoi18_pay.jpg']],
 ];
 GOOD.forEach(([visa, house, files], i) => test(`good #${i + 1} ${visa} ${house}`, () => {
   const r = run(files, visa, house);
@@ -100,11 +102,13 @@ test('4 qchuki_goc_1 -> warn, gợi ý qchuki_1_goc', () => {
   assert.strictEqual(f.issues[0].fix, 'qchuki_1_goc');
 });
 test('4 duoi18ks -> err, gợi ý duoi18_ks', () => {
-  const f = fileOf(run([...BASIC_N, 'duoi18ks.jpg'], 'L'), 'duoi18ks.jpg');
+  const f = fileOf(run([...BASIC_N, 'duoi18ks.jpg'], 'L', 'TAI'), 'duoi18ks.jpg');
   assert.strictEqual(f.level, 'err');
   assert.strictEqual(f.issues[0].fix, 'duoi18_ks');
 });
-test('4 duoi_18_dc1 -> err', () => assert.strictEqual(fileOf(run([...BASIC_N, 'duoi_18_dc1.jpg'], 'L'), 'duoi_18_dc1.jpg').issues[0].fix, 'duoi18_dc1'));
+test('4 duoi_18_dc1 -> err', () => assert.strictEqual(fileOf(run([...BASIC_N, 'duoi_18_dc1.jpg'], 'L', 'TAI'), 'duoi_18_dc1.jpg').issues[0].fix, 'duoi18_dc1'));
+test('4 Bắc duoi_18_dc1 -> gợi ý duoi18_tt1', () => assert.strictEqual(fileOf(run([...BASIC_N, 'duoi_18_dc1.jpg'], 'L', 'HAI'), 'duoi_18_dc1.jpg').issues[0].fix, 'duoi18_tt1'));
+test('4 Bắc duoi_18_pay -> gợi ý duoi18_pay', () => assert.strictEqual(fileOf(run([...BASIC_N, 'duoi_18_pay.jpg'], 'L', 'HAI'), 'duoi_18_pay.jpg').issues[0].fix, 'duoi18_pay'));
 test('4 con1 -> err (n8n không nhận)', () => assert.strictEqual(fileOf(run([...BASIC_N, 'con1.jpg'], 'L'), 'con1.jpg').level, 'err'));
 test('4 qmoi1 -> warn (n8n vẫn nhận)', () => assert.strictEqual(fileOf(run([...BASIC_N, 'qmoi1.jpg', 'qcm_1.jpg'], 'Q2'), 'qmoi1.jpg').level, 'warn'));
 
@@ -155,8 +159,27 @@ test('12 Bắc S2 4 scm -> warn', () => assert.ok(hasMsg(run([...BASIC_N, 'smoi_
 test('12 Nam 5 qcm -> ok', () => assert.ok(!hasMsg(run(['a.jpg', 'b.jpg', 'qmoi_1.jpg', 'qcm_1.jpg', 'qcm_2.jpg', 'qcm_3.jpg', 'qcm_4.jpg', 'qcm_5.jpg'], 'Q1', 'TAI'), 'warn', /KHÔNG tải/)));
 
 // ---------- 13. dưới 18 ----------
-test('13 có duoi18_ks, thiếu dc1 dc2 -> err', () => assert.ok(hasMsg(run([...BASIC_N, 'duoi18_ks.jpg'], 'L'), 'err', /duoi18_dc1, duoi18_dc2/)));
-test('13 tên duoi18 lạ -> warn', () => assert.strictEqual(fileOf(run([...BASIC_N, 'duoi18_ks.jpg', 'duoi18_dc1.jpg', 'duoi18_dc2.jpg', 'duoi18_bo.jpg'], 'L'), 'duoi18_bo.jpg').level, 'warn'));
+test('13 Nam có duoi18_ks, thiếu dc1 dc2 -> err', () => assert.ok(hasMsg(run([...BASIC_N, 'duoi18_ks.jpg'], 'L', 'TAI'), 'err', /duoi18_dc1, duoi18_dc2/)));
+test('13 Nam không cần duoi18_pay', () => assert.strictEqual(run([...BASIC_N, 'duoi18_ks.jpg', 'duoi18_dc1.jpg', 'duoi18_dc2.jpg'], 'L', 'TAI').errors, 0));
+test('13 Nam tên duoi18 lạ -> warn', () => assert.strictEqual(fileOf(run([...BASIC_N, 'duoi18_ks.jpg', 'duoi18_dc1.jpg', 'duoi18_dc2.jpg', 'duoi18_bo.jpg'], 'L', 'TAI'), 'duoi18_bo.jpg').level, 'warn'));
+test('13 Bắc thiếu duoi18_pay -> err', () => assert.ok(hasMsg(run([...BASIC_N, 'duoi18_tt1.jpg'], 'L', 'HAI'), 'err', /thiếu duoi18_pay/)));
+test('13 Bắc không đòi ks dc1 dc2', () => assert.ok(!hasMsg(run([...BASIC_N, 'duoi18_pay.jpg', 'duoi18_tt1.jpg'], 'L', 'HAI'), 'err', /duoi18_dc1/)));
+test('13 Bắc duoi18_ks, dc1, dc2 -> ok (không chặn)', () => {
+  const r = run([...BASIC_N, 'duoi18_pay.jpg', 'duoi18_ks.jpg', 'duoi18_dc1.jpg', 'duoi18_dc2.jpg'], 'L', 'HAI');
+  assert.strictEqual(r.errors + r.warns, 0, JSON.stringify(msgs(r)));
+});
+test('13 Bắc 2 tên lạ -> gợi ý tt số trống tiếp theo', () => {
+  const r = run([...BASIC_N, 'duoi18_pay.jpg', 'duoi18_tt1.jpg', 'duoi18_bo.jpg', 'duoi18_me.jpg'], 'L', 'HAI');
+  assert.strictEqual(fileOf(r, 'duoi18_bo.jpg').issues[0].fix, 'duoi18_tt2');
+  assert.strictEqual(fileOf(r, 'duoi18_me.jpg').issues[0].fix, 'duoi18_tt3');
+});
+test('13 Bắc tên duoi18 lạ -> warn, gợi ý duoi18_tt1', () => {
+  const f = fileOf(run([...BASIC_N, 'duoi18_pay.jpg', 'duoi18_bo.jpg'], 'L', 'HAI'), 'duoi18_bo.jpg');
+  assert.strictEqual(f.level, 'warn');
+  assert.strictEqual(f.issues[0].fix, 'duoi18_tt1');
+});
+test('13 Bắc duoi18_tt_1 -> warn, gợi ý duoi18_tt1', () => assert.strictEqual(fileOf(run([...BASIC_N, 'duoi18_pay.jpg', 'duoi18_tt_1.jpg'], 'L', 'HAI'), 'duoi18_tt_1.jpg').issues[0].fix, 'duoi18_tt1'));
+test('13 Bắc nhảy số tt1, tt3 -> warn', () => assert.ok(hasMsg(run([...BASIC_N, 'duoi18_pay.jpg', 'duoi18_tt1.jpg', 'duoi18_tt3.jpg'], 'L', 'HAI'), 'warn', /thiếu duoi18_tt2/)));
 
 // ---------- 14. nhắc người đi cùng ----------
 test('14 L không có cv_ -> info (không phải lỗi)', () => {
@@ -174,7 +197,7 @@ test('đường dẫn thư mục con: chỉ xét tên file', () => assert.strict
 const SAMPLES = ['IMG_2041.jpg', 'info.pdf', 'cv_1.jpg', 'cv1.jpg', 'fthumoi_1.jpg', 'fqddh_1.pdf', 'xnh_1.jpg', 'xjw_1.jpg',
   'qthumoi_1.jpg', 'sthumoi_1.pdf', 'smoi_ruot_1.jpg', 'smoiruot.jpg', 'smoi_1_ruot.jpg', 'qkhac_1.jpg', 'skhac_2.jpg', 'qmoi_1.jpg',
   'qmoi1.jpg', 'smoi_2.jpg', 'qcm_1.jpg', 'scm_3.jpg', 'qchuki_1_goc.png', 'qchuky_1.png', 'schuki_1.png', 'qbaolanh_1.png',
-  'qbl_1.png', 'qblgoc_1.png', 'abcdefghijklmnopqrstuvwxyz.jpg', 'duoi18_ks.jpg', 'duoi18_pay.jpg', 'duoi18ks.jpg',
+  'qbl_1.png', 'qblgoc_1.png', 'abcdefghijklmnopqrstuvwxyz.jpg', 'duoi18_ks.jpg', 'duoi18_pay.jpg', 'duoi18ks.jpg', 'duoi18_tt1.jpg', 'duoi18_tt12.pdf',
   'tt_cha.jpg', 'tt_me_2.jpg', 'ttcha.jpg', 'con_1.jpg', 'con1.jpg', 'vo_chong.jpg', 'thumoi.jpg', 'thu moi.pdf', 'dkvn.jpg',
   'dktq_2.jpg', 'qdct.jpg', 'thong_tin_cong_viec.jpg', 'hoc_van.jpg', 'anh_con.jpg', 'Ảnh mẹ.jpg', 'scan_01.jpg', 'ct07.pdf'];
 const dir = path.join(__dirname, '..', 'n8n-flow', 'workflows');

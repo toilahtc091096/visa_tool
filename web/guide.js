@@ -67,14 +67,22 @@ const BASIC_L = [
   ['visacu_1', 'visa', 'Visa Trung Quốc cũ', 'Nếu có. Mỗi visa 1 file.', () => false],
 ];
 // short meaning shown next to the file in the folder trees
-const U18_SHORT = { duoi18_ks: 'giấy khai sinh', duoi18_dc1: 'người đi cùng 1 (vd bố)', duoi18_dc2: 'người đi cùng 2 (vd mẹ)', duoi18_pay: 'người trả tiền chuyến đi' };
-const u18Tree = () => U18_FILES.map(([n]) => (n + '.jpg').padEnd(22) + `<span class="hint">${U18_SHORT[n]} (dưới 18) — đổi về đúng tên như hướng dẫn</span>`);
+const U18_SHORT = { duoi18_ks: 'giấy khai sinh', duoi18_dc1: 'người đi cùng 1 (vd bố)', duoi18_dc2: 'người đi cùng 2 (vd mẹ)', duoi18_pay: 'người trả tiền chuyến đi',
+                    duoi18_tt1: 'giấy tờ thứ 1 (vd giấy khai sinh)', duoi18_tt2: 'giấy tờ thứ 2 (vd thông tin bố / mẹ)' };
+// Dưới 18 theo miền. Nam: ks / dc1 / dc2 / pay. Bắc: duoi18_pay bắt buộc, giấy còn lại duoi18_tt1 … duoi18_ttN.
 const U18_FILES = [
   ['duoi18_ks', 'Giấy khai sinh của người xin visa'],
   ['duoi18_dc1', 'Thông tin người đi cùng thứ 1 (vd bố)'],
   ['duoi18_dc2', 'Thông tin người đi cùng thứ 2 (vd mẹ)'],
   ['duoi18_pay', 'Thông tin người sẽ thanh toán chuyến đi'],
 ];
+const U18_FILES_NORTH = [
+  ['duoi18_pay', '<b>Bắt buộc</b> — thông tin người sẽ thanh toán chuyến đi'],
+  ['duoi18_tt1', 'Giấy tờ dưới 18 thứ 1 (vd giấy khai sinh của người xin visa)'],
+  ['duoi18_tt2', 'Giấy tờ thứ 2 (vd thông tin bố / mẹ đi cùng, giấy uỷ quyền…); tiếp theo <code>duoi18_tt3</code>, <code>duoi18_tt4</code>…'],
+];
+const u18Files = (h) => (NORTH_HOUSES.includes(h) ? U18_FILES_NORTH : U18_FILES.map(([n, w]) => [n, esc(w)]));
+const u18Tree = (h) => u18Files(h).map(([n]) => (n + '.jpg').padEnd(22) + `<span class="hint">${U18_SHORT[n]} (dưới 18) — đổi về đúng tên như hướng dẫn</span>`);
 const nameRule = '<p><b>Giữ tên gốc của file</b>, không cần đổi tên — AI tự đọc ra đó là giấy gì. Chỉ cần tên là chữ không dấu, số, <code>_</code> hoặc <code>-</code> (vd <code>IMG_2041.jpg</code>, <code>scan-01.png</code>). Tên có dấu cách / dấu tiếng Việt thì đổi lại cho không dấu.</p>';
 // Folder tree lines -> text with ├── / └── and a "Xem" example button after the file name column.
 // The example of a file without a fixed name (basic files) is picked by the sample name used in the tree.
@@ -103,7 +111,7 @@ const nameKinds = `<div class="tbl-wrap" style="margin-top:10px"><table class="d
 // trừ các file mà mỗi số là 1 giấy khác nhau (mặt trước / mặt sau).
 const EX_KEEP_NUM = ['qmoi_1', 'qmoi_2', 'qmoi_3', 'smoi_1', 'smoi_2', 'smoi_3'];
 // con_N -> con_cai: Windows does not allow a folder named "con"
-const exKey = (n) => (EX_KEEP_NUM.includes(n) ? n : /^con_\d+$/.test(n) ? 'con_cai' : n.replace(/_\d+$/, ''));
+const exKey = (n) => (EX_KEEP_NUM.includes(n) ? n : /^con_\d+$/.test(n) ? 'con_cai' : /^duoi18_tt\d+$/.test(n) ? 'duoi18_tt' : n.replace(/_\d+$/, ''));
 const fcell = (n, what, shown = n) => `<span class="fname">${esc(shown)}.jpg</span><button type="button" class="secondary exbtn"
   data-ex="${esc(exKey(n))}" data-name="${esc(shown)}" data-what="${esc(String(what).replace(/<[^>]+>/g, ''))}">🖼 Ảnh ví dụ</button>`;
 const fileTable = (rows, head = 'Là gì') => `<div class="tbl-wrap"><table class="data"><tr><th>Tên file</th><th>${head}</th></tr>
@@ -122,7 +130,7 @@ const GUIDES = {
         lines.push('ct07.pdf              <span class="hint">CT07, nếu có — không cần đổi tên (tên tiếng Anh, không dấu)</span>', 'visa2023.jpg          <span class="hint">visa cũ, nếu có — không cần đổi tên (tên tiếng Anh, không dấu)</span>',
                    'tt_cha.jpg            <span class="hint">bố — cắt từ hộ khẩu, nếu có — đổi về đúng tên như hướng dẫn</span>', 'tt_me.jpg             <span class="hint">mẹ — cắt từ hộ khẩu, nếu có — đổi về đúng tên như hướng dẫn</span>');
         if (o.kind === 'giadinh') lines.push('cv_1.jpg              <span class="hint">hộ chiếu người đi cùng 1 — đổi về đúng tên như hướng dẫn</span>', 'cv_2.jpg              <span class="hint">hộ chiếu người đi cùng 2 — đổi về đúng tên như hướng dẫn</span>');
-        if (o.u18) lines.push(...u18Tree());
+        if (o.u18) lines.push(...u18Tree(h));
         const tree = treeLines(lines);
         return `<p>Theo lựa chọn ở trên (nhà ${esc(h)}), thư mục hồ sơ có dạng:</p>
           <div class="gtree">L30 - NGUYEN VAN A/\n${tree}</div>
@@ -136,8 +144,12 @@ const GUIDES = {
         <p>Ví dụ đi cùng bố mẹ: thêm <code>cv_1</code> (bố) và <code>cv_2</code> (mẹ).</p>
         ${fileTable([['cv_1', 'Người đi cùng thứ 1 (vd bố)'], ['cv_2', 'Người đi cùng thứ 2 (vd mẹ)'], ['cv_3', 'Người thứ 3… (nếu có)']])}
         <p class="hint">Bạn đang chọn: <b>${o.order === 'dau' ? 'người đầu' : 'người sau'}</b> trong gia đình. Hiện người đầu và người sau chuẩn bị giống nhau.</p>` },
-      { id: 'u18', title: 'Người xin visa dưới 18 tuổi', hint: 'bắt buộc nếu dưới 18', when: (o) => o.u18, html: () => `
-        ${fileTable(U18_FILES.map(([n, w]) => [n, esc(w)]))}
+      { id: 'u18', title: 'Người xin visa dưới 18 tuổi', hint: 'bắt buộc nếu dưới 18', when: (o) => o.u18, html: (o, h) => NORTH_HOUSES.includes(h) ? `
+        <p><b>Nhà ${esc(h)} (miền Bắc)</b>: bắt buộc có <code>duoi18_pay</code>; các giấy tờ dưới 18 còn lại đặt <code>duoi18_tt1</code>, <code>duoi18_tt2</code>… đánh số liên tục.</p>
+        ${fileTable(u18Files(h))}
+        <div class="msg err" style="margin-top:12px">Chỉ đi cùng <b>1</b> người: <b>giấy uỷ quyền của người còn lại</b> cũng đặt <code>duoi18_tt</code> số tiếp theo.</div>` : `
+        <p><b>Nhà ${esc(h)} (miền Nam)</b>:</p>
+        ${fileTable(u18Files(h))}
         <div class="msg err" style="margin-top:12px">Chỉ đi cùng <b>1</b> người: thay 1 trong 2 file <code>duoi18_dc</code> bằng <b>giấy uỷ quyền của người còn lại</b>.<br>
           Vd đi cùng bố: <code>duoi18_dc1</code> = thông tin bố, <code>duoi18_dc2</code> = giấy uỷ quyền của mẹ.</div>` },
       { id: 'hokhau', title: 'Hộ khẩu / giấy tờ có nhiều người → cắt từng người', hint: 'nếu có · đặt đúng tên', html: () => `
@@ -293,7 +305,7 @@ function typeGuide({ code, title, intro, docs, docsNote = '', extra = [], errors
         if (NORTH_HOUSES.includes(h)) lines.push('scan_01.jpg           <span class="hint">trang trắng — không cần đổi tên (tên tiếng Anh, không dấu)</span>', 'scan_02.jpg           <span class="hint">trang trắng — không cần đổi tên (tên tiếng Anh, không dấu)</span>');
         lines.push('ct07.pdf              <span class="hint">CT07, nếu có — không cần đổi tên (tên tiếng Anh, không dấu)</span>', 'tt_cha.jpg            <span class="hint">bố — cắt từ hộ khẩu, nếu có — đổi về đúng tên như hướng dẫn</span>');
         if (companions) lines.push(CV_TREE);
-        if (u18 && o.u18) lines.push(...u18Tree());
+        if (u18 && o.u18) lines.push(...u18Tree(h));
         // short label in the tree: the part before "(" or ":"
         // North: inviter papers from the 3rd one go to qkhac_ / skhac_, so no qmoi_3 / smoi_3 line
         if (!next(o)) docs.filter(([n]) => !(NORTH_HOUSES.includes(h) && /^[qs]moi_3$/.test(n))).forEach(([n, what, , , , short]) => lines.push(`${(sigName(n, o) + '.jpg').padEnd(22)}<span class="hint">${esc((short || what.split(/[(:]/)[0].trim()).replace(/^./, (c) => c.toLowerCase()))} — đổi về đúng tên như hướng dẫn</span>`));

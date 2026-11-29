@@ -1504,16 +1504,10 @@ def _files(
     return source
 
 
-# North: files of the under-18 folder that are not uploaded (any extension).
-UNDER_18_EXCLUDED_NORTH = ("duoi18_dc1", "duoi18_dc2", "duoi18_ks")
-
-
+# North: every file of the under-18 folder, by name (duoi18_pay, duoi18_tt1..N;
+# duoi18_ks / dc1 / dc2 are uploaded like any tt file).
 def _under_18_files() -> dict[str, object]:
-    return _files(
-        L_15_UNDER_18_DOCUMENTS_OUTPUT_PATH,
-        5,
-        exclude=UNDER_18_EXCLUDED_NORTH if REGION == REGION_NORTH else (),
-    )
+    return _files(L_15_UNDER_18_DOCUMENTS_OUTPUT_PATH, 5)
 
 
 def _merged_pdf(name: str, *sources: dict[str, object] | list) -> dict[str, object]:
@@ -1640,7 +1634,7 @@ UPLOAD_CONFIG: dict[str, dict[str, object]] = {
             _files(L_15_VISA_CENTER_CONFIRMATION_OUTPUT_PATH, 1),
             _files(Q1_TAI_LIEU_KHAC_OUTPUT_PATH, 4),
         ],
-        # Every file of the under-18 folder (none excluded, unlike North L / M).
+        # Every file of the under-18 folder.
         "UNDER_18": _files(L_15_UNDER_18_DOCUMENTS_OUTPUT_PATH, 5),
     },
     "Q2": {
@@ -1658,7 +1652,7 @@ UPLOAD_CONFIG: dict[str, dict[str, object]] = {
             _files(L_15_VISA_CENTER_CONFIRMATION_OUTPUT_PATH, 1),
             _files(Q2_TAI_LIEU_KHAC_OUTPUT_PATH, 4),
         ],
-        # Every file of the under-18 folder (none excluded, unlike North L / M).
+        # Every file of the under-18 folder.
         "UNDER_18": _files(L_15_UNDER_18_DOCUMENTS_OUTPUT_PATH, 5),
     },
     "F": {

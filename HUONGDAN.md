@@ -86,6 +86,23 @@ Sai kiểu `cv1.jpg`, `nguoi di cung.jpg` → hệ thống không nhận ra.
 
 ### Người xin visa dưới 18 tuổi `duoi18_` (L, Q1, Q2, S2 khi chọn "Dưới 18")
 
+Hai miền đặt tên khác nhau (người dùng chốt 2026-11-29). Trong `web/guide.js`: `U18_FILES` (Nam),
+`U18_FILES_NORTH` (Bắc), `u18Files(house)`. Kiểm tra thư mục: `web/file_check.js`.
+
+**Miền Bắc (HAI, PHONG)**:
+
+| Tên file                       | Là gì                                                              |
+| ------------------------------ | ------------------------------------------------------------------ |
+| `duoi18_pay`                   | **bắt buộc** — thông tin người sẽ thanh toán chuyến đi             |
+| `duoi18_tt1` … `duoi18_ttN`    | mọi giấy tờ dưới 18 còn lại (khai sinh, bố/mẹ đi cùng, uỷ quyền…) |
+
+- Đặt `duoi18_ks`, `duoi18_dc1`, `duoi18_dc2` (kiểu miền Nam) ở miền Bắc: **không chặn**, được tải lên
+  như file `tt` (tiền tố `duoi18_` là đủ để vào đúng thư mục; miền Bắc tải mọi file của thư mục dưới 18,
+  tối đa 5 — `constants.py` `_under_18_files`).
+- Thiếu `duoi18_pay` → ❌; tên `duoi18_` lạ → ⚠️ gợi ý `duoi18_tt` số trống tiếp theo; nhảy số `tt` → ⚠️.
+
+**Miền Nam (TAI)**:
+
 | Tên file     | Là gì                                   |
 | ------------ | --------------------------------------- |
 | `duoi18_ks`  | giấy khai sinh của người xin visa       |
@@ -95,6 +112,7 @@ Sai kiểu `cv1.jpg`, `nguoi di cung.jpg` → hệ thống không nhận ra.
 
 **Chỉ đi cùng 1 người**: thay 1 trong 2 file `duoi18_dc` bằng **giấy uỷ quyền của người còn lại**
 (vd đi cùng bố: `duoi18_dc1` = thông tin bố, `duoi18_dc2` = giấy uỷ quyền của mẹ).
+Miền Bắc: giấy uỷ quyền đặt `duoi18_tt` số tiếp theo (người dùng xác nhận).
 
 ---
 
