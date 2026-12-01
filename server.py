@@ -1119,7 +1119,8 @@ def _sync_summary(result: dict[str, Any] | None, source: str, started_at: str, s
     not_found_ids: list[int] = []
     matched: list[dict[str, Any]] = []
     for item in result.get("items") or []:
-        if isinstance(item, dict) and "internal_status" in item:  # found on the visa site
+        # found on the visa site (display-only records, e.g. approved, carry internal_status too: not matched)
+        if isinstance(item, dict) and "previous_status" in item and item.get("reason") != "display_only_no_api_sync":
             matched.append({k: item.get(k, "") for k in ("id", "full_name", "passport_number", "visa_type")}
                            | {"before": item.get("previous_status", ""), "after": item.get("internal_status", ""),
                               "remote_status": item.get("remote_status", ""), "saved": bool(item.get("ok"))})

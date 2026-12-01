@@ -138,6 +138,8 @@ class NotFoundRecordsTest(unittest.TestCase):
             {"ok": True, "id": 2, "full_name": "B", "passport_number": "E2", "visa_type": "M",
              "previous_status": "submitted", "internal_status": "needs_fix", "remote_status": "驳回待修改"},
             {"ok": False, "id": 3, "reason": "api need new token"},
+            # approved records are not asked to the API: not "matched"
+            {"ok": True, "id": 4, "reason": "display_only_no_api_sync", "internal_status": "approved", "remote_status": ""},
         ]}
         s = self.server._sync_summary(result, "admin", "", 1.0)
         self.assertEqual([m["id"] for m in s["matched_items"]], [2, 1])  # changed first
