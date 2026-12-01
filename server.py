@@ -1142,8 +1142,8 @@ def _sync_summary(result: dict[str, Any] | None, source: str, started_at: str, s
         "skip_reasons": dict(sorted(reasons.items(), key=lambda kv: -kv[1])[:8]),
         # ids the house account did not find on the visa site (wrong house): ADMIN can delete them
         "not_found_ids": not_found_ids[:SYNC_NOT_FOUND_MAX],
-        # matched records with their status before / after this sync, changed ones first
-        "matched_items": sorted(matched, key=lambda m: m["before"] == m["after"])[:SYNC_NOT_FOUND_MAX],
+        # matched records whose status changed in this sync (before -> after); unchanged ones are left out
+        "matched_items": [m for m in matched if m["before"] != m["after"]][:SYNC_NOT_FOUND_MAX],
     }
 
 

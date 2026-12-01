@@ -142,7 +142,7 @@ class NotFoundRecordsTest(unittest.TestCase):
             {"ok": True, "id": 4, "reason": "display_only_no_api_sync", "internal_status": "approved", "remote_status": ""},
         ]}
         s = self.server._sync_summary(result, "admin", "", 1.0)
-        self.assertEqual([m["id"] for m in s["matched_items"]], [2, 1])  # changed first
+        self.assertEqual([m["id"] for m in s["matched_items"]], [2])  # only changed
         self.assertEqual((s["matched_items"][0]["before"], s["matched_items"][0]["after"]), ("submitted", "needs_fix"))
         self.assertEqual(s["skip_reasons"], {"api need new token": 1})
 

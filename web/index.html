@@ -4756,7 +4756,7 @@
         let line =
           `${head} Lần cuối: ${esc(l.finished_at)} (${esc(SYNC_SOURCE[l.source] || l.source)}, ${num(l.seconds)} s)` +
           ` · <b>${num(l.total)}</b> hồ sơ · cập nhật <b>${num(l.updated)}</b>` +
-          ` · khớp ${(l.matched_items || []).length ? `<button class="secondary" type="button" data-matched="${esc(h.house)}">${num(l.matched)}</button>` : num(l.matched)} · chỉ hiển thị ${num(l.display_only)} · bỏ qua ${num(l.skipped)}`;
+          ` · khớp ${num(l.matched)} · đổi trạng thái ${(l.matched_items || []).length ? `<button class="secondary" type="button" data-matched="${esc(h.house)}">${num(l.matched_items.length)}</button>` : "0"} · chỉ hiển thị ${num(l.display_only)} · bỏ qua ${num(l.skipped)}`;
         if (l.error) line += `\nLỗi: ${esc(l.error)}`;
         const reasons = Object.entries(l.skip_reasons || {});
         if (reasons.length)
@@ -4860,19 +4860,18 @@
       function mOpen(house) {
         const h = syncHouses.find((x) => x.house === house);
         const l = (h && h.last) || {};
-        const items = l.matched_items || [];
-        const changed = items.filter((m) => m.before !== m.after).length;
+        // only records whose status changed (the server leaves out the unchanged ones)
+        const items = (l.matched_items || []).filter((m) => m.before !== m.after);
         const st = (v) => esc(STATUS_LABEL[v] || v || "—");
-        $("mTitle").textContent = `Nhà ${house}: ${items.length} hồ sơ khớp`;
-        $("mHint").textContent = `Lần đồng bộ ${l.finished_at || ""}: ${changed} hồ sơ đổi trạng thái (lên đầu bảng), ${items.length - changed} giữ nguyên.`;
+        $("mTitle").textContent = `Nhà ${house}: ${items.length} hồ sơ đổi trạng thái`;
+        $("mHint").textContent = `Lần đồng bộ ${l.finished_at || ""}: khớp ${l.matched || 0} hồ sơ, ${items.length} hồ sơ đổi trạng thái (các hồ sơ giữ nguyên không hiện).`;
         $("mTable").innerHTML =
           "<tr><th>#</th><th>Họ tên</th><th>Hộ chiếu</th><th>Visa</th><th>Trước</th><th>Sau</th><th>Trên web visa</th></tr>" +
           items
             .map((m, i) => {
-              const diff = m.before !== m.after;
-              return `<tr${diff ? ' style="font-weight:600"' : ""}><td>${i + 1}</td><td>${esc(m.full_name)}</td>
+              return `<tr><td>${i + 1}</td><td>${esc(m.full_name)}</td>
                 <td>${esc(m.passport_number)}</td><td>${esc(m.visa_type)}</td><td>${st(m.before)}</td>
-                <td>${diff ? "→ " : ""}${st(m.after)}${m.saved ? "" : ' <span class="hint">(chưa lưu được)</span>'}</td>
+                <td>→ <b>${st(m.after)}</b>${m.saved ? "" : ' <span class="hint">(chưa lưu được)</span>'}</td>
                 <td>${esc(m.remote_status)}</td></tr>`;
             })
             .join("");
