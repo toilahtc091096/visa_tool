@@ -569,7 +569,9 @@ def web_notices_seen(request: Request, payload: dict[str, Any] = Body(...)):
     ids = payload.get("ids") or []
     if not isinstance(ids, list):
         raise HTTPException(status_code=400, detail={"ok": False, "error": "ids phải là danh sách"})
-    return {"ok": True, "marked": web_notice.mark_seen(user["username"], user["staff_code"], ids)}
+    # last_change_id: status changes up to this one were shown (visa_status_changes.id)
+    return {"ok": True, "marked": web_notice.mark_seen(user["username"], user["staff_code"], ids,
+                                                       payload.get("last_change_id") or 0)}
 
 
 # ---------- /web admin: records of all houses (staff_code ADMIN only) ----------

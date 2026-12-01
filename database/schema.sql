@@ -228,3 +228,36 @@ DROP TRIGGER IF EXISTS trg_web_notice_status ON visa_registrations;
 CREATE TRIGGER trg_web_notice_status
     AFTER INSERT OR DELETE OR UPDATE OF status ON visa_registrations
     FOR EACH STATEMENT EXECUTE FUNCTION web_notice_notify();
+
+-- Bell "change" notices: every status change of a record (sync or any writer), kept 30 days
+-- (database/crud/web_notice.py). Written by the trigger below, read by /web/notices.
+CREATE TABLE IF NOT EXISTS visa_status_changes (
+    id BIGSERIAL PRIMARY KEY,
+    registration_id BIGINT NOT NULL,
+    before_status TEXT NOT NULL DEFAULT '',
+    after_status TEXT NOT NULL DEFAULT '',
+    changed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_visa_status_changes_changed ON visa_status_changes (changed_at);
+CREATE INDEX IF NOT EXISTS idx_visa_status_changes_registration ON visa_status_changes (registration_id);
+
+CREATE OR REPLACE FUNCTION visa_status_change_log() RETURNS trigger AS $$
+BEGIN
+    INSERT INTO visa_status_changes (registration_id, before_status, after_status)
+    VALUES (NEW.id, COALESCE(OLD.status, ''), COALESCE(NEW.status, ''));
+    RETURN NULL;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_visa_status_change ON visa_registrations;
+CREATE TRIGGER trg_visa_status_change
+    AFTER UPDATE OF status ON visa_registrations
+    FOR EACH ROW WHEN (OLD.status IS DISTINCT FROM NEW.status)
+    EXECUTE FUNCTION visa_status_change_log();
+
+-- Bell: up to which visa_status_changes.id each user has opened the bell.
+CREATE TABLE IF NOT EXISTS web_notice_state (
+    username TEXT PRIMARY KEY,
+    last_change_id BIGINT NOT NULL DEFAULT 0,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);

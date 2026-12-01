@@ -3004,6 +3004,7 @@
       // (sync / update), then the list is loaded once.
       let bellAbort = null,
         bellRetry = null,
+        bellLastChange = 0,
         bellItems = [];
       function bellBadge(n) {
         $("bellCount").textContent = n > 99 ? "99+" : String(n);
@@ -3014,6 +3015,7 @@
         try {
           const d = await api("/web/notices");
           bellItems = d.items || [];
+          bellLastChange = d.last_change_id || 0;
           bellBadge(d.unread || 0);
           if (!$("bellPanel").classList.contains("hidden")) bellRender();
         } catch (e) {}
@@ -3021,16 +3023,20 @@
       function bellRender() {
         const list = $("bellList");
         if (!bellItems.length) {
-          list.innerHTML = '<div class="bell-empty">Không có hồ sơ cần xử lý.</div>';
+          list.innerHTML = '<div class="bell-empty">Không có thông báo.</div>';
           return;
         }
         list.innerHTML = bellItems
           .map((r) => {
-            const when = r.updated_at
-              ? new Date(r.updated_at).toLocaleString("vi-VN")
-              : "";
+            const when = r.at ? new Date(r.at).toLocaleString("vi-VN") : "";
+            const label = (v) => esc(STATUS_LABEL[v] || v || "—");
+            // "status": record in a notice status (Hồ sơ đợi sửa); "change": its status changed (sync)
+            const tag =
+              r.kind === "change"
+                ? `<span class="hint">Đổi trạng thái:</span> ${label(r.before)} → <span class="bell-tag">${label(r.status)}</span>`
+                : `<span class="bell-tag">${label(r.status)}</span>`;
             return `<div class="bell-item${r.is_new ? " new" : ""}">
-              <span class="bell-tag">${esc(STATUS_LABEL[r.status] || r.status)}</span>${r.is_new ? " · <b>mới</b>" : ""}<br />
+              ${tag}${r.is_new ? " · <b>mới</b>" : ""}<br />
               <b>${esc(r.full_name)}</b> · ${esc(r.passport_number)}
               <small>${esc(r.visa_type)} · nhà ${esc(r.house)}${isAdmin ? " · " + esc(staffName(r.staff_code)) : ""}${r.application_code ? " · " + esc(r.application_code) : ""}${when ? " · " + esc(when) : ""}</small>
             </div>`;
@@ -3046,11 +3052,12 @@
         await bellLoad();
         bellRender();
         panel.classList.remove("hidden");
-        const ids = bellItems.filter((r) => r.is_new).map((r) => r.id);
+        const ids = bellItems.filter((r) => r.is_new && r.kind === "status").map((r) => r.id);
+        const hasNewChange = bellItems.some((r) => r.is_new && r.kind === "change");
         bellBadge(0);
-        if (ids.length) {
+        if (ids.length || hasNewChange) {
           try {
-            await api("/web/notices/seen", { ids });
+            await api("/web/notices/seen", { ids, last_change_id: bellLastChange });
             // records that became "new" while the panel was opening still count
             const left = await api("/web/notices");
             bellBadge(left.unread || 0);
