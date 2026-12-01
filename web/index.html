@@ -1779,7 +1779,8 @@
         position: fixed;
         top: 12px;
         right: 16px;
-        z-index: 900;
+        /* under every popup (toast 20, dock 30, image viewer 40, dialogs 50+): they cover the bell */
+        z-index: 15;
       }
       .bell-btn {
         position: relative;
