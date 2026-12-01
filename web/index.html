@@ -1774,6 +1774,86 @@
       #dlg {
         z-index: 70;
       }
+      /* bell: notices (Hồ sơ đợi sửa ...), always top right */
+      .bell {
+        position: fixed;
+        top: 12px;
+        right: 16px;
+        z-index: 900;
+      }
+      .bell-btn {
+        position: relative;
+        width: 44px;
+        height: 44px;
+        padding: 0;
+        border-radius: 50%;
+        font-size: 22px;
+        line-height: 44px;
+        background: var(--card);
+        color: inherit;
+        border: 1px solid var(--line);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+      }
+      .bell-count {
+        position: absolute;
+        top: -4px;
+        right: -4px;
+        min-width: 20px;
+        height: 20px;
+        padding: 0 5px;
+        border-radius: 10px;
+        background: #d92d20;
+        color: #fff;
+        font-size: 12px;
+        font-weight: 700;
+        line-height: 20px;
+        text-align: center;
+      }
+      .bell-panel {
+        position: absolute;
+        top: 52px;
+        right: 0;
+        width: min(380px, calc(100vw - 32px));
+        max-height: 70vh;
+        overflow: auto;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+        font-size: 15px;
+      }
+      .bell-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 10px 14px;
+        border-bottom: 1px solid var(--line);
+        position: sticky;
+        top: 0;
+        background: var(--card);
+      }
+      .bell-item {
+        padding: 10px 14px;
+        border-bottom: 1px solid var(--line);
+      }
+      .bell-item:last-child {
+        border-bottom: 0;
+      }
+      .bell-item.new {
+        background: var(--err-bg);
+      }
+      .bell-item small {
+        color: var(--muted);
+        display: block;
+      }
+      .bell-tag {
+        color: var(--err);
+        font-weight: 600;
+      }
+      .bell-empty {
+        padding: 14px;
+        color: var(--muted);
+      }
     </style>
   </head>
   <body>
@@ -2632,6 +2712,18 @@
         trái vẫn sửa được
       </div>
     </div>
+    <div id="bell" class="bell hidden">
+      <button id="bellBtn" class="bell-btn" type="button" title="Thông báo hồ sơ">
+        🔔<span id="bellCount" class="bell-count hidden"></span>
+      </button>
+      <div id="bellPanel" class="bell-panel hidden">
+        <div class="bell-head">
+          <b>Thông báo</b>
+          <button class="x" id="bellClose" type="button" title="Đóng">×</button>
+        </div>
+        <div id="bellList"></div>
+      </div>
+    </div>
     <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
     <div
       id="dlg"
@@ -2832,9 +2924,117 @@
         const last = ls.get("visa_web_job");
         if (last) watchJob(last);
         checkAllTokens();
+        bellStart();
       }
 
+      // ---------- bell: records in a notice status (Hồ sơ đợi sửa ...) ----------
+      // Red number = records not opened yet (each record once per status); opening clears it.
+      // No polling: the server pushes "changed" (/web/notices/stream) when a status changes
+      // (sync / update), then the list is loaded once.
+      let bellAbort = null,
+        bellRetry = null,
+        bellItems = [];
+      function bellBadge(n) {
+        $("bellCount").textContent = n > 99 ? "99+" : String(n);
+        $("bellCount").classList.toggle("hidden", !n);
+      }
+      async function bellLoad() {
+        if (!key) return;
+        try {
+          const d = await api("/web/notices");
+          bellItems = d.items || [];
+          bellBadge(d.unread || 0);
+          if (!$("bellPanel").classList.contains("hidden")) bellRender();
+        } catch (e) {}
+      }
+      function bellRender() {
+        const list = $("bellList");
+        if (!bellItems.length) {
+          list.innerHTML = '<div class="bell-empty">Không có hồ sơ cần xử lý.</div>';
+          return;
+        }
+        list.innerHTML = bellItems
+          .map((r) => {
+            const when = r.updated_at
+              ? new Date(r.updated_at).toLocaleString("vi-VN")
+              : "";
+            return `<div class="bell-item${r.is_new ? " new" : ""}">
+              <span class="bell-tag">${esc(STATUS_LABEL[r.status] || r.status)}</span>${r.is_new ? " · <b>mới</b>" : ""}<br />
+              <b>${esc(r.full_name)}</b> · ${esc(r.passport_number)}
+              <small>${esc(r.visa_type)} · nhà ${esc(r.house)}${isAdmin ? " · " + esc(staffName(r.staff_code)) : ""}${r.application_code ? " · " + esc(r.application_code) : ""}${when ? " · " + esc(when) : ""}</small>
+            </div>`;
+          })
+          .join("");
+      }
+      async function bellOpen() {
+        const panel = $("bellPanel");
+        if (!panel.classList.contains("hidden")) {
+          panel.classList.add("hidden");
+          return;
+        }
+        await bellLoad();
+        bellRender();
+        panel.classList.remove("hidden");
+        const ids = bellItems.filter((r) => r.is_new).map((r) => r.id);
+        bellBadge(0);
+        if (ids.length) {
+          try {
+            await api("/web/notices/seen", { ids });
+            // records that became "new" while the panel was opening still count
+            const left = await api("/web/notices");
+            bellBadge(left.unread || 0);
+          } catch (e) {}
+        }
+      }
+      async function bellListen() {
+        if (!key) return;
+        const ctrl = new AbortController();
+        bellAbort = ctrl;
+        try {
+          const res = await fetch("/web/notices/stream", {
+            headers: { "X-Api-Key": key },
+            signal: ctrl.signal,
+          });
+          if (res.status === 401) return logout();
+          if (!res.ok || !res.body) throw new Error(res.status);
+          const reader = res.body.getReader();
+          const dec = new TextDecoder();
+          let buf = "";
+          for (;;) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buf += dec.decode(value, { stream: true });
+            const parts = buf.split("\n\n");
+            buf = parts.pop();
+            if (parts.some((p) => p.startsWith("data:"))) bellLoad();
+          }
+        } catch (e) {}
+        // connection lost (server restart, network): connect again, unless logged out
+        if (bellAbort === ctrl && key) bellRetry = setTimeout(bellListen, 10000);
+      }
+      function bellStart() {
+        $("bell").classList.remove("hidden");
+        bellStop(true);
+        bellListen(); // the stream sends "changed" once on connect -> first load
+      }
+      function bellStop(keepShown) {
+        clearTimeout(bellRetry);
+        if (bellAbort) bellAbort.abort();
+        bellAbort = null;
+        if (keepShown) return;
+        bellItems = [];
+        bellBadge(0);
+        $("bellPanel").classList.add("hidden");
+        $("bell").classList.add("hidden");
+      }
+      $("bellBtn").onclick = bellOpen;
+      $("bellClose").onclick = () => $("bellPanel").classList.add("hidden");
+      document.addEventListener("click", (e) => {
+        if (!$("bell").contains(e.target)) $("bellPanel").classList.add("hidden");
+      });
+
       function logout() {
+        bellStop();
         stopTokenPoll();
         $("tokenCard").classList.add("hidden");
         key = "";

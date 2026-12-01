@@ -204,3 +204,27 @@ CREATE TABLE IF NOT EXISTS web_request_images (
 -- Start form "Số tháng" / "Nhập cảnh" (not sent to n8n): written over apply_visa_validity /
 -- entries_type of the job's curl when it is read on the curl tab. {} = nothing to write.
 ALTER TABLE web_jobs ADD COLUMN IF NOT EXISTS curl_overrides JSONB NOT NULL DEFAULT '{}'::jsonb;
+
+-- Bell notices on /web (database/crud/web_notice.py): which record in which notice status
+-- (needs_fix, ...) a user has already seen. Rows of records that left that status are dropped.
+CREATE TABLE IF NOT EXISTS web_notice_seen (
+    username TEXT NOT NULL,
+    registration_id BIGINT NOT NULL,
+    status TEXT NOT NULL,
+    seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (username, registration_id, status)
+);
+
+-- Bell push: a record's status changed (sync, /run, any writer) -> NOTIFY web_notice.
+-- The /web instance LISTENs and tells the open pages to reload their bell (no polling).
+CREATE OR REPLACE FUNCTION web_notice_notify() RETURNS trigger AS $$
+BEGIN
+    PERFORM pg_notify('web_notice', '');
+    RETURN NULL;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_web_notice_status ON visa_registrations;
+CREATE TRIGGER trg_web_notice_status
+    AFTER INSERT OR DELETE OR UPDATE OF status ON visa_registrations
+    FOR EACH STATEMENT EXECUTE FUNCTION web_notice_notify();

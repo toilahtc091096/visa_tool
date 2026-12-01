@@ -10,7 +10,7 @@ from datetime import date
 from typing import Any
 
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile, Body, Form, Query
-from fastapi.responses import HTMLResponse, JSONResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
 from pathlib import Path
 import uuid
 from concurrent.futures import ThreadPoolExecutor
@@ -51,6 +51,8 @@ from services.web_portal import curl_overrides as web_curl_overrides
 from services.web_portal import history_entry as web_history_entry
 from database.crud import web_curl
 from database.crud import web_request_image
+from database.crud import web_notice
+from services import web_notice_push
 from services.web_portal import form_options as web_form_options
 from services.web_portal import HOUSES as WEB_HOUSES
 from services.web_portal import rerun_prepare as web_rerun_prepare
@@ -528,6 +530,46 @@ def web_job(request: Request, job_id: str):
     if not job or (job["username"] != user["username"] and user["staff_code"] != "ADMIN"):
         raise HTTPException(status_code=404, detail={"ok": False, "error": "Không tìm thấy lần chạy này"})
     return {"ok": True, "job": job, "now": web_now_iso()}
+
+
+@app.get("/web/notices")
+def web_notices(request: Request):
+    # Bell (top right of /web): records in a notice status (needs_fix ...); unread = not opened yet.
+    user = _web_user(request)
+    return {"ok": True, **web_notice.list_notices(user["username"], user["staff_code"])}
+
+
+@app.get("/web/notices/stream")
+async def web_notices_stream(request: Request):
+    # Held open by the page: one "changed" event when a record's status changes (DB NOTIFY,
+    # see services/web_notice_push.py), and one right away. The page then reloads /web/notices.
+    await asyncio.to_thread(_web_user, request)
+
+    async def events():
+        queue = web_notice_push.subscribe()
+        try:
+            yield "data: changed\n\n"
+            while not await request.is_disconnected():
+                try:
+                    await asyncio.wait_for(queue.get(), timeout=25)
+                    yield "data: changed\n\n"
+                except asyncio.TimeoutError:
+                    yield ": ping\n\n"  # keeps the connection open through Caddy
+        finally:
+            web_notice_push.unsubscribe(queue)
+
+    return StreamingResponse(events(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@app.post("/web/notices/seen")
+def web_notices_seen(request: Request, payload: dict[str, Any] = Body(...)):
+    # The bell was opened: the records it showed are not counted again (until they leave and re-enter the status).
+    user = _web_user(request)
+    ids = payload.get("ids") or []
+    if not isinstance(ids, list):
+        raise HTTPException(status_code=400, detail={"ok": False, "error": "ids phải là danh sách"})
+    return {"ok": True, "marked": web_notice.mark_seen(user["username"], user["staff_code"], ids)}
 
 
 # ---------- /web admin: records of all houses (staff_code ADMIN only) ----------
