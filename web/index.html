@@ -2110,7 +2110,7 @@
               <label for="days"
                 >Số ngày <span class="hint" id="daysHint"></span
               ></label>
-              <input id="days" inputmode="numeric" />
+              <input id="days" inputmode="numeric" maxlength="3" autocomplete="off" />
             </div>
           </div>
           <!-- not sent to n8n: kept with the job, written over apply_visa_validity / entries_type
@@ -2120,7 +2120,7 @@
               <label for="months"
                 >Số tháng <span class="hint">hiệu lực visa — trống: theo curl</span></label
               >
-              <input id="months" inputmode="numeric" placeholder="vd: 3" />
+              <input id="months" inputmode="numeric" maxlength="2" autocomplete="off" placeholder="vd: 3" />
             </div>
             <div>
               <label for="entries"
@@ -2162,10 +2162,14 @@
               >
               <input
                 id="payMobile"
-                inputmode="tel"
+                inputmode="numeric"
+                maxlength="15"
                 autocomplete="off"
+                list="payMobileRecent"
                 placeholder="vd: 0912345678"
+                title="Chỉ nhập số. Bấm vào ô để chọn 1 trong 10 số đã gửi gần nhất"
               />
+              <datalist id="payMobileRecent"></datalist>
             </div>
             <div id="inviterPhoneBox" style="display: none">
               <label for="inviterPhone"
@@ -2751,6 +2755,49 @@
     <script>
       var fcOn = false; // true once `picked` exists (guard of runFileCheck)
       const $ = (id) => document.getElementById(id);
+
+      // Số ngày / Số tháng / SĐT người khai: digits only (letters, spaces, dots, + are dropped as typed
+      // or pasted). Capture phase: runs before the summary listeners, so they read the cleaned value.
+      ["days", "months", "payMobile"].forEach((id) =>
+        $(id).addEventListener(
+          "input",
+          (e) => {
+            const el = e.target,
+              clean = el.value.replace(/\D/g, "");
+            if (clean !== el.value) el.value = clean;
+          },
+          true,
+        ),
+      );
+      // SĐT người khai: the last 10 numbers sent (this browser), offered as choices in the field.
+      const PHONE_KEY = "visa_web_phones";
+      function recentPhones() {
+        try {
+          const a = JSON.parse(localStorage.getItem(PHONE_KEY) || "[]");
+          return Array.isArray(a) ? a.filter((x) => /^\d+$/.test(x)).slice(0, 10) : [];
+        } catch (e) {
+          return [];
+        }
+      }
+      function fillRecentPhones() {
+        const list = $("payMobileRecent");
+        list.innerHTML = "";
+        recentPhones().forEach((n) => {
+          const o = document.createElement("option");
+          o.value = n;
+          list.appendChild(o);
+        });
+      }
+      function rememberPhone(value) {
+        const n = String(value || "").replace(/\D/g, "");
+        if (!n) return;
+        const list = [n, ...recentPhones().filter((x) => x !== n)].slice(0, 10);
+        try {
+          localStorage.setItem(PHONE_KEY, JSON.stringify(list));
+        } catch (e) {}
+        fillRecentPhones();
+      }
+      fillRecentPhones();
       const ls = {
         get: (k) => {
           try {
@@ -3930,6 +3977,7 @@
           }
           // the form stays as it is after Gửi (folder, R2 folder, choices, request image): only "Làm mới" clears it.
           // uploadedTo stays set, so sending the same house + folder again does not upload the files twice.
+          rememberPhone($("payMobile").value);
           watchJob(r.job_id);
           if (reqWarn) show($("startMsg"), reqWarn, false);
         } catch (e) {
@@ -4155,6 +4203,8 @@
         $("days").value = "";
         $("months").value = "";
         $("entries").value = "";
+        $("payMobile").value = ""; // the last 10 sent stay offered in the field
+        $("inviterPhone").value = "";
         pickRelation(null);
         onVisa();
         $("prefix").value = "";
