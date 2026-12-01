@@ -439,11 +439,11 @@ const s2MarriageSection = {
   id: 's2marry', title: 'Sang Trung Quốc để kết hôn (Chồng sắp cưới)', hint: 'quan hệ CHONG SAP CUOI', open: true,
   html: (o, h) => {
     return `<p>Chọn quan hệ <b>"Chồng sắp cưới"</b> ở form (người mời là chồng sắp cưới, người xin visa sang để đăng ký kết hôn).</p>
-    <p><b>Thư mời</b> (cả 2 miền): hệ thống tự tick <b>未婚妻（夫）</b> và mục đích <b>登记结婚</b> (đăng ký kết hôn) thay cho 探亲.</p>
-    <p><b>Form COVA — mục loại visa (SaveApplyInfo)</b>, cả 2 miền như nhau:</p>
+    <p><b>Thư mời</b> (chỉ miền Nam — miền Bắc S2 không có thư mời): hệ thống tự tick <b>未婚妻（夫）</b> và mục đích <b>登记结婚</b> (đăng ký kết hôn) thay cho 探亲.</p>
+    <p><b>Form COVA — mục loại visa (SaveApplyInfo)</b>, miền Bắc khác ở mục "Việc riêng":</p>
     <div class="tbl-wrap"><table class="data"><tr><th></th><th>Miền Nam (TAI)</th><th>Miền Bắc (HAI, PHONG)</th></tr>
       <tr><td>Loại visa S2</td><td colspan="2"><b>tự đổi</b> sang mục <b>B</b> — 因其他私人事务 (việc riêng khác), <code>type_of_visa_sub_value</code> = <code>SPM</code></td></tr>
-      <tr><td>Việc riêng (personalMatters)</td><td colspan="2"><b>登记结婚</b> (đăng ký kết hôn)</td></tr>
+      <tr><td>Việc riêng (personalMatters)</td><td><b>登记结婚</b> (đăng ký kết hôn)</td><td><code>DI DANG KY KET HON</code></td></tr>
       <tr><td>Quan hệ</td><td><b>未婚夫</b> (tự dịch)</td><td>gửi nguyên nhãn <code>CHONG SAP CUOI</code> (như mọi quan hệ ở miền Bắc)</td></tr>
     </table></div>
     <p class="hint">Không cần sửa curl: hệ thống tự đổi khi quan hệ là "Chồng sắp cưới". Các mục khác của form giữ như cũ.</p>`;
@@ -458,19 +458,19 @@ GUIDES.S2 = typeGuide({
     ['smoi_2', 'Giấy tờ người mời: giấy cư trú / giấy phép ở TQ', 'người mời', 'bắt buộc', READ('như trên'), 'giấy cư trú ở TQ của người mời'],
     ['smoi_3', 'Giấy tờ người mời: trang 3, 4, 5 (smoi_3 … smoi_5) — chỉ miền Nam; miền Bắc đặt skhac_', 'người mời', 'nếu có', READ('như trên'), 'giấy tờ người mời — trang 3 (thêm smoi_4, smoi_5 nếu có)'],
     ['scm_1', 'Giấy chứng minh quan hệ — giấy chính theo quan hệ người mời (xem mục bên dưới): scm_1 … scm_5', 'người xin visa ↔ người mời', 'bắt buộc', UPLOAD_ONLY, 'giấy chứng minh quan hệ (thêm scm_2 … scm_5 nếu có)'],
-    ['sthumoi_1', 'Thư mời khách cung cấp (người mời đã viết, ký sẵn)', 'người mời / khách', 'nếu có', `<span class="st approved">thay thư hệ thống tạo</span>`, 'thư mời khách cung cấp, nếu có'],
+    ['sthumoi_1', 'Thư mời khách cung cấp (người mời đã viết, ký sẵn) — chỉ miền Nam; miền Bắc không tải thư mời', 'người mời / khách', 'nếu có', `<span class="st approved">thay thư hệ thống tạo</span>`, 'thư mời khách cung cấp, nếu có'],
     ['smoi_ruot_1', 'Giấy tờ của chính người mời khi giấy smoi_ là của người khác', 'người mời', 'nếu có', READ('giới tính, ngày sinh người mời (cho thư mời)'), 'giấy tờ của chính người mời (khi smoi_ là của người khác)'],
-    ['schuki_1', 'Chữ ký (cho thư mời)', '—', 'nên có', READ('làm nền trắng, đưa vào thư mời'), 'chữ ký (cho thư mời)'],
+    ['schuki_1', 'Chữ ký (cho thư mời) — chỉ miền Nam', '—', 'nên có', READ('làm nền trắng, đưa vào thư mời'), 'chữ ký (cho thư mời)'],
     ['skhac_1', 'Giấy tờ khác hỗ trợ hồ sơ, gồm giấy quan hệ không phải giấy chính (vd ĐKKH khi con mời mẹ)', '—', 'nếu có', UPLOAD_ONLY, 'giấy tờ khác + giấy quan hệ phụ, nếu có'],
   ],
   docsNote: (o, h) => `<ul><li><b>Bắt buộc chọn "Quan hệ"</b> ở form; với S2, "Chồng / Vợ sắp cưới" nằm đầu danh sách.</li>
       ${manyNote(h, 'smoi', 'scm', 3)}
-      <li>Thư mời: <code>sthumoi_1</code> là thư <b>khách tự cung cấp</b> — có thì hệ thống tải lên đúng thư đó (cả 2 miền); không có thì hệ thống tự tạo từ mẫu.</li>
+      <li>Thư mời <b>chỉ miền Nam</b>: <code>sthumoi_1</code> là thư <b>khách tự cung cấp</b> — có thì hệ thống tải lên đúng thư đó; không có thì hệ thống tự tạo từ mẫu. <b>Miền Bắc (HAI, PHONG): S2 không tạo và không tải thư mời</b> (kể cả <code>sthumoi_1</code>).</li>
       <li><code>smoi_ruot</code>: dùng khi giấy <code>smoi</code> là của người khác (vd chị lấy chồng TQ mời em: <code>smoi</code> = giấy của chồng, <code>smoi_ruot</code> = giấy của chị). Địa chỉ vẫn lấy từ <code>smoi</code>, giới tính + ngày sinh người mời lấy từ <code>smoi_ruot</code>.</li>
 </ul>`,
   steps: inviteSteps('s', 3, 'hộ chiếu, giấy cư trú / giấy phép ở Trung Quốc… của người đang ở Trung Quốc mời sang (giấy <code>smoi</code> là của người khác thì thêm <code>smoi_ruot_1</code> — xem bảng)'),
   extra: [relSection('scm', 'skhac'), s2MarriageSection, { id: 'sign', title: 'Chữ ký trên thư mời', hint: 'schuki_ · _goc', open: true, html: (o) => `
-    <p>Khi hệ thống tự tạo thư mời (không có <code>sthumoi</code>), chữ ký <code>${sigName('schuki_1', o)}</code> được đưa vào thư mời:</p>
+    <p>Chỉ miền Nam (miền Bắc S2 không có thư mời). Khi hệ thống tự tạo thư mời (không có <code>sthumoi</code>), chữ ký <code>${sigName('schuki_1', o)}</code> được đưa vào thư mời:</p>
     <ul>${signNote(o, 'schuki')}</ul>` }],
   sign: true,
   errors: [...signErrors('schuki'), 'Con mời mẹ mà để giấy đăng ký kết hôn ở <code>scm_</code> → <code>scm_</code> phải là giấy khai sinh, ĐKKH chuyển sang <code>skhac_</code>.', 'Dùng tiền tố của visa Q (<code>qmoi_</code>, <code>qcm_</code>) cho hồ sơ S2 → hệ thống xếp nhầm loại.',

@@ -34,10 +34,10 @@ class SouthS2MarriageTest(unittest.TestCase):
         self.assertEqual(reason(d)["personalMatters"], "登记结婚")
 
     def test_north_fiance(self):
-        # same as the South: SPM + 登记结婚; the relation is sent as given (North rule for every relation)
+        # SPM like the South, but personal matter in Vietnamese; the relation is sent as given (North rule for every relation)
         d = apply("north")
         self.assertEqual((d["visaType"], d["visaPurpose"]), (710021, 709007))
-        self.assertEqual(reason(d)["personalMatters"], "登记结婚")
+        self.assertEqual(reason(d)["personalMatters"], "DI DANG KY KET HON")
         self.assertEqual(reason(d)["relation"], "CHONG SAP CUOI")
 
     def test_unchanged_otherwise(self):

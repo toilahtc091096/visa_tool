@@ -5,8 +5,8 @@ from __future__ import annotations
 
 import unicodedata
 from calendar import monthrange
-from datetime import date
-from typing import Any, ClassVar
+from datetime import date, timedelta
+from typing import Any
 
 from constants import (
     Q1_THU_MOI_OUTPUT_PATH,
@@ -29,9 +29,6 @@ from .documents import (
 
 class FamilyVisa(VisaProfile):
     always_self_paid = True
-    # True: leave date = arrival + visa_duration (stay days) rounded to
-    # months, instead of arrival + apply_visa_validity months.
-    leave_after_stay_days: ClassVar[bool] = False
 
     @property
     def service_key(self) -> str:
@@ -61,9 +58,7 @@ class FamilyVisa(VisaProfile):
             county=place.county,
             apply_visa_validity=travel.apply_visa_validity,
             stay_one_year=self.code == "Q1",
-            stay_days=_stay_days(travel.visa_duration)
-            if self.leave_after_stay_days
-            else None,
+            stay_days=_stay_days(travel.visa_duration),
         )
         if place.postcode:
             travel_json["inviteZipCode"] = place.postcode
@@ -133,10 +128,8 @@ class Q2Visa(FamilyVisa):
 class SouthQ2Visa(SouthInviteRelationZh, Q2Visa):
     """South (HCMC) Q2: same flow as the North Q2, with inviteRelation in
     Chinese and the South invitation letter.
-    Leave date = arrival + visa_duration stay days, rounded to months.
     Its upload table is UPLOAD_CONFIG_SOUTH_Q2."""
 
-    leave_after_stay_days = True
     documents = (
         VisaCenterConfirmation(),
         QInvitationLetter(Q2_THU_MOI_OUTPUT_PATH, SOUTH_Q_TEMPLATE),
@@ -148,17 +141,21 @@ register(SouthQ2Visa if REGION == REGION_SOUTH else Q2Visa)
 
 class S2Visa(FamilyVisa):
     """S2: family member of a foreigner living in China (short visit), or other
-    personal matters. Same flow as Q2. The invitation letter is generated from
-    S2_Template_MN.docx, but the applicant's own letter in tham-than/thu-moi
-    is uploaded first when there is one."""
+    personal matters. Same flow as Q2.
+    North: no invitation letter at all — none is generated and none is
+    uploaded (not even the applicant's own sthumoi letter)."""
 
     code = "S2"
-    documents = (VisaCenterConfirmation(), S2InvitationLetter())
+    documents = (VisaCenterConfirmation(),)
 
 
 class SouthS2Visa(S2Visa):
-    """South (HCMC) S2: same flow as the North S2.
-    Its upload table is UPLOAD_CONFIG_SOUTH_S2."""
+    """South (HCMC) S2: same flow as the North S2, plus the invitation letter:
+    generated from S2_Template_MN.docx / S_MOI_NGUOI_THAN.docx, but the
+    applicant's own letter in tham-than/thu-moi is uploaded first when there
+    is one. Its upload table is UPLOAD_CONFIG_SOUTH_S2."""
+
+    documents = (VisaCenterConfirmation(), S2InvitationLetter())
 
 
 register(SouthS2Visa if REGION == REGION_SOUTH else S2Visa)
@@ -210,15 +207,15 @@ def _apply_q_single_stay_overrides(
         validity_months = int(str(apply_visa_validity or "").strip() or "6")
     except (TypeError, ValueError):
         validity_months = 6
-    # Q1 (long stay, both regions): leave exactly one year after arrival (same
-    # month and day; 29 Feb -> 28 Feb). South Q2: stay days rounded to months
-    # (30 days = 1 month, at least 1), same day of the month: 30 -> +1 month,
-    # 90 -> +3. Others: arrival + visa validity.
-    if stay_days and not stay_one_year:
-        months = max(1, int(stay_days / 30 + 0.5))
+    # Q1 / Q2 / S2, both regions: visa_duration first - leave = arrival +
+    # that many days (30 -> +30 days). Without it: Q1 leaves exactly one year
+    # after arrival (same month and day; 29 Feb -> 28 Feb), the others after
+    # apply_visa_validity months.
+    if stay_days:
+        departure_date = arrival_date + timedelta(days=stay_days)
     else:
         months = 12 if stay_one_year else validity_months
-    departure_date = _add_months_to_date(arrival_date, months)
+        departure_date = _add_months_to_date(arrival_date, months)
 
     arrival_date_str = date_util.iso_date_str(arrival_date)
     departure_date_str = date_util.iso_date_str(departure_date)

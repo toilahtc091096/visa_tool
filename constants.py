@@ -1101,6 +1101,8 @@ MAT_X2_OTHER_DOCUMENTS = CovaMaterial("12025062116215851186649", "mfa-172")
 MAT_S2_INVITATION_LETTER = CovaMaterial("12025062115424944966353", "mfa-122")
 MAT_S2_INVITER_PASSPORT_AND_PERMIT = CovaMaterial("12025062115452102589065", "mfa-123")
 MAT_S2_RELATIONSHIP_PROOF = CovaMaterial("12025062115515363163065", "mfa-125")
+# North S2: second slot for the inviter's papers, filled with smoi_1, smoi_2.
+MAT_S2_INVITER_DOCS_2 = CovaMaterial("12025062115533673091414", "mfa-128")
 MAT_S2_OTHER_DOCUMENTS = CovaMaterial("12025062115571999891100", "mfa-134")
 
 
@@ -1217,6 +1219,7 @@ UPLOAD_FILE_CODE_NORTH: UploadCodes = {
             "HUKOU_OR_EMPLOYMENT_LETTER": MAT_RESIDENCE_CERTIFICATE.slots(1),
             "THU_MOI": MAT_S2_INVITATION_LETTER.slots(1),
             "CCCD_NGUOI_MOI": MAT_S2_INVITER_PASSPORT_AND_PERMIT.slots(1, 2),
+            "CCCD_NGUOI_MOI_2": MAT_S2_INVITER_DOCS_2.slots(1, 2),
             "CHUNG_MINH_QUAN_HE": MAT_S2_RELATIONSHIP_PROOF.slots(1, 2, 3),
             "OTHER_MATERIALS": MAT_S2_OTHER_DOCUMENTS.slots(1, 2, 3),
         },
@@ -1700,12 +1703,13 @@ UPLOAD_CONFIG: dict[str, dict[str, object]] = {
         "PREV_CHINESE_VISA": _files(
             L_15_PREVIOUS_TRAVEL_CHINA_VISA_PHOTOS_OUTPUT_PATH, 3
         ),
-        # The applicant's own letter first; the generated one when there is none.
-        "THU_MOI": _first_nonempty(
-            _files(S2_THU_MOI_OUTPUT_PATH, 1, exclude=(S2_GENERATED_THU_MOI_NAME,)),
-            _files(S2_THU_MOI_OUTPUT_PATH, 1, names=(S2_GENERATED_THU_MOI_NAME,)),
-        ),
+        # North S2: no invitation letter is generated or uploaded (no THU_MOI).
         "CCCD_NGUOI_MOI": _files(S2_CCCD_NGUOI_MOI_OUTPUT_PATH, 2),
+        # mfa-128: smoi_1 then smoi_2, by name (the folder also holds smoi_ruot_*).
+        "CCCD_NGUOI_MOI_2": [
+            _files(S2_CCCD_NGUOI_MOI_OUTPUT_PATH, 1, prefix="smoi_1"),
+            _files(S2_CCCD_NGUOI_MOI_OUTPUT_PATH, 1, prefix="smoi_2"),
+        ],
         "CHUNG_MINH_QUAN_HE": _files(S2_CHUNG_MINH_QUAN_HE_OUTPUT_PATH, 3),
         "OTHER_MATERIALS": [
             _files(L_15_VISA_CENTER_CONFIRMATION_OUTPUT_PATH, 1),

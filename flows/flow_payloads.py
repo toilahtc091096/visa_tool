@@ -196,7 +196,8 @@ def build_person_profile(
 
 
 S2_MARRIAGE_SUB_VALUE = "SPM"
-S2_MARRIAGE_PERSONAL_MATTERS = "登记结婚"
+S2_MARRIAGE_PERSONAL_MATTERS = "登记结婚"  # South
+S2_MARRIAGE_PERSONAL_MATTERS_NORTH = "DI DANG KY KET HON"
 
 
 def s2_marriage(visa_type: str, inviter_relation: Any) -> bool:
@@ -224,9 +225,14 @@ def build_apply_info_profile(
     personal_matters = ""
     if s2_marriage(first_letter_visa_type, inviter_relation):
         # S2 to get married (inviter = fiance), both regions: "B. other private
-        # matters" (SPM, 710021), personal matter 登记结婚; the rest as for any S2.
+        # matters" (SPM, 710021), personal matter 登记结婚 (South) /
+        # "DI DANG KY KET HON" (North); the rest as for any S2.
         type_of_visa_sub_value = S2_MARRIAGE_SUB_VALUE
-        personal_matters = S2_MARRIAGE_PERSONAL_MATTERS
+        personal_matters = (
+            S2_MARRIAGE_PERSONAL_MATTERS
+            if REGION == REGION_SOUTH
+            else S2_MARRIAGE_PERSONAL_MATTERS_NORTH
+        )
     visa_sub = VISA_TYPE_VALUE.get(first_letter_visa_type, {}).get(
         type_of_visa_sub_value, {}
     )

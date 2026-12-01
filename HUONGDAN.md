@@ -245,9 +245,9 @@ Bắt buộc chọn "Quan hệ" (S2: "Chồng / Vợ sắp cưới" ở đầu d
 | `smoi_2`          | giấy cư trú / giấy phép ở TQ của người mời (bắt buộc)                                                                                                                                                                        |
 | `smoi_3`…`smoi_5` | trang thêm — chỉ miền Nam; miền Bắc → `skhac_`                                                                                                                                                                               |
 | `scm_1`…`scm_5`   | giấy quan hệ chính (quy tắc như `qcm_`)                                                                                                                                                                                      |
-| `sthumoi_1`       | thư mời khách tự cung cấp (có thì tải lên đúng thư đó, cả 2 miền)                                                                                                                                                            |
+| `sthumoi_1`       | thư mời khách tự cung cấp — **chỉ miền Nam** (có thì tải lên đúng thư đó). **Miền Bắc S2 không tạo, không tải thư mời** (kể cả `sthumoi_1`)                                                                                                                                                            |
 | `smoi_ruot_1`     | giấy của **chính người mời** khi giấy `smoi` là của người khác (vd chị lấy chồng TQ mời em: `smoi` = giấy của chồng, `smoi_ruot` = giấy của chị). Địa chỉ lấy từ `smoi`; giới tính + ngày sinh người mời lấy từ `smoi_ruot`. |
-| `schuki_1`        | chữ ký (cho thư mời), `_goc` như Q                                                                                                                                                                                           |
+| `schuki_1`        | chữ ký (cho thư mời, chỉ miền Nam), `_goc` như Q                                                                                                                                                                                         |
 | `skhac_1`         | giấy khác + giấy quan hệ phụ                                                                                                                                                                                                 |
 
 Thứ tự làm file: `smoi` → `scm` → `schuki` → `skhac` (quy tắc miền Bắc như Q; miền Bắc tải 3 file `scm_` đầu).
@@ -255,8 +255,8 @@ Lỗi hay gặp: dùng tiền tố Q (`qmoi_`) cho S2; `smoiruot` / `smoi_1_ruot
 
 **Sang TQ để kết hôn** (quan hệ "Chồng sắp cưới" = `CHONG SAP CUOI`, mục `s2marry` trong guide.js):
 
-- Thư mời (cả 2 miền): tick 未婚妻（夫） và mục đích 登记结婚 thay cho 探亲.
-- Form COVA SaveApplyInfo, **cả 2 miền như nhau**: tự đổi `type_of_visa_sub_value` → `SPM` (visaType 710021, mục B 因其他私人事务), `applyReason.personalMatters` = `登记结婚` (`flows/flow_payloads.s2_marriage`). Các trường khác như cũ.
+- Thư mời (chỉ miền Nam; miền Bắc S2 không có thư mời): tick 未婚妻（夫） và mục đích 登记结婚 thay cho 探亲.
+- Form COVA SaveApplyInfo, cả 2 miền tự đổi `type_of_visa_sub_value` → `SPM` (visaType 710021, mục B 因其他私人事务); `applyReason.personalMatters` = `登记结婚` (miền Nam) / `DI DANG KY KET HON` (miền Bắc) (`flows/flow_payloads.s2_marriage`). Các trường khác như cũ.
 - `relation`: miền Nam đổi sang 未婚夫; miền Bắc gửi nguyên nhãn như mọi quan hệ khác (`CHONG SAP CUOI`).
 
 ---
