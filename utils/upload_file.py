@@ -140,8 +140,28 @@ def _shrunk_jpeg(path: Path, max_side: int, quality: int) -> bytes:
         return out.getvalue()
 
 
+# Every page of a merged PDF gets this width (A4 width, in points); the height
+# follows the page's own ratio. Pages taken 1:1 from images of different sizes
+# came out with different widths (passport photo vs. a small stamp page).
+MERGED_PAGE_WIDTH = 595.0
+
+
+def _add_same_width(merged, src) -> None:
+    """Append every page of ``src`` to ``merged``, scaled to MERGED_PAGE_WIDTH."""
+    import fitz
+
+    for pno in range(src.page_count):
+        r = src[pno].rect
+        if r.width <= 0 or r.height <= 0:
+            continue
+        height = MERGED_PAGE_WIDTH * r.height / r.width
+        page = merged.new_page(width=MERGED_PAGE_WIDTH, height=height)
+        page.show_pdf_page(fitz.Rect(0, 0, MERGED_PAGE_WIDTH, height), src, pno)
+
+
 def _merge_pdf_bytes(files: list[Path], max_side: int, quality: int) -> tuple[bytes, int]:
-    """(pdf bytes, page count) of ``files`` merged; images shrunk to the level."""
+    """(pdf bytes, page count) of ``files`` merged; images shrunk to the level,
+    every page the same width."""
     import fitz
 
     merged = fitz.open()
@@ -150,12 +170,12 @@ def _merge_pdf_bytes(files: list[Path], max_side: int, quality: int) -> tuple[by
             try:
                 with fitz.open(str(path)) as src:
                     if src.is_pdf:
-                        merged.insert_pdf(src)
+                        _add_same_width(merged, src)
                         continue
                 jpeg = _shrunk_jpeg(path, max_side, quality)
                 with fitz.open(stream=jpeg, filetype="jpg") as img_doc:
                     with fitz.open("pdf", img_doc.convert_to_pdf()) as page_pdf:
-                        merged.insert_pdf(page_pdf)
+                        _add_same_width(merged, page_pdf)
             except Exception as exc:  # unreadable file: skip it, keep the rest
                 print(f"[merge_pdf] skip {path.name}: {exc}", flush=True)
         if merged.page_count == 0:

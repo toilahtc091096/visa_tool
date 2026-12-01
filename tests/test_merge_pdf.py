@@ -65,6 +65,26 @@ class MergePdfTest(unittest.TestCase):
             # the small image is not enlarged
             self.assertEqual(doc[0].get_images()[0][2], 800)  # image width in px
 
+    def test_all_pages_same_width(self):
+        big = self.dir / "a_passport.jpg"
+        Image.new("RGB", (1860, 2560), "white").save(big, format="JPEG")
+        small = self.dir / "b_stamp.jpg"
+        Image.new("RGB", (952, 1380), "white").save(small, format="JPEG")
+        pdf = self.dir / "c_doc.pdf"
+        with fitz.open() as d:
+            d.new_page(width=842, height=595)  # A4 landscape
+            d.save(str(pdf))
+
+        out = upload_file.merge_files_to_pdf([big, small, pdf], "w.pdf")
+
+        with fitz.open(str(out)) as doc:
+            widths = [round(p.rect.width) for p in doc]
+            self.assertEqual(widths, [round(upload_file.MERGED_PAGE_WIDTH)] * 3)
+            # height follows each page's own ratio (no stretching)
+            self.assertAlmostEqual(doc[0].rect.height / doc[0].rect.width, 2560 / 1860, places=2)
+            self.assertAlmostEqual(doc[1].rect.height / doc[1].rect.width, 1380 / 952, places=2)
+            self.assertAlmostEqual(doc[2].rect.height / doc[2].rect.width, 595 / 842, places=2)
+
     def test_exif_rotation_is_applied(self):
         p = self.dir / "qcm_1.jpg"
         img = Image.new("RGB", (400, 200), "white")
