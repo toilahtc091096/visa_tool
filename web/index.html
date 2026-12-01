@@ -2503,6 +2503,19 @@
             </div>
             <div id="syncRows"></div>
             <div id="syncMsg"></div>
+            <!-- records the last sync of a house did not find ("api need new token" = wrong house) -->
+            <div id="nfBox" class="hidden" style="margin-top: 12px">
+              <div class="job-head">
+                <b id="nfTitle"></b>
+                <button class="x" id="nfClose" type="button" title="Đóng">×</button>
+              </div>
+              <div class="hint" id="nfHint"></div>
+              <div class="tbl-wrap" style="max-height: 360px; overflow: auto">
+                <table class="data" id="nfTable"></table>
+              </div>
+              <button id="nfDelete" type="button" style="background: #d92d20; margin-top: 10px">Xoá</button>
+              <div id="nfMsg"></div>
+            </div>
           </div>
           <div class="filters">
             <div>
@@ -4736,6 +4749,8 @@
         const reasons = Object.entries(l.skip_reasons || {});
         if (reasons.length)
           line += `\nBỏ qua vì: ${reasons.map(([r, n]) => `${esc(r)} (${num(n)})`).join(", ")}`;
+        if ((l.not_found_ids || []).length && !h.running)
+          line += ` <button class="secondary" type="button" data-nf="${esc(h.house)}">Xem / xoá ${num(l.not_found_ids.length)} hồ sơ không tìm thấy</button>`;
         parts.push(line);
         return parts.join("\n");
       }
@@ -4767,7 +4782,70 @@
         }
       }
 
+      // ---------- records the last sync did not find with the house's account (wrong house) ----------
+      let nfHouse = "",
+        nfIds = [];
+      async function nfOpen(house) {
+        clear($("nfMsg"));
+        $("nfBox").classList.remove("hidden");
+        $("nfTitle").textContent = `Nhà ${house}: hồ sơ không tìm thấy khi đồng bộ`;
+        $("nfHint").textContent = "";
+        $("nfTable").innerHTML = "";
+        $("nfDelete").disabled = true;
+        nfHouse = house;
+        nfIds = [];
+        try {
+          const d = await api(`/web/admin/sync/${encodeURIComponent(house)}/not-found`);
+          nfIds = d.items.map((r) => r.id);
+          $("nfHint").textContent =
+            `Lần đồng bộ ${d.finished_at}: tài khoản nhà ${house} không thấy các hồ sơ này trên web visa ` +
+            `(lý do "api need new token"), thường là hồ sơ ghi sai nhà. Cột "Có ở nhà khác": cùng số hộ chiếu đã có bản ghi ở nhà đó.`;
+          $("nfTable").innerHTML =
+            "<tr><th>#</th><th>Họ tên</th><th>Hộ chiếu</th><th>Visa</th><th>Trạng thái</th><th>Nhân viên</th><th>Tạo lúc</th><th>Có ở nhà khác</th></tr>" +
+            d.items
+              .map(
+                (r, i) => `<tr><td>${i + 1}</td><td>${esc(r.full_name)}</td><td>${esc(r.passport_number)}</td>
+                  <td>${esc(r.visa_type)}</td><td>${esc(STATUS_LABEL[r.status] || r.status)}</td>
+                  <td>${esc(staffName(r.staff_code))}</td><td>${esc(r.created_at ? new Date(r.created_at).toLocaleString("vi-VN") : "")}</td>
+                  <td>${esc(r.other_houses)}</td></tr>`,
+              )
+              .join("");
+          $("nfDelete").textContent = `Xoá ${nfIds.length} hồ sơ này khỏi DB`;
+          $("nfDelete").disabled = !nfIds.length;
+          if (!nfIds.length) show($("nfMsg"), "Không còn hồ sơ nào (đã xoá hoặc đã chuyển nhà).", true);
+        } catch (e) {
+          show($("nfMsg"), e.message, false);
+        }
+      }
+      $("nfClose").onclick = () => $("nfBox").classList.add("hidden");
+      $("nfDelete").onclick = async () => {
+        if (!nfIds.length) return;
+        const go = await ask({
+          tone: "danger",
+          title: `Xoá ${nfIds.length} hồ sơ của nhà ${nfHouse}?`,
+          message:
+            "Xoá hẳn các bản ghi này khỏi DB (không đụng tới web visa và thư mục R2). " +
+            "Trước khi xoá, server lưu bản sao các dòng vào thư mục backups/ trên VPS.",
+          okText: "Xoá",
+          cancelText: "Huỷ",
+        });
+        if (!go) return;
+        $("nfDelete").disabled = true;
+        try {
+          const r = await api(`/web/admin/sync/${encodeURIComponent(nfHouse)}/not-found/delete`, { ids: nfIds });
+          show($("nfMsg"), `Đã xoá ${r.deleted} hồ sơ. Bản sao: backups/${r.backup}`, true);
+          $("nfTable").innerHTML = "";
+          nfIds = [];
+          $("nfDelete").textContent = "Xoá";
+        } catch (e) {
+          show($("nfMsg"), e.message, false);
+          $("nfDelete").disabled = false;
+        }
+      };
+
       $("syncRows").addEventListener("click", async (e) => {
+        const nf = e.target.closest("button[data-nf]");
+        if (nf) return nfOpen(nf.dataset.nf);
         const b = e.target.closest("button[data-sync]");
         if (!b) return;
         const house = b.dataset.sync;

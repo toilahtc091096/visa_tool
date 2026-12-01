@@ -659,6 +659,66 @@ async def web_admin_sync_start(house: str, request: Request):
     return {"house": house.upper(), **result}
 
 
+def _sync_not_found(house: str) -> tuple[dict[str, Any], list[int]]:
+    """Last sync of the house and the ids it did not find on the visa site. Refuses when the
+    house is syncing, or when nothing matched (then the token is expired, not the records wrong)."""
+    state = web_portal.sync_status(house)
+    if state.get("ok") is False:
+        raise HTTPException(status_code=502, detail={"ok": False, "error": state.get("error", "")})
+    if state.get("running"):
+        raise HTTPException(status_code=409, detail={"ok": False, "error": f"Nhà {house} đang đồng bộ, chờ xong rồi xem lại"})
+    last = state.get("last") or {}
+    if not last:
+        raise HTTPException(status_code=400, detail={"ok": False, "error": f"Nhà {house} chưa đồng bộ lần nào từ khi khởi động lại"})
+    if not last.get("matched"):
+        raise HTTPException(status_code=400, detail={
+            "ok": False, "error": f"Lần đồng bộ cuối của nhà {house} không khớp hồ sơ nào: token hết hạn, không phải hồ sơ sai. Lấy token mới rồi đồng bộ lại"})
+    return last, [int(i) for i in last.get("not_found_ids") or []]
+
+
+@app.get("/web/admin/sync/{house}/not-found")
+async def web_admin_sync_not_found(house: str, request: Request):
+    """Records the last sync of the house skipped as "api need new token" (not found with that house's account)."""
+    _web_admin(request)
+    house = house.upper()
+    if house not in WEB_HOUSES:
+        raise HTTPException(status_code=400, detail={"ok": False, "error": f"Nhà không hợp lệ: {house}"})
+    last, ids = await asyncio.to_thread(_sync_not_found, house)
+    rows = await asyncio.to_thread(admin_report.list_records_by_ids, ids, house)
+    return {"ok": True, "house": house, "finished_at": last.get("finished_at", ""), "items": rows}
+
+
+_DELETED_DIR = Path(__file__).resolve().parent / "backups"
+
+
+@app.post("/web/admin/sync/{house}/not-found/delete")
+async def web_admin_sync_not_found_delete(house: str, request: Request, payload: dict[str, Any] = Body(...)):
+    """Delete records of the house that its last sync did not find (only those ids, only still in that house).
+    The deleted rows are written whole to backups/deleted-registrations-<house>-<time>.json first."""
+    user = _web_admin(request)
+    house = house.upper()
+    if house not in WEB_HOUSES:
+        raise HTTPException(status_code=400, detail={"ok": False, "error": f"Nhà không hợp lệ: {house}"})
+    wanted = payload.get("ids")
+    if not isinstance(wanted, list) or not wanted:
+        raise HTTPException(status_code=400, detail={"ok": False, "error": "Chưa chọn hồ sơ nào"})
+    _, allowed = await asyncio.to_thread(_sync_not_found, house)
+    ids = sorted({int(i) for i in wanted if str(i).isdigit()} & set(allowed))
+    if not ids:
+        raise HTTPException(status_code=400, detail={"ok": False, "error": "Các hồ sơ này không nằm trong danh sách bỏ qua của lần đồng bộ cuối"})
+    deleted = await asyncio.to_thread(admin_report.delete_records_by_ids, ids, house)
+    backup = ""
+    if deleted:
+        _DELETED_DIR.mkdir(exist_ok=True)
+        path = _DELETED_DIR / f"deleted-registrations-{house}-{time.strftime('%Y%m%d-%H%M%S')}.json"
+        path.write_text(json.dumps(deleted, ensure_ascii=False, default=str, indent=1), encoding="utf-8")
+        backup = path.name
+    log_event({"event": "web_admin_delete_not_found", "user": user["username"], "house": house,
+               "ids": [r["id"] for r in deleted], "passports": [r.get("passport_number") for r in deleted],
+               "backup": backup})
+    return {"ok": True, "house": house, "deleted": len(deleted), "backup": backup}
+
+
 # ---------- bio token (Tampermonkey script fills the house account, sends the token back) ----------
 def _is_local_request(request: Request) -> bool:
     return (request.client.host if request.client else "") in ("127.0.0.1", "::1")
@@ -1047,15 +1107,22 @@ def _now_text() -> str:
     return time.strftime("%Y-%m-%d %H:%M:%S")
 
 
+SYNC_NOT_FOUND_REASON = "api need new token"  # services/visa_registration_sync.py: no match for the passport
+SYNC_NOT_FOUND_MAX = 500
+
+
 def _sync_summary(result: dict[str, Any] | None, source: str, started_at: str, seconds: float,
                   error: str = "") -> dict[str, Any]:
     """What the ADMIN page shows about a finished sync (no item list)."""
     result = result or {}
     reasons: dict[str, int] = {}
+    not_found_ids: list[int] = []
     for item in result.get("items") or []:
         if isinstance(item, dict) and not item.get("ok"):
             reason = str(item.get("reason") or "unknown")
             reasons[reason] = reasons.get(reason, 0) + 1
+            if reason == SYNC_NOT_FOUND_REASON and isinstance(item.get("id"), int):
+                not_found_ids.append(item["id"])
     return {
         "ok": not error and result.get("ok", True) is not False,
         "source": source,
@@ -1065,6 +1132,8 @@ def _sync_summary(result: dict[str, Any] | None, source: str, started_at: str, s
         "error": error,
         **{k: result.get(k, 0) for k in ("total", "matched", "updated", "skipped", "display_only")},
         "skip_reasons": dict(sorted(reasons.items(), key=lambda kv: -kv[1])[:8]),
+        # ids the house account did not find on the visa site (wrong house): ADMIN can delete them
+        "not_found_ids": not_found_ids[:SYNC_NOT_FOUND_MAX],
     }
 
 

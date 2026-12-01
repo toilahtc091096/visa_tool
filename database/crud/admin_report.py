@@ -325,3 +325,35 @@ def profit_summary(filters: dict[str, Any]) -> dict[str, Any]:
             "admin_saving": PROFIT_ADMIN_SAVING,
         },
     }
+
+
+# ---------- records the sync of a house cannot find on the visa site ("api need new token") ----------
+# The account of that house does not see them: in practice records tagged with the wrong house.
+
+def list_records_by_ids(ids: list[int], house: str) -> list[dict[str, Any]]:
+    """Records of these ids that are still tagged with `house`, plus the other houses where the
+    same passport has a record (other_houses)."""
+    if not ids:
+        return []
+    sql = """
+        SELECT vr.id, vr.created_at, vr.house, vr.staff_code, vr.full_name, vr.passport_number,
+               vr.visa_type, vr.status, vr.application_code, vr.first_applyid,
+               COALESCE((SELECT string_agg(DISTINCT o.house, ',') FROM visa_registrations o
+                         WHERE o.passport_number = vr.passport_number AND o.house <> vr.house), '')
+                   AS other_houses
+        FROM visa_registrations vr
+        WHERE vr.id = ANY(%s) AND vr.house = %s
+        ORDER BY vr.created_at DESC, vr.id DESC
+    """
+    rows = _fetch_all(sql, [list(ids), str(house).upper()])
+    for row in rows:
+        row["created_at"] = row["created_at"].isoformat() if row.get("created_at") else ""
+    return rows
+
+
+def delete_records_by_ids(ids: list[int], house: str) -> list[dict[str, Any]]:
+    """Delete these records (only those still tagged with `house`); returns the deleted rows, whole."""
+    if not ids:
+        return []
+    sql = "DELETE FROM visa_registrations WHERE id = ANY(%s) AND house = %s RETURNING *"
+    return _fetch_all(sql, [list(ids), str(house).upper()])

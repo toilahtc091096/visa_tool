@@ -104,6 +104,63 @@ class SyncEndpointTest(unittest.TestCase):
         self.assertEqual(r.status_code, 400)
 
 
+class NotFoundRecordsTest(unittest.TestCase):
+    """Records the sync of a house did not find ("api need new token" = wrong house): list + delete."""
+
+    @classmethod
+    def setUpClass(cls):
+        from fastapi.testclient import TestClient
+        import server
+        cls.server = server
+        cls.client = TestClient(server.app)
+
+    def setUp(self):
+        for p in (mock.patch.dict("os.environ", {"ACCESS_GUARD": "off"}),
+                  mock.patch.object(self.server, "_web_admin", return_value={"username": "admin", "staff_code": "ADMIN"})):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def _status(self, **last):
+        base = {"finished_at": "2026-12-01 10:40:57", "matched": 79, "not_found_ids": [11, 12]}
+        return mock.patch.object(self.server.web_portal, "sync_status",
+                                 return_value={"ok": True, "running": False, "last": {**base, **last}})
+
+    def test_summary_keeps_not_found_ids(self):
+        result = {"items": [{"ok": False, "id": 5, "reason": "api need new token"},
+                            {"ok": False, "id": 6, "reason": "missing_first_applyid"}, {"ok": True, "id": 7}]}
+        s = self.server._sync_summary(result, "admin", "", 1.0)
+        self.assertEqual(s["not_found_ids"], [5])
+
+    def test_list_uses_last_sync_ids(self):
+        with self._status(), mock.patch.object(self.server.admin_report, "list_records_by_ids",
+                                               return_value=[{"id": 11}]) as lst:
+            d = self.client.get("/web/admin/sync/hai/not-found").json()
+        lst.assert_called_once_with([11, 12], "HAI")
+        self.assertEqual(d["items"], [{"id": 11}])
+
+    def test_refuses_when_nothing_matched(self):
+        # every record "not found" = the token expired, not wrong records
+        with self._status(matched=0):
+            r = self.client.get("/web/admin/sync/HAI/not-found")
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("token", r.json()["detail"]["error"])
+
+    def test_delete_only_ids_of_last_sync_and_backs_up(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as tmp, self._status(), \
+             mock.patch.object(self.server, "_DELETED_DIR", Path(tmp)), \
+             mock.patch.object(self.server.admin_report, "delete_records_by_ids",
+                               return_value=[{"id": 11, "passport_number": "E1"}]) as dele:
+            d = self.client.post("/web/admin/sync/HAI/not-found/delete", json={"ids": [11, 99]}).json()
+            dele.assert_called_once_with([11], "HAI")
+            self.assertEqual(d["deleted"], 1)
+            self.assertIn('"E1"', (Path(tmp) / d["backup"]).read_text(encoding="utf-8"))
+        with self._status():
+            r = self.client.post("/web/admin/sync/HAI/not-found/delete", json={"ids": [99]})
+        self.assertEqual(r.status_code, 400)
+
+
 class WebPortalSyncTest(unittest.TestCase):
     def test_status_never_raises(self):
         import services.web_portal as wp
