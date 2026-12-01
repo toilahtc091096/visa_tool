@@ -116,33 +116,79 @@ def get_files(folder_path, x, prefix: str = "", exclude=(), names=()):
 MERGED_PDF_FOLDER = "_merged"
 
 
-def merge_files_to_pdf(files: list[Path], name: str) -> Path | None:
-    """Merge ``files`` (PDFs or images), sorted by name, into one PDF saved as
-    data_<passport>/_merged/<name>. None when no page could be added."""
+# Merged PDF size budget: COVA answers 500 INTERNAL_ERROR to a merged PDF of
+# ~12 MB (7 phone photos). Images are shrunk before merging, harder level by
+# level, until the PDF fits (or the last level is reached).
+MERGED_PDF_MAX_BYTES = 4 * 1024 * 1024
+# (longest side in px, JPEG quality)
+MERGE_IMAGE_LEVELS = ((2000, 80), (1600, 72), (1280, 65), (1024, 55))
+
+
+def _shrunk_jpeg(path: Path, max_side: int, quality: int) -> bytes:
+    """The image as JPEG bytes: EXIF rotation applied, longest side <= max_side."""
+    from io import BytesIO
+
+    from PIL import Image, ImageOps
+
+    with Image.open(path) as img:
+        img = ImageOps.exif_transpose(img)
+        if img.mode != "RGB":
+            img = img.convert("RGB")
+        img.thumbnail((max_side, max_side), Image.LANCZOS)
+        out = BytesIO()
+        img.save(out, format="JPEG", quality=quality, optimize=True)
+        return out.getvalue()
+
+
+def _merge_pdf_bytes(files: list[Path], max_side: int, quality: int) -> tuple[bytes, int]:
+    """(pdf bytes, page count) of ``files`` merged; images shrunk to the level."""
     import fitz
 
-    out_dir = (_CURRENT_DATA_FOLDER or DATA_RESOURCE_DIR) / MERGED_PDF_FOLDER
-    out_dir.mkdir(parents=True, exist_ok=True)
-    out = out_dir / name
     merged = fitz.open()
     try:
-        for path in sorted(files, key=lambda f: f.name.lower()):
+        for path in files:
             try:
                 with fitz.open(str(path)) as src:
                     if src.is_pdf:
                         merged.insert_pdf(src)
-                    else:
-                        with fitz.open("pdf", src.convert_to_pdf()) as page_pdf:
-                            merged.insert_pdf(page_pdf)
+                        continue
+                jpeg = _shrunk_jpeg(path, max_side, quality)
+                with fitz.open(stream=jpeg, filetype="jpg") as img_doc:
+                    with fitz.open("pdf", img_doc.convert_to_pdf()) as page_pdf:
+                        merged.insert_pdf(page_pdf)
             except Exception as exc:  # unreadable file: skip it, keep the rest
                 print(f"[merge_pdf] skip {path.name}: {exc}", flush=True)
         if merged.page_count == 0:
-            return None
-        out.unlink(missing_ok=True)
-        merged.save(str(out), garbage=3, deflate=True)
-        return out
+            return b"", 0
+        return merged.tobytes(garbage=3, deflate=True), merged.page_count
     finally:
         merged.close()
+
+
+def merge_files_to_pdf(files: list[Path], name: str) -> Path | None:
+    """Merge ``files`` (PDFs or images), sorted by name, into one PDF saved as
+    data_<passport>/_merged/<name>. Images are shrunk first so the PDF stays
+    under MERGED_PDF_MAX_BYTES (PDF pages are kept as they are).
+    None when no page could be added."""
+    out_dir = (_CURRENT_DATA_FOLDER or DATA_RESOURCE_DIR) / MERGED_PDF_FOLDER
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out = out_dir / name
+    ordered = sorted(files, key=lambda f: f.name.lower())
+    data, pages = b"", 0
+    for max_side, quality in MERGE_IMAGE_LEVELS:
+        data, pages = _merge_pdf_bytes(ordered, max_side, quality)
+        if not pages or len(data) <= MERGED_PDF_MAX_BYTES:
+            break
+    if not pages:
+        return None
+    if len(data) > MERGED_PDF_MAX_BYTES:
+        print(f"[merge_pdf] {name}: {len(data) / 1048576:.1f} MB, still over "
+              f"{MERGED_PDF_MAX_BYTES / 1048576:.0f} MB after shrinking", flush=True)
+    print(f"[merge_pdf] {name}: {pages} pages, {len(data) / 1048576:.2f} MB "
+          f"(images <= {max_side}px, q{quality})", flush=True)
+    out.unlink(missing_ok=True)
+    out.write_bytes(data)
+    return out
 
 
 async def api_upload_file_common(
