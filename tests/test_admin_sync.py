@@ -131,6 +131,19 @@ class NotFoundRecordsTest(unittest.TestCase):
         s = self.server._sync_summary(result, "admin", "", 1.0)
         self.assertEqual(s["not_found_ids"], [5])
 
+    def test_summary_keeps_matched_before_after(self):
+        result = {"items": [
+            {"ok": True, "id": 1, "full_name": "A", "passport_number": "E1", "visa_type": "L30",
+             "previous_status": "submitted", "internal_status": "submitted", "remote_status": "已提交"},
+            {"ok": True, "id": 2, "full_name": "B", "passport_number": "E2", "visa_type": "M",
+             "previous_status": "submitted", "internal_status": "needs_fix", "remote_status": "驳回待修改"},
+            {"ok": False, "id": 3, "reason": "api need new token"},
+        ]}
+        s = self.server._sync_summary(result, "admin", "", 1.0)
+        self.assertEqual([m["id"] for m in s["matched_items"]], [2, 1])  # changed first
+        self.assertEqual((s["matched_items"][0]["before"], s["matched_items"][0]["after"]), ("submitted", "needs_fix"))
+        self.assertEqual(s["skip_reasons"], {"api need new token": 1})
+
     def test_list_uses_last_sync_ids(self):
         with self._status(), mock.patch.object(self.server.admin_report, "list_records_by_ids",
                                                return_value=[{"id": 11}]) as lst:

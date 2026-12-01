@@ -446,6 +446,7 @@ async def sync_draft_visa_registrations(
             "remote_applyid": _extract_remote_applyid(matched_row),
             "remote_status": remote_status,
             "internal_status": internal_status,
+            "previous_status": str(row.get("status") or ""),  # status in the DB before this sync
         }
         return await finish(item, update)
 

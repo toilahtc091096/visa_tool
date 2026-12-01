@@ -2503,6 +2503,17 @@
             </div>
             <div id="syncRows"></div>
             <div id="syncMsg"></div>
+            <!-- records the last sync matched: status before -> after -->
+            <div id="mBox" class="hidden" style="margin-top: 12px">
+              <div class="job-head">
+                <b id="mTitle"></b>
+                <button class="x" id="mClose" type="button" title="Đóng">×</button>
+              </div>
+              <div class="hint" id="mHint"></div>
+              <div class="tbl-wrap" style="max-height: 360px; overflow: auto">
+                <table class="data" id="mTable"></table>
+              </div>
+            </div>
             <!-- records the last sync of a house did not find ("api need new token" = wrong house) -->
             <div id="nfBox" class="hidden" style="margin-top: 12px">
               <div class="job-head">
@@ -4719,7 +4730,8 @@
         after_run: "sau khi chạy /run",
         scheduler: "theo lịch",
       };
-      let syncTimer = null;
+      let syncTimer = null,
+        syncHouses = [];
 
       function syncInfo(h) {
         if (h.ok === false) return `<span class="badge error">Lỗi</span> ${esc(h.error || "")}`;
@@ -4744,7 +4756,7 @@
         let line =
           `${head} Lần cuối: ${esc(l.finished_at)} (${esc(SYNC_SOURCE[l.source] || l.source)}, ${num(l.seconds)} s)` +
           ` · <b>${num(l.total)}</b> hồ sơ · cập nhật <b>${num(l.updated)}</b>` +
-          ` · khớp ${num(l.matched)} · chỉ hiển thị ${num(l.display_only)} · bỏ qua ${num(l.skipped)}`;
+          ` · khớp ${(l.matched_items || []).length ? `<button class="secondary" type="button" data-matched="${esc(h.house)}">${num(l.matched)}</button>` : num(l.matched)} · chỉ hiển thị ${num(l.display_only)} · bỏ qua ${num(l.skipped)}`;
         if (l.error) line += `\nLỗi: ${esc(l.error)}`;
         const reasons = Object.entries(l.skip_reasons || {});
         if (reasons.length)
@@ -4773,7 +4785,8 @@
         clearTimeout(syncTimer);
         try {
           const d = await api("/web/admin/sync");
-          renderSync(d.houses || []);
+          syncHouses = d.houses || [];
+          renderSync(syncHouses);
           // follow while a house is syncing (only when the admin tab is open)
           if ((d.houses || []).some((h) => h.running) && !$("adminCard").classList.contains("hidden"))
             syncTimer = setTimeout(syncLoad, 5000);
@@ -4843,7 +4856,33 @@
         }
       };
 
+      // ---------- records the last sync matched: status before -> after ----------
+      function mOpen(house) {
+        const h = syncHouses.find((x) => x.house === house);
+        const l = (h && h.last) || {};
+        const items = l.matched_items || [];
+        const changed = items.filter((m) => m.before !== m.after).length;
+        const st = (v) => esc(STATUS_LABEL[v] || v || "—");
+        $("mTitle").textContent = `Nhà ${house}: ${items.length} hồ sơ khớp`;
+        $("mHint").textContent = `Lần đồng bộ ${l.finished_at || ""}: ${changed} hồ sơ đổi trạng thái (lên đầu bảng), ${items.length - changed} giữ nguyên.`;
+        $("mTable").innerHTML =
+          "<tr><th>#</th><th>Họ tên</th><th>Hộ chiếu</th><th>Visa</th><th>Trước</th><th>Sau</th><th>Trên web visa</th></tr>" +
+          items
+            .map((m, i) => {
+              const diff = m.before !== m.after;
+              return `<tr${diff ? ' style="font-weight:600"' : ""}><td>${i + 1}</td><td>${esc(m.full_name)}</td>
+                <td>${esc(m.passport_number)}</td><td>${esc(m.visa_type)}</td><td>${st(m.before)}</td>
+                <td>${diff ? "→ " : ""}${st(m.after)}${m.saved ? "" : ' <span class="hint">(chưa lưu được)</span>'}</td>
+                <td>${esc(m.remote_status)}</td></tr>`;
+            })
+            .join("");
+        $("mBox").classList.remove("hidden");
+      }
+      $("mClose").onclick = () => $("mBox").classList.add("hidden");
+
       $("syncRows").addEventListener("click", async (e) => {
+        const mb = e.target.closest("button[data-matched]");
+        if (mb) return mOpen(mb.dataset.matched);
         const nf = e.target.closest("button[data-nf]");
         if (nf) return nfOpen(nf.dataset.nf);
         const b = e.target.closest("button[data-sync]");

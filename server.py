@@ -1117,7 +1117,14 @@ def _sync_summary(result: dict[str, Any] | None, source: str, started_at: str, s
     result = result or {}
     reasons: dict[str, int] = {}
     not_found_ids: list[int] = []
+    matched: list[dict[str, Any]] = []
     for item in result.get("items") or []:
+        if isinstance(item, dict) and "internal_status" in item:  # found on the visa site
+            matched.append({k: item.get(k, "") for k in ("id", "full_name", "passport_number", "visa_type")}
+                           | {"before": item.get("previous_status", ""), "after": item.get("internal_status", ""),
+                              "remote_status": item.get("remote_status", ""), "saved": bool(item.get("ok"))})
+            if item.get("ok"):
+                continue
         if isinstance(item, dict) and not item.get("ok"):
             reason = str(item.get("reason") or "unknown")
             reasons[reason] = reasons.get(reason, 0) + 1
@@ -1134,6 +1141,8 @@ def _sync_summary(result: dict[str, Any] | None, source: str, started_at: str, s
         "skip_reasons": dict(sorted(reasons.items(), key=lambda kv: -kv[1])[:8]),
         # ids the house account did not find on the visa site (wrong house): ADMIN can delete them
         "not_found_ids": not_found_ids[:SYNC_NOT_FOUND_MAX],
+        # matched records with their status before / after this sync, changed ones first
+        "matched_items": sorted(matched, key=lambda m: m["before"] == m["after"])[:SYNC_NOT_FOUND_MAX],
     }
 
 
