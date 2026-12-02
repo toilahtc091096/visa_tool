@@ -2245,7 +2245,15 @@
               <label for="days"
                 >Số ngày <span class="hint" id="daysHint"></span
               ></label>
-              <input id="days" inputmode="numeric" maxlength="3" autocomplete="off" />
+              <input
+                id="days"
+                inputmode="numeric"
+                maxlength="3"
+                autocomplete="off"
+                list="daysRecent"
+                title="Chỉ nhập số. Gõ hoặc bấm vào ô để chọn số ngày đã nhập trước đó"
+              />
+              <datalist id="daysRecent"></datalist>
             </div>
           </div>
           <!-- not sent to n8n: kept with the job, written over apply_visa_validity / entries_type
@@ -2945,35 +2953,43 @@
           true,
         ),
       );
-      // SĐT người khai: the last 10 numbers sent (this browser), offered as choices in the field.
-      const PHONE_KEY = "visa_web_phones";
-      function recentPhones() {
+      // Values entered before (this browser), offered as choices in the field (<datalist>: typing
+      // "3" offers 30, 365 ...). SĐT người khai: the last 10 sent; Số ngày: the last 10 entered.
+      const RECENT = {
+        phone: { key: "visa_web_phones", list: "payMobileRecent" },
+        days: { key: "visa_web_days", list: "daysRecent" },
+      };
+      function recentValues(kind) {
         try {
-          const a = JSON.parse(localStorage.getItem(PHONE_KEY) || "[]");
+          const a = JSON.parse(localStorage.getItem(RECENT[kind].key) || "[]");
           return Array.isArray(a) ? a.filter((x) => /^\d+$/.test(x)).slice(0, 10) : [];
         } catch (e) {
           return [];
         }
       }
-      function fillRecentPhones() {
-        const list = $("payMobileRecent");
+      function fillRecent(kind) {
+        const list = $(RECENT[kind].list);
         list.innerHTML = "";
-        recentPhones().forEach((n) => {
+        recentValues(kind).forEach((n) => {
           const o = document.createElement("option");
           o.value = n;
           list.appendChild(o);
         });
       }
-      function rememberPhone(value) {
+      function rememberRecent(kind, value) {
         const n = String(value || "").replace(/\D/g, "");
         if (!n) return;
-        const list = [n, ...recentPhones().filter((x) => x !== n)].slice(0, 10);
+        const list = [n, ...recentValues(kind).filter((x) => x !== n)].slice(0, 10);
         try {
-          localStorage.setItem(PHONE_KEY, JSON.stringify(list));
+          localStorage.setItem(RECENT[kind].key, JSON.stringify(list));
         } catch (e) {}
-        fillRecentPhones();
+        fillRecent(kind);
       }
-      fillRecentPhones();
+      const rememberPhone = (value) => rememberRecent("phone", value);
+      fillRecent("phone");
+      fillRecent("days");
+      // Số ngày: kept once typed (on leaving the field) and when the form is sent
+      $("days").addEventListener("change", (e) => rememberRecent("days", e.target.value));
       const ls = {
         get: (k) => {
           try {
@@ -4270,6 +4286,7 @@
           // the form stays as it is after Gửi (folder, R2 folder, choices, request image): only "Làm mới" clears it.
           // uploadedTo stays set, so sending the same house + folder again does not upload the files twice.
           rememberPhone($("payMobile").value);
+          rememberRecent("days", $("days").value);
           watchJob(r.job_id);
           if (reqWarn) show($("startMsg"), reqWarn, false);
         } catch (e) {
