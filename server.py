@@ -576,27 +576,56 @@ def web_notices_seen(request: Request, payload: dict[str, Any] = Body(...)):
 
 
 # ---------- /web Nhắc việc (button next to the bell): each user's own list ----------
+_TODO_ALL = "*"  # ADMIN: every user (view) / every non-ADMIN user (push)
+
+
+def _todo_scope(user: dict[str, Any]) -> str | None:
+    """Whose reminders this user may tick / delete: own only, ADMIN any (None)."""
+    return None if user["staff_code"] == "ADMIN" else user["username"]
+
+
 @app.get("/web/todos")
-def web_todos(request: Request):
+def web_todos(request: Request, user_filter: str = Query("", alias="user")):
+    # ADMIN: ?user=* = every user's list, ?user=<name> = that user's; others: always their own.
     user = _web_user(request)
-    return {"ok": True, "items": web_todo.list_todos(user["username"])}
+    if user["staff_code"] != "ADMIN":
+        return {"ok": True, "items": web_todo.list_todos(user["username"])}
+    target = user_filter.strip() or user["username"]
+    return {"ok": True, "items": web_todo.list_todos(None if target == _TODO_ALL else target),
+            "users": web_todo.push_targets()}
 
 
 @app.post("/web/todos")
 def web_todo_add(request: Request, payload: dict[str, Any] = Body(...)):
+    # to: ADMIN only - a username or "*" (all non-ADMIN users); empty = own list.
     user = _web_user(request)
+    to = str(payload.get("to", "") or "").strip()
+    targets, created_by = [user["username"]], ""
+    if to and to != user["username"]:
+        if user["staff_code"] != "ADMIN":
+            raise HTTPException(status_code=403, detail={"ok": False, "error": "Chỉ ADMIN được giao nhắc việc"})
+        allowed = web_todo.push_targets()
+        if to == _TODO_ALL:
+            targets = allowed
+        elif to in allowed:
+            targets = [to]
+        else:
+            raise HTTPException(status_code=400, detail={"ok": False, "error": f"Không có user {to}"})
+        created_by = user["username"]
     try:
-        item = web_todo.add_todo(user["username"], payload.get("text", ""))
+        added = web_todo.add_todo(targets, payload.get("text", ""), created_by)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail={"ok": False, "error": str(exc)})
-    return {"ok": True, "item": item}
+    if created_by:
+        log_event({"event": "web_todo_push", "user": user["username"], "to": to, "count": added})
+    return {"ok": True, "added": added}
 
 
 @app.post("/web/todos/{todo_id}/done")
 def web_todo_done(request: Request, todo_id: int, payload: dict[str, Any] = Body(...)):
     # Ticked = struck through today, deleted from tomorrow on (database/crud/web_todo.py).
     user = _web_user(request)
-    if not web_todo.set_done(user["username"], todo_id, bool(payload.get("done"))):
+    if not web_todo.set_done(_todo_scope(user), todo_id, bool(payload.get("done"))):
         raise HTTPException(status_code=404, detail={"ok": False, "error": "Không còn nhắc việc này"})
     return {"ok": True}
 
@@ -604,7 +633,7 @@ def web_todo_done(request: Request, todo_id: int, payload: dict[str, Any] = Body
 @app.post("/web/todos/{todo_id}/delete")
 def web_todo_delete(request: Request, todo_id: int):
     user = _web_user(request)
-    web_todo.delete_todo(user["username"], todo_id)
+    web_todo.delete_todo(_todo_scope(user), todo_id)
     return {"ok": True}
 
 

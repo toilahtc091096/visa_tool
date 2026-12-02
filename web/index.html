@@ -1945,6 +1945,33 @@
       .todo-list {
         overflow: auto;
       }
+      .todo-who {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        padding: 8px 14px 0;
+        font-size: 14px;
+      }
+      .todo-who label {
+        margin: 0;
+        white-space: nowrap;
+        color: var(--muted);
+      }
+      .todo-who select {
+        flex: 1;
+        margin: 0;
+        min-width: 0;
+      }
+      .todo-owner {
+        display: inline-block;
+        padding: 0 6px;
+        margin-right: 4px;
+        border-radius: 6px;
+        background: var(--info-bg);
+        color: var(--info);
+        font-size: 12px;
+        font-weight: 600;
+      }
       .todo-item {
         display: flex;
         gap: 8px;
@@ -2884,7 +2911,9 @@
       </div>
     </div>
     <div id="bell" class="bell hidden">
-      <button id="todoBtn" class="bell-btn" type="button" title="Nhắc việc">📝</button>
+      <button id="todoBtn" class="bell-btn" type="button" title="Nhắc việc">
+        📝<span id="todoCount" class="bell-count hidden"></span>
+      </button>
       <button id="bellBtn" class="bell-btn" type="button" title="Thông báo hồ sơ">
         🔔<span id="bellCount" class="bell-count hidden"></span>
       </button>
@@ -2905,6 +2934,10 @@
       <div class="bell-head">
         <b>Nhắc việc</b>
         <button class="x" id="todoClose" type="button" title="Đóng (Esc)">×</button>
+      </div>
+      <div id="todoWhoBox" class="todo-who hidden">
+        <label for="todoWho">Xem / giao cho</label>
+        <select id="todoWho"><option value="">Của tôi</option></select>
       </div>
       <div class="todo-add">
         <input id="todoInput" maxlength="500" placeholder="Thêm việc cần nhớ… (Enter)" />
@@ -3165,6 +3198,7 @@
         checkAllTokens();
         bellStart();
         todoShow($("tabStart").classList.contains("on"));
+        todoBadgeLoad();
       }
 
       // ---------- bell: records in a notice status (Hồ sơ đợi sửa ...) ----------
@@ -3305,20 +3339,49 @@
       // ---------- Nhắc việc: button left of the bell, panel on the right ----------
       // Shown on the start tab; another tab hides it (the button opens it there too).
       // Ticked = struck through today, the server deletes it from tomorrow on; not ticked = stays.
+      // ADMIN: "Xem / giao cho" = "" (own list), "*" (every user; adding pushes to all) or a username.
+      // Red number on 📝 = own reminders not done yet (pushed ones included).
       let todoItems = [];
+      const todoWho = () => (isAdmin ? $("todoWho").value : "");
       function todoShow(on) {
         $("todoPanel").classList.toggle("hidden", !on);
         $("todoBtn").classList.toggle("on", on);
         if (on) todoLoad();
       }
+      function todoFillWho(users) {
+        const sel = $("todoWho"),
+          cur = sel.value;
+        sel.innerHTML =
+          '<option value="">Của tôi</option><option value="*">Tất cả user</option>' +
+          users.map((u) => `<option value="${esc(u)}">${esc(u)}</option>`).join("");
+        sel.value = [...sel.options].some((o) => o.value === cur) ? cur : "";
+      }
       async function todoLoad() {
         if (!key) return;
+        const who = todoWho();
         try {
-          todoItems = (await api("/web/todos")).items || [];
+          const d = await api("/web/todos" + (who ? "?user=" + encodeURIComponent(who) : ""));
+          todoItems = d.items || [];
+          if (d.users) todoFillWho(d.users);
         } catch (e) {
           return toast(e.message);
         }
+        $("todoWhoBox").classList.toggle("hidden", !isAdmin);
+        $("todoInput").placeholder =
+          who === "*" ? "Giao cho tất cả user… (Enter)" : who ? `Giao cho ${who}… (Enter)` : "Thêm việc cần nhớ… (Enter)";
+        if (!who) todoBadge(todoItems.filter((t) => !t.done).length);
         todoRender();
+      }
+      async function todoBadgeLoad() {
+        // the badge counts the own list, whatever list an ADMIN is looking at
+        if (!key) return;
+        try {
+          todoBadge(((await api("/web/todos")).items || []).filter((t) => !t.done).length);
+        } catch (e) {}
+      }
+      function todoBadge(n) {
+        $("todoCount").textContent = n > 99 ? "99+" : String(n);
+        $("todoCount").classList.toggle("hidden", !n);
       }
       function todoRender() {
         const list = $("todoList");
@@ -3326,13 +3389,16 @@
           list.innerHTML = '<div class="bell-empty">Chưa có việc nào.</div>';
           return;
         }
+        const all = todoWho() === "*";
         list.innerHTML = todoItems
           .map((t) => {
             const day = t.created_at ? new Date(t.created_at).toLocaleDateString("vi-VN") : "";
+            const by = t.created_by ? ` · <b>${esc(t.created_by)} giao</b>` : "";
+            const owner = all ? `<span class="todo-owner">${esc(t.username)}</span> ` : "";
             return `<div class="todo-item${t.done ? " done" : ""}" data-id="${t.id}">
               <input type="checkbox"${t.done ? " checked" : ""} title="${t.done ? "Bỏ tích" : "Xong (mai tự xoá)"}" />
-              <div class="todo-text"><span class="todo-body">${esc(t.text)}</span>
-                <small>Ghi ngày ${esc(day)}${t.done ? " · xong, mai tự xoá" : ""}</small></div>
+              <div class="todo-text">${owner}<span class="todo-body">${esc(t.text)}</span>
+                <small>Ghi ngày ${esc(day)}${by}${t.done ? " · xong, mai tự xoá" : ""}</small></div>
               <button class="todo-del" type="button" title="Xoá">×</button>
             </div>`;
           })
@@ -3342,10 +3408,13 @@
         const input = $("todoInput");
         const text = input.value.trim();
         if (!text) return input.focus();
+        const to = todoWho();
+        if (to === "*" && !(await ask({ title: "Giao cho tất cả user?", message: text, okText: "Giao" }))) return;
         $("todoAdd").disabled = true;
         try {
-          await api("/web/todos", { text });
+          const r = await api("/web/todos", { text, to });
           input.value = "";
+          if (to) toast(to === "*" ? `Đã giao cho ${r.added} user` : `Đã giao cho ${to}`);
           await todoLoad();
         } catch (e) {
           toast(e.message);
@@ -3367,7 +3436,13 @@
         } catch (err) {
           toast(err.message);
         }
-        todoLoad();
+        await todoLoad();
+        if (todoWho()) todoBadgeLoad();
+      });
+      $("todoWho").addEventListener("change", todoLoad);
+      // reminders pushed by an ADMIN while the page is open: seen when the user comes back to the tab
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible" && key) todoBadgeLoad();
       });
       $("todoBtn").onclick = () => todoShow($("todoPanel").classList.contains("hidden"));
       $("todoClose").onclick = () => todoShow(false);
@@ -3390,6 +3465,8 @@
         bellStop();
         todoShow(false);
         todoItems = [];
+        todoBadge(0);
+        $("todoWho").value = "";
         stopTokenPoll();
         $("tokenCard").classList.add("hidden");
         key = "";

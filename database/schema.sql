@@ -273,3 +273,5 @@ CREATE TABLE IF NOT EXISTS web_todos (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS idx_web_todos_username ON web_todos (username);
+-- who wrote the reminder: the user, or the ADMIN who pushed it to them ('' = the user)
+ALTER TABLE web_todos ADD COLUMN IF NOT EXISTS created_by TEXT NOT NULL DEFAULT '';
