@@ -1901,6 +1901,11 @@
         padding: 14px;
         color: var(--muted);
       }
+      /* SĐT: numbers typed before are still offered while typing (datalist), without the ▼ button */
+      #payMobile::-webkit-calendar-picker-indicator {
+        display: none !important;
+        opacity: 0;
+      }
       /* Nhắc việc: button left of the bell, panel on the right (shown on the start tab) */
       .bell {
         display: flex;
@@ -2337,7 +2342,7 @@
                 autocomplete="off"
                 list="payMobileRecent"
                 placeholder="vd: 0912345678"
-                title="Chỉ nhập số. Bấm vào ô để chọn 1 trong 10 số đã gửi gần nhất"
+                title="Chỉ nhập số. Gõ vài số đầu để chọn lại số đã gửi trước đó"
               />
               <datalist id="payMobileRecent"></datalist>
             </div>
