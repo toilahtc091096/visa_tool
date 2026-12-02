@@ -1841,15 +1841,61 @@
         border-bottom: 0;
       }
       .bell-item.new {
-        background: var(--err-bg);
+        /* not a colored background: the status pills carry the colors */
+        background: var(--bg);
+        box-shadow: inset 4px 0 0 var(--accent);
       }
       .bell-item small {
         color: var(--muted);
         display: block;
       }
       .bell-tag {
-        color: var(--err);
+        display: inline-block;
+        padding: 0 7px;
+        border-radius: 6px;
+        font-size: 13px;
         font-weight: 600;
+        line-height: 20px;
+        color: var(--muted);
+        background: var(--track);
+      }
+      /* one color per status (bell): red = act on it, green = done, blue/amber = in progress */
+      .bell-tag.st-needs_fix,
+      .bell-tag.st-rejected {
+        color: var(--err);
+        background: var(--err-bg);
+      }
+      .bell-tag.st-approved {
+        color: var(--ok);
+        background: var(--ok-bg);
+      }
+      .bell-tag.st-under_review,
+      .bell-tag.st-submitted {
+        color: var(--info);
+        background: var(--info-bg);
+      }
+      .bell-tag.st-pending_review {
+        color: var(--warn);
+        background: var(--warn-bg);
+      }
+      .bell-tag.st-cancelled {
+        text-decoration: line-through;
+      }
+      .bell-pager {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 14px;
+        border-top: 1px solid var(--line);
+        position: sticky;
+        bottom: 0;
+        background: var(--card);
+        font-size: 14px;
+      }
+      .bell-pager button {
+        margin: 0;
+        padding: 4px 10px;
       }
       .bell-empty {
         padding: 14px;
@@ -2839,6 +2885,11 @@
           <button class="x" id="bellClose" type="button" title="Đóng">×</button>
         </div>
         <div id="bellList"></div>
+        <div id="bellPager" class="bell-pager hidden">
+          <button id="bellPrev" class="secondary" type="button">‹ Mới hơn</button>
+          <span id="bellPageInfo" class="hint"></span>
+          <button id="bellNext" class="secondary" type="button">Cũ hơn ›</button>
+        </div>
       </div>
     </div>
     <aside id="todoPanel" class="todo-panel hidden" aria-label="Nhắc việc">
@@ -3121,21 +3172,32 @@
           if (!$("bellPanel").classList.contains("hidden")) bellRender();
         } catch (e) {}
       }
+      // 10 per page, newest first (the server sends them newest first)
+      const BELL_PAGE_SIZE = 10;
+      let bellPage = 0;
       function bellRender() {
         const list = $("bellList");
+        const pages = Math.max(1, Math.ceil(bellItems.length / BELL_PAGE_SIZE));
+        bellPage = Math.min(Math.max(bellPage, 0), pages - 1);
+        $("bellPager").classList.toggle("hidden", pages < 2);
+        $("bellPrev").disabled = bellPage === 0;
+        $("bellNext").disabled = bellPage >= pages - 1;
+        $("bellPageInfo").textContent = `Trang ${bellPage + 1}/${pages} · ${bellItems.length} thông báo`;
         if (!bellItems.length) {
           list.innerHTML = '<div class="bell-empty">Không có thông báo.</div>';
           return;
         }
         list.innerHTML = bellItems
+          .slice(bellPage * BELL_PAGE_SIZE, (bellPage + 1) * BELL_PAGE_SIZE)
           .map((r) => {
             const when = r.at ? new Date(r.at).toLocaleString("vi-VN") : "";
             const label = (v) => esc(STATUS_LABEL[v] || v || "—");
+            const pill = (v) => `<span class="bell-tag st-${esc(v || "unknown")}">${label(v)}</span>`;
             // "status": record in a notice status (Hồ sơ đợi sửa); "change": its status changed (sync)
             const tag =
               r.kind === "change"
-                ? `<span class="hint">Đổi trạng thái:</span> ${label(r.before)} → <span class="bell-tag">${label(r.status)}</span>`
-                : `<span class="bell-tag">${label(r.status)}</span>`;
+                ? `<span class="hint">Đổi trạng thái:</span> ${pill(r.before)} → ${pill(r.status)}`
+                : pill(r.status);
             return `<div class="bell-item${r.is_new ? " new" : ""}">
               ${tag}${r.is_new ? " · <b>mới</b>" : ""}<br />
               <b>${esc(r.full_name)}</b> · ${esc(r.passport_number)}
@@ -3151,6 +3213,7 @@
           return;
         }
         await bellLoad();
+        bellPage = 0;
         bellRender();
         panel.classList.remove("hidden");
         const ids = bellItems.filter((r) => r.is_new && r.kind === "status").map((r) => r.id);
@@ -3207,6 +3270,16 @@
         $("bell").classList.add("hidden");
       }
       $("bellBtn").onclick = bellOpen;
+      $("bellPrev").onclick = () => {
+        bellPage--;
+        bellRender();
+        $("bellPanel").scrollTop = 0;
+      };
+      $("bellNext").onclick = () => {
+        bellPage++;
+        bellRender();
+        $("bellPanel").scrollTop = 0;
+      };
       $("bellClose").onclick = () => $("bellPanel").classList.add("hidden");
       document.addEventListener("click", (e) => {
         if (!$("bell").contains(e.target)) $("bellPanel").classList.add("hidden");
