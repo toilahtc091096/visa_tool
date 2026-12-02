@@ -1913,10 +1913,11 @@
       }
       .todo-panel {
         position: fixed;
-        top: 68px;
-        right: 16px;
-        width: min(330px, calc(100vw - 32px));
-        max-height: calc(100vh - 88px);
+        /* left of the 📝 / 🔔 buttons (2 x 44px + 10px gap + 16px), never over them */
+        top: 12px;
+        right: 128px;
+        width: min(330px, calc(100vw - 144px));
+        max-height: calc(100vh - 32px);
         display: flex;
         flex-direction: column;
         background: var(--card);
