@@ -52,6 +52,7 @@ from services.web_portal import history_entry as web_history_entry
 from database.crud import web_curl
 from database.crud import web_request_image
 from database.crud import web_notice
+from database.crud import web_todo
 from services import web_notice_push
 from services.web_portal import form_options as web_form_options
 from services.web_portal import HOUSES as WEB_HOUSES
@@ -572,6 +573,39 @@ def web_notices_seen(request: Request, payload: dict[str, Any] = Body(...)):
     # last_change_id: status changes up to this one were shown (visa_status_changes.id)
     return {"ok": True, "marked": web_notice.mark_seen(user["username"], user["staff_code"], ids,
                                                        payload.get("last_change_id") or 0)}
+
+
+# ---------- /web Nhắc việc (button next to the bell): each user's own list ----------
+@app.get("/web/todos")
+def web_todos(request: Request):
+    user = _web_user(request)
+    return {"ok": True, "items": web_todo.list_todos(user["username"])}
+
+
+@app.post("/web/todos")
+def web_todo_add(request: Request, payload: dict[str, Any] = Body(...)):
+    user = _web_user(request)
+    try:
+        item = web_todo.add_todo(user["username"], payload.get("text", ""))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail={"ok": False, "error": str(exc)})
+    return {"ok": True, "item": item}
+
+
+@app.post("/web/todos/{todo_id}/done")
+def web_todo_done(request: Request, todo_id: int, payload: dict[str, Any] = Body(...)):
+    # Ticked = struck through today, deleted from tomorrow on (database/crud/web_todo.py).
+    user = _web_user(request)
+    if not web_todo.set_done(user["username"], todo_id, bool(payload.get("done"))):
+        raise HTTPException(status_code=404, detail={"ok": False, "error": "Không còn nhắc việc này"})
+    return {"ok": True}
+
+
+@app.post("/web/todos/{todo_id}/delete")
+def web_todo_delete(request: Request, todo_id: int):
+    user = _web_user(request)
+    web_todo.delete_todo(user["username"], todo_id)
+    return {"ok": True}
 
 
 # ---------- /web admin: records of all houses (staff_code ADMIN only) ----------

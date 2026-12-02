@@ -1855,6 +1855,93 @@
         padding: 14px;
         color: var(--muted);
       }
+      /* Nhắc việc: button left of the bell, panel on the right (shown on the start tab) */
+      .bell {
+        display: flex;
+        gap: 10px;
+        align-items: flex-start;
+      }
+      .bell-btn.on {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 2px var(--accent);
+      }
+      .todo-panel {
+        position: fixed;
+        top: 68px;
+        right: 16px;
+        width: min(330px, calc(100vw - 32px));
+        max-height: calc(100vh - 88px);
+        display: flex;
+        flex-direction: column;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+        font-size: 15px;
+        z-index: 15;
+      }
+      .todo-add {
+        display: flex;
+        gap: 6px;
+        padding: 10px 14px;
+        border-bottom: 1px solid var(--line);
+      }
+      .todo-add input {
+        flex: 1;
+        min-width: 0;
+        margin: 0;
+      }
+      .todo-add button {
+        margin: 0;
+        padding: 6px 12px;
+      }
+      .todo-list {
+        overflow: auto;
+      }
+      .todo-item {
+        display: flex;
+        gap: 8px;
+        align-items: flex-start;
+        padding: 8px 14px;
+        border-bottom: 1px solid var(--line);
+      }
+      .todo-item:last-child {
+        border-bottom: 0;
+      }
+      .todo-item input[type="checkbox"] {
+        width: 18px;
+        height: 18px;
+        margin: 2px 0 0;
+        flex: none;
+      }
+      .todo-text {
+        flex: 1;
+        min-width: 0;
+        overflow-wrap: anywhere;
+        white-space: pre-wrap;
+      }
+      .todo-text small {
+        display: block;
+        color: var(--muted);
+        white-space: normal;
+      }
+      .todo-item.done .todo-body {
+        text-decoration: line-through;
+        color: var(--muted);
+      }
+      .todo-del {
+        flex: none;
+        margin: 0;
+        padding: 0 4px;
+        background: none;
+        border: 0;
+        color: var(--muted);
+        font-size: 18px;
+        line-height: 1;
+      }
+      .todo-del:hover {
+        color: var(--err);
+      }
     </style>
   </head>
   <body>
@@ -2742,6 +2829,7 @@
       </div>
     </div>
     <div id="bell" class="bell hidden">
+      <button id="todoBtn" class="bell-btn" type="button" title="Nhắc việc">📝</button>
       <button id="bellBtn" class="bell-btn" type="button" title="Thông báo hồ sơ">
         🔔<span id="bellCount" class="bell-count hidden"></span>
       </button>
@@ -2753,6 +2841,17 @@
         <div id="bellList"></div>
       </div>
     </div>
+    <aside id="todoPanel" class="todo-panel hidden" aria-label="Nhắc việc">
+      <div class="bell-head">
+        <b>Nhắc việc</b>
+        <button class="x" id="todoClose" type="button" title="Đóng (Esc)">×</button>
+      </div>
+      <div class="todo-add">
+        <input id="todoInput" maxlength="500" placeholder="Thêm việc cần nhớ… (Enter)" />
+        <button id="todoAdd" type="button">Thêm</button>
+      </div>
+      <div id="todoList" class="todo-list"></div>
+    </aside>
     <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
     <div
       id="dlg"
@@ -2997,6 +3096,7 @@
         if (last) watchJob(last);
         checkAllTokens();
         bellStart();
+        todoShow($("tabStart").classList.contains("on"));
       }
 
       // ---------- bell: records in a notice status (Hồ sơ đợi sửa ...) ----------
@@ -3112,8 +3212,94 @@
         if (!$("bell").contains(e.target)) $("bellPanel").classList.add("hidden");
       });
 
+      // ---------- Nhắc việc: button left of the bell, panel on the right ----------
+      // Shown on the start tab; another tab hides it (the button opens it there too).
+      // Ticked = struck through today, the server deletes it from tomorrow on; not ticked = stays.
+      let todoItems = [];
+      function todoShow(on) {
+        $("todoPanel").classList.toggle("hidden", !on);
+        $("todoBtn").classList.toggle("on", on);
+        if (on) todoLoad();
+      }
+      async function todoLoad() {
+        if (!key) return;
+        try {
+          todoItems = (await api("/web/todos")).items || [];
+        } catch (e) {
+          return toast(e.message);
+        }
+        todoRender();
+      }
+      function todoRender() {
+        const list = $("todoList");
+        if (!todoItems.length) {
+          list.innerHTML = '<div class="bell-empty">Chưa có việc nào.</div>';
+          return;
+        }
+        list.innerHTML = todoItems
+          .map((t) => {
+            const day = t.created_at ? new Date(t.created_at).toLocaleDateString("vi-VN") : "";
+            return `<div class="todo-item${t.done ? " done" : ""}" data-id="${t.id}">
+              <input type="checkbox"${t.done ? " checked" : ""} title="${t.done ? "Bỏ tích" : "Xong (mai tự xoá)"}" />
+              <div class="todo-text"><span class="todo-body">${esc(t.text)}</span>
+                <small>Ghi ngày ${esc(day)}${t.done ? " · xong, mai tự xoá" : ""}</small></div>
+              <button class="todo-del" type="button" title="Xoá">×</button>
+            </div>`;
+          })
+          .join("");
+      }
+      async function todoAdd() {
+        const input = $("todoInput");
+        const text = input.value.trim();
+        if (!text) return input.focus();
+        $("todoAdd").disabled = true;
+        try {
+          await api("/web/todos", { text });
+          input.value = "";
+          await todoLoad();
+        } catch (e) {
+          toast(e.message);
+        }
+        $("todoAdd").disabled = false;
+        input.focus();
+      }
+      $("todoList").addEventListener("click", async (e) => {
+        const row = e.target.closest(".todo-item");
+        if (!row) return;
+        const id = row.dataset.id;
+        try {
+          if (e.target.matches('input[type="checkbox"]')) {
+            row.classList.toggle("done", e.target.checked);
+            await api(`/web/todos/${id}/done`, { done: e.target.checked });
+          } else if (e.target.closest(".todo-del")) {
+            await api(`/web/todos/${id}/delete`, {});
+          } else return;
+        } catch (err) {
+          toast(err.message);
+        }
+        todoLoad();
+      });
+      $("todoBtn").onclick = () => todoShow($("todoPanel").classList.contains("hidden"));
+      $("todoClose").onclick = () => todoShow(false);
+      $("todoAdd").onclick = todoAdd;
+      $("todoInput").addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.isComposing) todoAdd();
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key !== "Escape" || $("todoPanel").classList.contains("hidden")) return;
+        // a popup on top (dialogs, image viewer, folder detail, request image) takes Esc first
+        const popupOpen =
+          [...document.querySelectorAll(".dlg-backdrop")].some((d) => !d.classList.contains("hidden")) ||
+          !$("imgView").classList.contains("hidden") ||
+          !$("fcDetail").classList.contains("hidden") ||
+          $("reqDock").classList.contains("open");
+        if (!popupOpen || $("todoPanel").contains(document.activeElement)) todoShow(false);
+      });
+
       function logout() {
         bellStop();
+        todoShow(false);
+        todoItems = [];
         stopTokenPoll();
         $("tokenCard").classList.add("hidden");
         key = "";
@@ -4535,6 +4721,7 @@
           document
             .querySelector("main")
             .classList.toggle("curl", tab === "tabCurl");
+          todoShow(tab === "tabStart"); // Nhắc việc: shown on the start tab only
           if (tab === "tabAdmin" && !adminLoaded) adminLoad();
           if (tab === "tabProfit" && !profitLoaded) profitLoad();
         };

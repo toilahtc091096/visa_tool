@@ -261,3 +261,15 @@ CREATE TABLE IF NOT EXISTS web_notice_state (
     last_change_id BIGINT NOT NULL DEFAULT 0,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- Nhắc việc (/web, button next to the bell): one row per reminder of a web user. Ticked
+-- (done_at set) = shown struck through that day, deleted from the next day (Vietnam time);
+-- not ticked = kept and shown until deleted.
+CREATE TABLE IF NOT EXISTS web_todos (
+    id BIGSERIAL PRIMARY KEY,
+    username TEXT NOT NULL,
+    text TEXT NOT NULL,
+    done_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_web_todos_username ON web_todos (username);
