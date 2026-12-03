@@ -1,4 +1,4 @@
-"""Signature fitted to the invitation letter's picture frame (not flat, bigger)."""
+"""Signature fitted to the invitation letter's picture frame (not flat, in proportion to the text)."""
 
 import unittest
 from io import BytesIO
@@ -6,7 +6,8 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from generate_file.signature_fit import DEFAULT_FRAME_RATIO, fit_signature_to_frame, frame_ratio
+from generate_file.signature_fit import (DEFAULT_FRAME_RATIO, MAX_INK_CM, fit_signature_to_frame, frame_ratio,
+                                         ink_share, signature_for_template)
 
 TEMPLATES = Path(__file__).resolve().parent.parent / "resources"
 
@@ -39,6 +40,20 @@ class SignatureFitTest(unittest.TestCase):
     def test_wide_signature_gets_taller_canvas(self):
         out = Image.open(BytesIO(fit_signature_to_frame(_photo(box=(50, 480, 970, 540)), 2.5)))
         self.assertAlmostEqual(out.size[0] / out.size[1], 2.5, places=1)
+
+    def test_signature_height_on_the_page(self):
+        # 1.93 cm frame: the ink is at most MAX_INK_CM high, centered, still the frame's shape
+        for name in ("Q_Template.docx", "Q_Template_MN.docx", "Q_Template_guarantor.docx", "S2_Template_MN.docx"):
+            out = Image.open(BytesIO(signature_for_template(_photo(), TEMPLATES / name, "Image 1")))
+            w, h = out.size
+            top, bottom = out.getchannel("A").getbbox()[1::2]
+            self.assertAlmostEqual(w / h, 2.555, places=1, msg=name)
+            self.assertLessEqual((bottom - top) / h * 1.926, MAX_INK_CM, msg=name)
+            self.assertGreater((bottom - top) / h * 1.926, MAX_INK_CM * 0.85, msg=name)
+            self.assertAlmostEqual((top + bottom) / 2, h / 2, delta=3, msg=name)
+        # already low (1.02 cm): filled as before
+        self.assertEqual(ink_share(TEMPLATES / "S_MOI_NGUOI_THAN.docx", "Image 1"), 1.0)
+        self.assertEqual(ink_share(TEMPLATES / "nope.docx", "Image 1"), 1.0)
 
     def test_png_with_alpha_and_bad_input(self):
         img = Image.new("RGBA", (400, 400), (0, 0, 0, 0))
