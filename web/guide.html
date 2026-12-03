@@ -9,16 +9,41 @@
 <link rel="apple-touch-icon" href="/web/brand/apple-touch-icon.png">
 <meta name="theme-color" content="#102A43">
 <link rel="stylesheet" href="/web/guide.css">
+<script>
+  // Sáng / Tối / Theo máy: chosen on /web (localStorage visa_web_theme: light | dark | empty = follow the device).
+  // Runs before the page is drawn (no flash); the same block is in index.html, guide.html and stats.html.
+  (() => {
+    const mq = matchMedia("(prefers-color-scheme: dark)");
+    const saved = () => {
+      try {
+        return localStorage.getItem("visa_web_theme") || "";
+      } catch (e) {
+        return "";
+      }
+    };
+    window.applyTheme = (choice = saved()) => {
+      const dark = choice === "dark" || (choice !== "light" && mq.matches);
+      document.documentElement.dataset.theme = dark ? "dark" : "light";
+    };
+    applyTheme();
+    mq.addEventListener("change", () => applyTheme());
+    addEventListener("storage", (e) => {
+      if (e.key === "visa_web_theme" || e.key === null) applyTheme();
+    });
+  })();
+</script>
 <style>
   :root {
+    color-scheme: light;
     --bg: #f4f5f7; --card: #fff; --text: #1d2330; --muted: #667085; --line: #d9dde5;
     --accent: #1f6feb; --accent-text: #fff; --ok-bg: #e8f6ee; --ok: #116b3a; --err-bg: #fdecec; --err: #a4161a;
     --track: #e6e9ef; --warn-bg: #fff4e0; --warn: #9a5b00;
   }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg: #14171c; --card: #1d2129; --text: #e6e8ec; --muted: #9aa3b2; --line: #333a46;
-            --accent: #4c8dff; --ok-bg: #12301f; --ok: #7fd6a2; --err-bg: #3a1618; --err: #ff9a9a; --track: #2a303b;
-            --warn-bg: #3a2c12; --warn: #f5c56b; }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #14171c; --card: #1d2129; --text: #e6e8ec; --muted: #9aa3b2; --line: #333a46;
+    --accent: #4c8dff; --ok-bg: #12301f; --ok: #7fd6a2; --err-bg: #3a1618; --err: #ff9a9a; --track: #2a303b;
+    --warn-bg: #3a2c12; --warn: #f5c56b;
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }

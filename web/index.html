@@ -12,8 +12,32 @@
     <meta property="og:title" content="Khai hồ sơ visa" />
     <meta property="og:image" content="/web/brand/og-image.png" />
     <link rel="stylesheet" href="/web/guide.css" />
+    <script>
+      // Sáng / Tối / Theo máy: chosen on /web (localStorage visa_web_theme: light | dark | empty = follow the device).
+      // Runs before the page is drawn (no flash); the same block is in index.html, guide.html and stats.html.
+      (() => {
+        const mq = matchMedia("(prefers-color-scheme: dark)");
+        const saved = () => {
+          try {
+            return localStorage.getItem("visa_web_theme") || "";
+          } catch (e) {
+            return "";
+          }
+        };
+        window.applyTheme = (choice = saved()) => {
+          const dark = choice === "dark" || (choice !== "light" && mq.matches);
+          document.documentElement.dataset.theme = dark ? "dark" : "light";
+        };
+        applyTheme();
+        mq.addEventListener("change", () => applyTheme());
+        addEventListener("storage", (e) => {
+          if (e.key === "visa_web_theme" || e.key === null) applyTheme();
+        });
+      })();
+    </script>
     <style>
       :root {
+        color-scheme: light;
         --bg: #f4f5f7;
         --card: #fff;
         --text: #1d2330;
@@ -31,24 +55,23 @@
         --info-bg: #e7f0ff;
         --info: #1d4fa8;
       }
-      @media (prefers-color-scheme: dark) {
-        :root {
-          --bg: #14171c;
-          --card: #1d2129;
-          --text: #e6e8ec;
-          --muted: #9aa3b2;
-          --line: #333a46;
-          --accent: #4c8dff;
-          --ok-bg: #12301f;
-          --ok: #7fd6a2;
-          --err-bg: #3a1618;
-          --err: #ff9a9a;
-          --track: #2a303b;
-          --warn-bg: #3a2c12;
-          --warn: #f5c56b;
-          --info-bg: #172a4a;
-          --info: #8db8ff;
-        }
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+        --bg: #14171c;
+        --card: #1d2129;
+        --text: #e6e8ec;
+        --muted: #9aa3b2;
+        --line: #333a46;
+        --accent: #4c8dff;
+        --ok-bg: #12301f;
+        --ok: #7fd6a2;
+        --err-bg: #3a1618;
+        --err: #ff9a9a;
+        --track: #2a303b;
+        --warn-bg: #3a2c12;
+        --warn: #f5c56b;
+        --info-bg: #172a4a;
+        --info: #8db8ff;
       }
       * {
         box-sizing: border-box;
@@ -170,6 +193,39 @@
       .bar button {
         margin: 0;
         padding: 6px 12px;
+      }
+      .bar,
+      .bar .bar-actions {
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      /* Sáng / Tối / Theo máy */
+      .theme {
+        display: inline-flex;
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        overflow: hidden;
+      }
+      .bar .theme button {
+        border-radius: 0;
+        background: transparent;
+        color: var(--muted);
+        font-size: 15px;
+        white-space: nowrap;
+      }
+      .bar .theme button + button {
+        border-left: 1px solid var(--line);
+      }
+      .bar .theme button:hover {
+        color: var(--text);
+      }
+      .bar .theme button.on {
+        background: var(--info-bg);
+        color: var(--info);
+      }
+      .bar .theme button:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: -2px;
       }
       .bar .btn-link {
         font-size: inherit;
@@ -1255,10 +1311,6 @@
         color: var(--accent);
         font-size: 15px;
         font-weight: 600;
-      }
-      :is(#adminCard, #profitCard) input,
-      :is(#adminCard, #profitCard) select {
-        color-scheme: light dark; /* date icon readable in dark mode */
       }
       /* sync: one block per house */
       #syncRows {
@@ -2421,6 +2473,11 @@
             >
               🔑 Lấy token
             </button>
+            <span class="theme" id="theme" role="group" aria-label="Màu giao diện">
+              <button type="button" data-theme-set="light">Sáng</button>
+              <button type="button" data-theme-set="dark">Tối</button>
+              <button type="button" data-theme-set="" title="Theo cài đặt sáng / tối của máy">Theo máy</button>
+            </span>
             <button class="secondary" id="logout">Đăng xuất</button>
           </span>
         </div>
@@ -5253,6 +5310,25 @@
         if (e.key === "Enter") $("loginBtn").click();
       });
       $("logout").onclick = logout;
+      // Sáng / Tối / Theo máy: kept in this browser, also used by /web/stats and /web/huong-dan
+      function markTheme(choice) {
+        document.querySelectorAll("[data-theme-set]").forEach((b) => {
+          const on = b.dataset.themeSet === choice;
+          b.classList.toggle("on", on);
+          b.setAttribute("aria-pressed", on);
+        });
+      }
+      markTheme(ls.get("visa_web_theme"));
+      $("theme").addEventListener("click", (e) => {
+        const b = e.target.closest("[data-theme-set]");
+        if (!b) return;
+        ls.set("visa_web_theme", b.dataset.themeSet);
+        applyTheme(b.dataset.themeSet);
+        markTheme(b.dataset.themeSet);
+      });
+      window.addEventListener("storage", (e) => {
+        if (e.key === "visa_web_theme" || e.key === null) markTheme(ls.get("visa_web_theme"));
+      });
       const TABS = {
         tabStart: "startCard",
         tabRerun: "rerunCard",
