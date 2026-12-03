@@ -176,11 +176,19 @@
   th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--grid); white-space: nowrap; vertical-align: middle; }
   th { color: var(--text-2); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .03em;
        background: var(--page); border-bottom-color: var(--axis); }
+  th button.sort { display: inline-flex; align-items: center; gap: 5px; margin-left: -4px; padding: 2px 4px; border: 0; border-radius: 4px;
+                   background: none; color: inherit; font: inherit; text-transform: inherit; letter-spacing: inherit; cursor: pointer; }
+  th button.sort::after { content: "↕"; width: 1em; text-align: center; opacity: .4; }
+  th button.sort:hover { background: var(--wash); }
+  th button.sort:focus-visible { outline: 2px solid var(--accent); }
+  th[aria-sort] button.sort { color: var(--accent); }
+  th[aria-sort="ascending"] button.sort::after { content: "▲"; opacity: 1; }
+  th[aria-sort="descending"] button.sort::after { content: "▼"; opacity: 1; }
   tbody tr:hover td { background: var(--wash); }
   td.num { font-variant-numeric: tabular-nums; }
   td.mono { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; }
   td.name { font-weight: 600; }
-  td.reason { white-space: normal; min-width: 180px; max-width: 320px; color: var(--bad); font-size: 12.5px; }
+  td.reason { white-space: normal; overflow-wrap: anywhere; min-width: 180px; max-width: 320px; color: var(--bad); font-size: 12.5px; }
   td.dim { color: var(--muted); }
   .vip { display: inline-block; padding: 1px 7px; border-radius: 4px; font-size: 11px; font-weight: 700;
          color: var(--c4); background: color-mix(in srgb, var(--c4) 14%, transparent); }
@@ -259,7 +267,7 @@
         <h2>Hồ sơ</h2><div class="sub" id="tableSub"></div>
         <div class="f" style="max-width:320px;margin-bottom:8px"><input id="q" placeholder="Tìm số hộ chiếu, tên, mã hồ sơ…"></div>
         <div class="tablewrap"><table>
-          <thead><tr><th>Ngày tạo</th><th>Họ tên</th><th>Hộ chiếu</th><th>Visa</th><th>Trạng thái</th><th>Lý do</th><th>Đại lý</th><th>Nhà</th><th>Nhân viên</th><th>VIP</th></tr></thead>
+          <thead id="heads"><tr><th><button type="button" class="sort" data-sort="created" title="Bấm để sắp xếp">Ngày tạo</button></th><th><button type="button" class="sort" data-sort="name" title="Bấm để sắp xếp">Họ tên</button></th><th><button type="button" class="sort" data-sort="passport" title="Bấm để sắp xếp">Hộ chiếu</button></th><th><button type="button" class="sort" data-sort="visa" title="Bấm để sắp xếp">Visa</button></th><th><button type="button" class="sort" data-sort="status" title="Bấm để sắp xếp">Trạng thái</button></th><th><button type="button" class="sort" data-sort="reason" title="Bấm để sắp xếp">Lý do</button></th><th><button type="button" class="sort" data-sort="agency" title="Bấm để sắp xếp">Đại lý</button></th><th><button type="button" class="sort" data-sort="house" title="Bấm để sắp xếp">Nhà</button></th><th><button type="button" class="sort" data-sort="staff" title="Bấm để sắp xếp">Nhân viên</button></th><th><button type="button" class="sort" data-sort="vip" title="Bấm để sắp xếp">VIP</button></th></tr></thead>
           <tbody id="rows"></tbody>
         </table></div>
         <div class="pager"><span class="hint" id="pageInfo"></span><button class="btn" id="prev">‹ Trước</button><button class="btn" id="next">Sau ›</button></div>
@@ -544,8 +552,27 @@ const two = (n) => String(n).padStart(2, '0');
 const when = (iso) => { if (!iso) return ''; const t = new Date(iso); if (isNaN(t)) return iso;
   return `${two(t.getDate())}/${two(t.getMonth() + 1)}/${t.getFullYear()} ${two(t.getHours())}:${two(t.getMinutes())}`; };
 let offset = 0, total = 0, qTimer = null;
+// sorted by the server (the list has pages): all the records, not only the 50 shown
+let sort = { key: 'created', dir: 'desc' }, rowsSeq = 0;
+function markSort() {
+  document.querySelectorAll('#heads button.sort').forEach((b) => {
+    if (b.dataset.sort === sort.key) b.parentNode.setAttribute('aria-sort', sort.dir === 'asc' ? 'ascending' : 'descending');
+    else b.parentNode.removeAttribute('aria-sort');
+  });
+}
+markSort();
+$('heads').addEventListener('click', (e) => {
+  const b = e.target.closest('button.sort');
+  if (!b) return;
+  const k = b.dataset.sort;
+  const dir = sort.key === k ? (sort.dir === 'asc' ? 'desc' : 'asc') : (k === 'created' || k === 'vip' ? 'desc' : 'asc');
+  sort = { key: k, dir }; offset = 0; markSort();
+  loadRows().catch((err) => message(esc(err.message)));
+});
 async function loadRows() {
-  const d = await api('/web/admin/records?' + query({ q: $('q').value.trim(), limit: LIMIT, offset }));
+  const my = ++rowsSeq;
+  const d = await api('/web/admin/records?' + query({ q: $('q').value.trim(), sort: sort.key, dir: sort.dir, limit: LIMIT, offset }));
+  if (my !== rowsSeq) return;   // a newer search / sort is on its way
   total = d.total;
   $('rows').innerHTML = d.items.map((r) => `<tr>
       <td class="num">${esc(when(r.created_at))}</td><td class="name">${esc(r.full_name)}</td>
@@ -554,7 +581,7 @@ async function loadRows() {
       <td class="reason">${esc(r.reject_reason)}</td><td${r.agency_code ? '' : ' class="dim"'}>${esc(r.agency_code || '—')}</td>
       <td>${esc(r.house)}</td><td${r.staff_code ? '' : ' class="dim"'}>${esc(r.staff_code || '—')}</td><td>${r.is_vip ? '<span class="vip">VIP</span>' : ''}</td></tr>`).join('')
     || '<tr><td colspan="10" class="muted">Không có hồ sơ</td></tr>';
-  $('tableSub').textContent = `${fmt(total)} hồ sơ theo bộ lọc, mới nhất trước`;
+  $('tableSub').textContent = `${fmt(total)} hồ sơ theo bộ lọc`;
   $('pageInfo').textContent = total ? `${offset + 1}–${Math.min(offset + LIMIT, total)} / ${fmt(total)}` : '';
   $('prev').disabled = offset === 0; $('next').disabled = offset + LIMIT >= total;
 }

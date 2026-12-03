@@ -121,7 +121,39 @@ def count_by_staff_day(filters: dict[str, Any]) -> list[dict[str, Any]]:
     return rows
 
 
-def list_records(filters: dict[str, Any], limit: int = 50, offset: int = 0) -> dict[str, Any]:
+_REJECT_REASON = "COALESCE(vr.payload->'sync'->'matched_row'->>'rejectReason', '')"
+# Statuses sort in the order a record goes through them, not by their English name.
+_STATUS_ORDER = ("draft", "submitted", "pending_review", "under_review", "needs_fix",
+                 "approved", "rejected", "cancelled")
+# Columns the record list can be sorted by (fixed SQL: the request only picks a key).
+RECORD_SORTS = {
+    "created": "vr.created_at",
+    "house": "NULLIF(vr.house, '')",
+    "staff": "NULLIF(vr.staff_code, '')",
+    "name": "NULLIF(UPPER(vr.full_name), '')",
+    "passport": "NULLIF(vr.passport_number, '')",
+    "visa": "NULLIF(vr.visa_type, '')",
+    "status": "array_position(ARRAY[" + ", ".join(f"'{x}'" for x in _STATUS_ORDER) + "]::text[], vr.status::text)",
+    "reason": f"NULLIF({_REJECT_REASON}, '')",
+    "code": "NULLIF(vr.application_code, '')",
+    "agency": "NULLIF(a.code, '')",
+    "vip": "vr.is_vip",
+}
+
+
+def record_order(sort: str = "", direction: str = "") -> str:
+    """ORDER BY of the record list: empty values last, then newest first. Unknown sort = newest first."""
+    newest = "vr.created_at DESC, vr.id DESC"
+    way = "ASC" if str(direction).lower() == "asc" else "DESC"
+    if sort not in RECORD_SORTS:
+        return newest
+    if sort == "created":
+        return f"vr.created_at {way}, vr.id {way}"
+    return f"{RECORD_SORTS[sort]} {way} NULLS LAST, {newest}"
+
+
+def list_records(filters: dict[str, Any], limit: int = 50, offset: int = 0,
+                 sort: str = "", direction: str = "") -> dict[str, Any]:
     where, params = build_filters(filters)
     limit = max(1, min(int(limit), 500))
     offset = max(0, int(offset))
@@ -129,12 +161,12 @@ def list_records(filters: dict[str, Any], limit: int = 50, offset: int = 0) -> d
         SELECT vr.id, vr.created_at, vr.updated_at, vr.house, vr.staff_code, vr.job_id,
                vr.full_name, vr.passport_number, vr.visa_type, vr.status,
                vr.application_code, vr.first_applyid, vr.is_vip, a.code AS agency_code,
-               COALESCE(vr.payload->'sync'->'matched_row'->>'rejectReason', '') AS reject_reason,
+               {_REJECT_REASON} AS reject_reason,
                COUNT(*) OVER () AS total_count
         FROM visa_registrations vr
         LEFT JOIN agencies a ON a.id = vr.agency_id
         {where}
-        ORDER BY vr.created_at DESC, vr.id DESC
+        ORDER BY {record_order(sort, direction)}
         LIMIT %s OFFSET %s
     """
     rows = _fetch_all(sql, [*params, limit, offset])

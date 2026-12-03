@@ -8,6 +8,30 @@ from unittest import mock
 from database.crud import admin_report
 
 
+class RecordOrderTests(unittest.TestCase):
+    NEWEST = "vr.created_at DESC, vr.id DESC"
+
+    def test_default_and_unknown_sort_is_newest_first(self):
+        for sort in ("", "x; DROP TABLE y"):
+            self.assertEqual(admin_report.record_order(sort, "asc"), self.NEWEST)
+
+    def test_created_both_ways(self):
+        self.assertEqual(admin_report.record_order("created", "asc"), "vr.created_at ASC, vr.id ASC")
+        self.assertEqual(admin_report.record_order("created", "desc"), self.NEWEST)
+
+    def test_column_puts_empty_last_then_newest(self):
+        self.assertEqual(admin_report.record_order("house", "asc"),
+                         f"NULLIF(vr.house, '') ASC NULLS LAST, {self.NEWEST}")
+        self.assertTrue(admin_report.record_order("name", "1; --").startswith(
+            "NULLIF(UPPER(vr.full_name), '') DESC NULLS LAST"))
+
+    def test_list_records_uses_the_sort(self):
+        seen = []
+        with mock.patch.object(admin_report, "_fetch_all", side_effect=lambda sql, params: seen.append(sql) or []):
+            admin_report.list_records({}, sort="agency", direction="asc")
+        self.assertIn("ORDER BY NULLIF(a.code, '') ASC NULLS LAST", seen[0])
+
+
 class AgencyVipFilterTest(unittest.TestCase):
     def test_agency_by_code_across_houses(self):
         where, params = admin_report.build_filters({"agency": "abc"})

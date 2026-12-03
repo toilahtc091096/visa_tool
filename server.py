@@ -697,9 +697,11 @@ def web_stats_page():
 
 
 @app.get("/web/admin/records")
-def web_admin_records(request: Request, limit: int = Query(50), offset: int = Query(0)):
+def web_admin_records(request: Request, limit: int = Query(50), offset: int = Query(0),
+                      sort: str = Query(""), dir: str = Query("")):
     _web_admin(request)
-    return {"ok": True, **admin_report.list_records(_admin_filters(request), limit=limit, offset=offset)}
+    return {"ok": True, **admin_report.list_records(_admin_filters(request), limit=limit, offset=offset,
+                                                   sort=sort, direction=dir)}
 
 
 @app.get("/web/admin/sync")
