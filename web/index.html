@@ -133,6 +133,12 @@
         .card {
           padding: 18px;
         }
+        main .tabs {
+          flex-wrap: wrap;
+        }
+        main .tabs button {
+          padding: 10px 14px;
+        }
       }
       button {
         margin-top: 22px;
@@ -1073,40 +1079,6 @@
         padding: 7px 14px;
         font-size: 15px;
       }
-      .sync-box {
-        border: 1px solid var(--line);
-        border-radius: 10px;
-        padding: 12px 14px;
-        margin-bottom: 18px;
-      }
-      .sync-box h3 {
-        font-size: 16px;
-        margin: 0 0 4px;
-      }
-      .sync-row {
-        display: flex;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 8px 12px;
-        padding: 9px 0;
-        border-top: 1px solid var(--line);
-      }
-      .sync-row:first-of-type {
-        border-top: 0;
-      }
-      .sync-row .h {
-        font-weight: 700;
-        min-width: 64px;
-      }
-      .sync-row .info {
-        flex: 1 1 260px;
-        font-size: 14px;
-        color: var(--muted);
-        white-space: pre-wrap;
-      }
-      .sync-row .info b {
-        color: var(--text, inherit);
-      }
       .badge.run {
         background: var(--warn-bg);
         color: var(--warn);
@@ -1250,6 +1222,341 @@
       .pager button {
         margin: 0;
         padding: 7px 14px;
+      }
+      /* ---------- tab "Quản trị": one card per section, all rules scoped to #adminCard ---------- */
+      #adminCard .a-sec {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 20px 22px;
+        margin-bottom: 16px;
+        box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
+      }
+      #adminCard .a-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 4px 16px;
+        margin-bottom: 14px;
+      }
+      #adminCard h2 {
+        margin: 0;
+        font-size: 18px;
+        line-height: 1.35;
+      }
+      #adminCard button:focus-visible,
+      #adminCard a:focus-visible,
+      #adminCard input:focus-visible,
+      #adminCard select:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 1px;
+      }
+      #adminCard button.secondary:not(:disabled):not(.on):hover {
+        background: var(--info-bg);
+        border-color: var(--accent);
+      }
+      #adminCard .a-head a {
+        color: var(--accent);
+        font-size: 15px;
+        font-weight: 600;
+      }
+      #adminCard input,
+      #adminCard select {
+        color-scheme: light dark; /* date icon readable in dark mode */
+      }
+      /* sync: one block per house */
+      #syncRows {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+        gap: 14px;
+      }
+      .sync-house {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        min-width: 0;
+        padding: 16px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--bg);
+      }
+      .sync-house.err {
+        border-color: var(--err);
+      }
+      .sync-house.run {
+        border-color: var(--warn);
+      }
+      .sync-top {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .sync-top .h {
+        font-size: 20px;
+        font-weight: 700;
+        line-height: 1.2;
+      }
+      .sync-top .badge {
+        white-space: nowrap;
+      }
+      .sync-top button {
+        margin: 0 0 0 auto;
+        padding: 8px 16px;
+        font-size: 15px;
+      }
+      .sync-when {
+        font-size: 14px;
+        color: var(--muted);
+        overflow-wrap: anywhere;
+      }
+      .sync-when b {
+        color: var(--text);
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+      }
+      .sync-nums {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 1px;
+        overflow: hidden;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--line);
+      }
+      .sync-nums > * {
+        margin: 0;
+        padding: 8px 10px;
+        border: 0;
+        border-radius: 0;
+        background: var(--card);
+        color: var(--text);
+        text-align: left;
+        font-weight: 400;
+      }
+      .sync-nums b {
+        display: block;
+        font-size: 19px;
+        font-weight: 700;
+        line-height: 1.3;
+        font-variant-numeric: tabular-nums;
+      }
+      .sync-nums span {
+        display: block;
+        font-size: 13px;
+        line-height: 1.35;
+        color: var(--muted);
+      }
+      .sync-nums .zero b {
+        color: var(--muted);
+        font-weight: 600;
+      }
+      .sync-nums button,
+      .sync-nums button span {
+        background: var(--info-bg);
+        color: var(--info);
+      }
+      .sync-nums button:hover span {
+        text-decoration: underline;
+      }
+      #adminCard .sync-nums button:focus-visible {
+        outline-offset: -2px;
+      }
+      .sync-note {
+        padding: 10px 12px;
+        border-radius: 8px;
+        background: var(--warn-bg);
+        color: var(--warn);
+        font-size: 14px;
+        overflow-wrap: anywhere;
+      }
+      .sync-note.err {
+        background: var(--err-bg);
+        color: var(--err);
+      }
+      #adminCard .sync-note button {
+        display: block;
+        margin: 8px 0 0;
+        padding: 6px 12px;
+        font-size: 14px;
+        background: var(--card);
+        color: inherit;
+        border: 1px solid currentColor;
+      }
+      .sync-detail {
+        margin-top: 14px;
+        padding: 14px 16px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+      }
+      .sync-detail .tbl-wrap {
+        margin-top: 10px;
+        max-height: 360px;
+        overflow: auto;
+      }
+      /* filters */
+      #adminCard .filters {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+      }
+      @media (max-width: 1100px) {
+        #adminCard .filters {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+      }
+      @media (max-width: 620px) {
+        #adminCard .filters {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        #adminCard .a-sec {
+          padding: 16px 14px;
+        }
+      }
+      #adminCard .filters input,
+      #adminCard .filters select {
+        height: 44px;
+        font-size: 15px;
+      }
+      /* a filter that narrows the list */
+      #adminCard select.set {
+        border-color: var(--accent);
+        background: var(--info-bg);
+        color: var(--info);
+        font-weight: 600;
+      }
+      #adminCard .quick {
+        align-items: center;
+        margin-bottom: 0;
+      }
+      #adminCard .quick button.on {
+        background: var(--info-bg);
+        border-color: var(--accent);
+        color: var(--info);
+      }
+      #adminCard .quick #aLoad {
+        padding: 8px 22px;
+      }
+      /* totals: colour = status, bar = share of the total */
+      #adminCard .tiles {
+        margin: 0 0 8px;
+      }
+      #adminCard .tile {
+        --c: var(--muted);
+        padding: 14px 16px;
+        background: var(--card);
+      }
+      #adminCard .tile.total {
+        --c: var(--accent);
+      }
+      #adminCard .tile.in_progress {
+        --c: var(--info);
+      }
+      #adminCard .tile.approved {
+        --c: var(--ok);
+      }
+      #adminCard .tile.rejected {
+        --c: var(--err);
+      }
+      #adminCard .tile .l {
+        font-weight: 600;
+      }
+      #adminCard .tile .n {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: 32px;
+        line-height: 1.3;
+        color: var(--c);
+      }
+      #adminCard .tile.draft .n {
+        color: var(--text);
+      }
+      #adminCard .tile.zero .n {
+        color: var(--muted);
+      }
+      #adminCard .tile .n small {
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--muted);
+      }
+      #adminCard .tile .share {
+        height: 5px;
+        margin-top: 8px;
+        border-radius: 3px;
+        overflow: hidden;
+        background: var(--track);
+      }
+      #adminCard .tile .share i {
+        display: block;
+        height: 100%;
+        background: var(--c);
+      }
+      @media (max-width: 700px) {
+        #adminCard .tile.total {
+          grid-column: 1 / -1;
+        }
+      }
+      .a-note {
+        margin: 0 2px 16px;
+      }
+      /* tables */
+      #adminCard table.data th {
+        z-index: 1;
+        color: var(--text);
+      }
+      #adminCard table.data td {
+        padding: 10px;
+      }
+      #adminCard table.data tr:last-child td {
+        border-bottom: 0;
+      }
+      #adminCard table.data tr:hover td {
+        background: var(--bg);
+      }
+      #adminCard table.data tr.click td:first-child {
+        color: var(--accent);
+        font-weight: 600;
+      }
+      #adminCard table.data tr.total td {
+        background: var(--bg);
+        border-top: 1px solid var(--line);
+      }
+      #adminCard table.data td.name,
+      #adminCard table.data td.sum {
+        font-weight: 600;
+      }
+      #adminCard table.data td.mono {
+        font-size: 14px;
+      }
+      #adminCard table.data td.reason {
+        white-space: normal;
+        min-width: 160px;
+      }
+      .house-tag {
+        display: inline-block;
+        margin-right: 6px;
+        padding: 1px 8px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        background: var(--card);
+        font-size: 13px;
+        font-weight: 600;
+      }
+      #adminCard .search label {
+        margin-top: 0;
+        font-size: 14px;
+      }
+      #adminCard .search input,
+      #adminCard .search select {
+        height: 46px;
+        padding: 9px 12px;
+      }
+      #adminCard .pager {
+        justify-content: flex-end;
+        font-variant-numeric: tabular-nums;
+      }
+      #adminCard .pager button:disabled {
+        cursor: default;
       }
       .bar-actions {
         display: flex;
@@ -2669,10 +2976,10 @@
           <h2>Theo tháng và nhà</h2>
           <div class="tbl-wrap"><table class="data" id="pTable"></table></div>
         </div>
-        <div id="adminCard" class="card hidden">
-          <div class="sync-box">
-            <h3>Đồng bộ trạng thái theo nhà</h3>
-            <div class="hint">
+        <div id="adminCard" class="hidden">
+          <div class="a-sec">
+            <h2>Đồng bộ trạng thái theo nhà</h2>
+            <div class="hint" style="margin: 2px 0 14px">
               Lấy trạng thái mới nhất của hồ sơ trên web visa về (nháp, đã nộp,
               đã duyệt…) cho từng nhà, dùng token của nhà đó. Mất vài phút, có
               thể đóng trang trong lúc chạy.
@@ -2680,106 +2987,114 @@
             <div id="syncRows"></div>
             <div id="syncMsg"></div>
             <!-- records the last sync matched: status before -> after -->
-            <div id="mBox" class="hidden" style="margin-top: 12px">
+            <div id="mBox" class="sync-detail hidden">
               <div class="job-head">
                 <b id="mTitle"></b>
                 <button class="x" id="mClose" type="button" title="Đóng">×</button>
               </div>
               <div class="hint" id="mHint"></div>
-              <div class="tbl-wrap" style="max-height: 360px; overflow: auto">
+              <div class="tbl-wrap">
                 <table class="data" id="mTable"></table>
               </div>
             </div>
             <!-- records the last sync of a house did not find ("api need new token" = wrong house) -->
-            <div id="nfBox" class="hidden" style="margin-top: 12px">
+            <div id="nfBox" class="sync-detail hidden">
               <div class="job-head">
                 <b id="nfTitle"></b>
                 <button class="x" id="nfClose" type="button" title="Đóng">×</button>
               </div>
               <div class="hint" id="nfHint"></div>
-              <div class="tbl-wrap" style="max-height: 360px; overflow: auto">
+              <div class="tbl-wrap">
                 <table class="data" id="nfTable"></table>
               </div>
               <button id="nfDelete" type="button" style="background: #d92d20; margin-top: 10px">Xoá</button>
               <div id="nfMsg"></div>
             </div>
           </div>
-          <div class="filters">
-            <div>
-              <label for="aFrom">Từ ngày</label><input id="aFrom" type="date" />
+          <div class="a-sec">
+            <div class="a-head">
+              <h2>Thống kê hồ sơ</h2>
+              <a href="/web/stats" target="_blank" rel="noopener">Mở trang biểu đồ ↗</a>
             </div>
-            <div>
-              <label for="aTo">Đến ngày</label><input id="aTo" type="date" />
+            <div class="filters">
+              <div>
+                <label for="aFrom">Từ ngày</label><input id="aFrom" type="date" />
+              </div>
+              <div>
+                <label for="aTo">Đến ngày</label><input id="aTo" type="date" />
+              </div>
+              <div>
+                <label for="aStaff">Người làm</label
+                ><select id="aStaff"></select>
+              </div>
+              <div>
+                <label for="aHouse">Nhà</label
+                ><select id="aHouse"></select>
+              </div>
+              <div>
+                <label for="aVisa">Loại visa</label
+                ><select id="aVisa"></select>
+              </div>
+              <div>
+                <label for="aAgency">Đại lý</label
+                ><select id="aAgency"></select>
+              </div>
             </div>
-            <div>
-              <label for="aStaff">Người làm</label
-              ><select id="aStaff"></select>
+            <div class="quick">
+              <button class="secondary" data-range="today">Hôm nay</button>
+              <button class="secondary" data-range="yesterday">Hôm qua</button>
+              <button class="secondary" data-range="7">7 ngày</button>
+              <button class="secondary" data-range="month">Tháng này</button>
+              <button class="secondary" data-range="lastmonth">
+                Tháng trước
+              </button>
+              <button id="aLoad">Xem</button>
             </div>
-            <div>
-              <label for="aHouse">Nhà</label
-              ><select id="aHouse"></select>
-            </div>
-            <div>
-              <label for="aVisa">Loại visa</label
-              ><select id="aVisa"></select>
-            </div>
-            <div>
-              <label for="aAgency">Đại lý</label
-              ><select id="aAgency"></select>
-            </div>
+            <div id="adminMsg"></div>
           </div>
-          <div class="quick">
-            <button class="secondary" data-range="today">Hôm nay</button>
-            <button class="secondary" data-range="yesterday">Hôm qua</button>
-            <button class="secondary" data-range="7">7 ngày</button>
-            <button class="secondary" data-range="month">Tháng này</button>
-            <button class="secondary" data-range="lastmonth">
-              Tháng trước
-            </button>
-            <button id="aLoad">Xem</button>
-            <a
-              href="/web/stats"
-              target="_blank"
-              rel="noopener"
-              style="align-self: center; margin-left: auto"
-              >Mở trang biểu đồ ↗</a
-            >
-          </div>
-          <div id="adminMsg"></div>
 
           <div class="tiles" id="aTiles"></div>
-          <div class="hint">
+          <div class="hint a-note">
             Mỗi bộ tính một lần, vào ngày và cho người chạy /run lần đầu. Hồ sơ
             từ trước khi có ghi người làm hiện "Không rõ".
           </div>
 
-          <h2>Theo người làm</h2>
-          <div class="tbl-wrap"><table class="data" id="aByStaff"></table></div>
-
-          <h2>Theo ngày</h2>
-          <div class="tbl-wrap" style="max-height: 420px; overflow: auto">
-            <table class="data" id="aByDay"></table>
+          <div class="a-sec">
+            <div class="a-head">
+              <h2>Theo người làm</h2>
+              <span class="hint">Bấm vào một người để lọc theo người đó</span>
+            </div>
+            <div class="tbl-wrap"><table class="data" id="aByStaff"></table></div>
           </div>
 
-          <h2>Hồ sơ</h2>
-          <div class="search">
-            <div>
-              <label for="aQ"
-                >Tìm <span class="hint">số hộ chiếu, tên, mã hồ sơ</span></label
-              ><input id="aQ" />
-            </div>
-            <div>
-              <label for="aStatus">Trạng thái</label
-              ><select id="aStatus"></select>
+          <div class="a-sec">
+            <div class="a-head"><h2>Theo ngày</h2></div>
+            <div class="tbl-wrap" style="max-height: 420px; overflow: auto">
+              <table class="data" id="aByDay"></table>
             </div>
           </div>
-          <div class="tbl-wrap" style="margin-top: 12px">
-            <table class="data" id="aRecords"></table>
-          </div>
-          <div class="pager">
-            <button class="secondary" id="aPrev">‹ Trước</button
-            ><span id="aPage"></span
-            ><button class="secondary" id="aNext">Sau ›</button>
+
+          <div class="a-sec">
+            <div class="a-head"><h2>Danh sách hồ sơ</h2></div>
+            <div class="search">
+              <div>
+                <label for="aQ"
+                  >Tìm <span class="hint">số hộ chiếu, tên, mã hồ sơ</span></label
+                ><input id="aQ" />
+              </div>
+              <div>
+                <label for="aStatus">Trạng thái</label
+                ><select id="aStatus"></select>
+              </div>
+            </div>
+            <div class="tbl-wrap" style="margin-top: 12px">
+              <table class="data" id="aRecords"></table>
+            </div>
+            <div class="pager">
+              <button class="secondary" id="aPrev">‹ Trước</button
+              ><span id="aPage"></span
+              ><button class="secondary" id="aNext">Sau ›</button>
+            </div>
           </div>
         </div>
       </section>
@@ -4927,7 +5242,7 @@
       const num = (n) => Number(n || 0).toLocaleString("vi-VN");
       const adminErr = (e) => show($("adminMsg"), e.message, false);
 
-      function setRange(r) {
+      function rangeDays(r) {
         const t = new Date();
         let from = new Date(t),
           to = new Date(t);
@@ -4941,8 +5256,25 @@
           from = new Date(t.getFullYear(), t.getMonth() - 1, 1);
           to = new Date(t.getFullYear(), t.getMonth(), 0);
         }
-        $("aFrom").value = isoDay(from);
-        $("aTo").value = isoDay(to);
+        return [isoDay(from), isoDay(to)];
+      }
+      function setRange(r) {
+        [$("aFrom").value, $("aTo").value] = rangeDays(r);
+      }
+      // show which filters are in use: the quick range equal to the two dates (the first one
+      // when several match, e.g. on the 1st of a month) and every select not on "Tất cả"
+      function markFilters() {
+        let found = false;
+        document.querySelectorAll("[data-range]").forEach((b) => {
+          const [from, to] = rangeDays(b.dataset.range);
+          const on = !found && $("aFrom").value === from && $("aTo").value === to;
+          found = found || on;
+          b.classList.toggle("on", on);
+          b.setAttribute("aria-pressed", on);
+        });
+        ["aStaff", "aHouse", "aVisa", "aAgency", "aStatus"].forEach((id) =>
+          $(id).classList.toggle("set", !!$(id).value),
+        );
       }
 
       function adminInit() {
@@ -5102,51 +5434,80 @@
       let syncTimer = null,
         syncHouses = [];
 
-      function syncInfo(h) {
-        if (h.ok === false) return `<span class="badge error">Lỗi</span> ${esc(h.error || "")}`;
-        const parts = [];
-        if (h.running) {
-          parts.push(
-            `<span class="badge run">Đang đồng bộ</span> từ ${esc(h.started_at || "")}` +
-              ` (${esc(SYNC_SOURCE[h.source] || h.source || "")})` +
-              (h.pending ? " · đã xếp thêm 1 lượt sau" : ""),
-          );
-        } else if (!h.enabled) {
-          parts.push(`<span class="badge">Đang tắt</span> SYNC_DRAFT_ENABLED=0 trong .env của nhà`);
-        }
-        const l = h.last;
-        if (!l) {
-          if (!h.running) parts.push("Chưa đồng bộ lần nào từ khi khởi động lại server.");
-          return parts.join("\n");
-        }
-        const head = l.ok
+      function syncBadge(h) {
+        if (h.ok === false) return `<span class="badge error">Lỗi</span>`;
+        if (h.running) return `<span class="badge run">Đang đồng bộ</span>`;
+        if (!h.enabled) return `<span class="badge">Đang tắt</span>`;
+        if (!h.last) return `<span class="badge">Chưa chạy</span>`;
+        return h.last.ok
           ? `<span class="badge done">Xong</span>`
           : `<span class="badge error">Lỗi</span>`;
-        let line =
-          `${head} Lần cuối: ${esc(l.finished_at)} (${esc(SYNC_SOURCE[l.source] || l.source)}, ${num(l.seconds)} s)` +
-          ` · <b>${num(l.total)}</b> hồ sơ · cập nhật <b>${num(l.updated)}</b>` +
-          ` · khớp ${num(l.matched)} · đổi trạng thái ${(l.matched_items || []).length ? `<button class="secondary" type="button" data-matched="${esc(h.house)}">${num(l.matched_items.length)}</button>` : "0"} · chỉ hiển thị ${num(l.display_only)} · bỏ qua ${num(l.skipped)}`;
-        if (l.error) line += `\nLỗi: ${esc(l.error)}`;
+      }
+
+      function syncInfo(h) {
+        const note = (html, cls = "") => `<div class="sync-note ${cls}">${html}</div>`;
+        const when = (html) => `<div class="sync-when">${html}</div>`;
+        if (h.ok === false) return note(esc(h.error || "Không đọc được trạng thái"), "err");
+        const source = (x) => esc(SYNC_SOURCE[x] || x || "");
+        let out = "";
+        if (h.running)
+          out += when(
+            `Đang chạy từ <b>${esc(h.started_at || "")}</b> · ${source(h.source)}` +
+              (h.pending ? " · đã xếp thêm 1 lượt sau" : ""),
+          );
+        else if (!h.enabled) out += when("SYNC_DRAFT_ENABLED=0 trong .env của nhà");
+        const l = h.last;
+        if (!l)
+          return h.running
+            ? out
+            : out + when("Chưa đồng bộ lần nào từ khi khởi động lại server.");
+        out += when(
+          `Lần cuối: <b>${esc(l.finished_at)}</b><br />${source(l.source)} · ${num(l.seconds)} giây`,
+        );
+        const box = (n, label) =>
+          `<div class="${n ? "" : "zero"}"><b>${num(n)}</b><span>${label}</span></div>`;
+        const changed = (l.matched_items || []).length;
+        out +=
+          `<div class="sync-nums">` +
+          box(l.total, "Hồ sơ") +
+          box(l.updated, "Cập nhật") +
+          (changed
+            ? `<button type="button" data-matched="${esc(h.house)}" title="Xem các hồ sơ đổi trạng thái"><b>${num(changed)}</b><span>Đổi trạng thái ›</span></button>`
+            : box(0, "Đổi trạng thái")) +
+          box(l.matched, "Khớp") +
+          box(l.display_only, "Chỉ hiển thị") +
+          box(l.skipped, "Bỏ qua") +
+          `</div>`;
+        if (l.error) out += note(`Lỗi: ${esc(l.error)}`, "err");
         const reasons = Object.entries(l.skip_reasons || {});
-        if (reasons.length)
-          line += `\nBỏ qua vì: ${reasons.map(([r, n]) => `${esc(r)} (${num(n)})`).join(", ")}`;
-        if ((l.not_found_ids || []).length && !h.running)
-          line += ` <button class="secondary" type="button" data-nf="${esc(h.house)}">Xem / xoá ${num(l.not_found_ids.length)} hồ sơ không tìm thấy</button>`;
-        parts.push(line);
-        return parts.join("\n");
+        const missing = h.running ? 0 : (l.not_found_ids || []).length;
+        if (reasons.length || missing)
+          out += note(
+            (reasons.length
+              ? `Bỏ qua vì: ${reasons.map(([r, n]) => `${esc(r)} (${num(n)})`).join(", ")}`
+              : "") +
+              (missing
+                ? `<button type="button" data-nf="${esc(h.house)}">Xem / xoá ${num(missing)} hồ sơ không tìm thấy</button>`
+                : ""),
+          );
+        return out;
       }
 
       function renderSync(houses) {
         $("syncRows").innerHTML = houses
-          .map(
-            (h) => `<div class="sync-row">
-              <span class="h">${esc(h.house)}</span>
-              <span class="info">${syncInfo(h)}</span>
-              <button class="secondary" data-sync="${esc(h.house)}"${
-                h.ok === false || !h.enabled ? " disabled" : ""
-              }>${h.running ? "Xếp thêm 1 lượt" : "Đồng bộ"}</button>
-            </div>`,
-          )
+          .map((h) => {
+            const bad = h.ok === false || (!h.running && h.last && !h.last.ok);
+            return `<div class="sync-house${h.running ? " run" : bad ? " err" : ""}">
+              <div class="sync-top">
+                <span class="h">${esc(h.house)}</span>
+                ${syncBadge(h)}
+                <button type="button" class="${h.running ? "secondary" : ""}" data-sync="${esc(h.house)}"${
+                  h.ok === false || !h.enabled ? " disabled" : ""
+                }>${h.running ? "Xếp thêm 1 lượt" : "Đồng bộ"}</button>
+              </div>
+              ${syncInfo(h)}
+            </div>`;
+          })
           .join("");
       }
 
@@ -5169,6 +5530,7 @@
         nfIds = [];
       async function nfOpen(house) {
         clear($("nfMsg"));
+        $("mBox").classList.add("hidden");
         $("nfBox").classList.remove("hidden");
         $("nfTitle").textContent = `Nhà ${house}: hồ sơ không tìm thấy khi đồng bộ`;
         $("nfHint").textContent = "";
@@ -5194,6 +5556,7 @@
               .join("");
           $("nfDelete").textContent = `Xoá ${nfIds.length} hồ sơ này khỏi DB`;
           $("nfDelete").disabled = !nfIds.length;
+          $("nfBox").scrollIntoView({ block: "nearest" });
           if (!nfIds.length) show($("nfMsg"), "Không còn hồ sơ nào (đã xoá hoặc đã chuyển nhà).", true);
         } catch (e) {
           show($("nfMsg"), e.message, false);
@@ -5231,7 +5594,7 @@
         const l = (h && h.last) || {};
         // only records whose status changed (the server leaves out the unchanged ones)
         const items = (l.matched_items || []).filter((m) => m.before !== m.after);
-        const st = (v) => esc(STATUS_LABEL[v] || v || "—");
+        const st = (v) => `<span class="st ${esc(v)}">${esc(STATUS_LABEL[v] || v || "—")}</span>`;
         $("mTitle").textContent = `Nhà ${house}: ${items.length} hồ sơ đổi trạng thái`;
         $("mHint").textContent = `Lần đồng bộ ${l.finished_at || ""}: khớp ${l.matched || 0} hồ sơ, ${items.length} hồ sơ đổi trạng thái (các hồ sơ giữ nguyên không hiện).`;
         $("mTable").innerHTML =
@@ -5240,11 +5603,13 @@
             .map((m, i) => {
               return `<tr><td>${i + 1}</td><td>${esc(m.full_name)}</td>
                 <td>${esc(m.passport_number)}</td><td>${esc(m.visa_type)}</td><td>${st(m.before)}</td>
-                <td>→ <b>${st(m.after)}</b>${m.saved ? "" : ' <span class="hint">(chưa lưu được)</span>'}</td>
+                <td>→ ${st(m.after)}${m.saved ? "" : ' <span class="hint">(chưa lưu được)</span>'}</td>
                 <td>${esc(m.remote_status)}</td></tr>`;
             })
             .join("");
+        $("nfBox").classList.add("hidden");
         $("mBox").classList.remove("hidden");
+        $("mBox").scrollIntoView({ block: "nearest" });
       }
       $("mClose").onclick = () => $("mBox").classList.add("hidden");
 
@@ -5287,6 +5652,7 @@
         syncLoad();
         aOffset = 0;
         await adminInit();
+        markFilters();
         const b = $("aLoad");
         b.disabled = true;
         clear($("adminMsg"));
@@ -5331,10 +5697,14 @@
           ["approved", "Đã duyệt"],
           ["rejected", "Từ chối / huỷ"],
         ]
-          .map(
-            ([k, l]) =>
-              `<div class="tile"><div class="n">${num(sum[k])}</div><div class="l">${l}</div></div>`,
-          )
+          .map(([k, l]) => {
+            const pct = sum.total ? (sum[k] / sum.total) * 100 : 0;
+            const share =
+              k === "total" || !sum.total
+                ? ""
+                : `<small>${sum[k] && pct < 1 ? "<1" : Math.round(pct)}%</small>`;
+            return `<div class="tile ${k}${sum[k] ? "" : " zero"}"><div class="l">${l}</div><div class="n">${num(sum[k])}${share}</div><div class="share"><i style="width: ${pct}%"></i></div></div>`;
+          })
           .join("");
 
         const order = Object.keys(byStaff).sort(
@@ -5342,8 +5712,8 @@
         );
         const houseText = (h) =>
           Object.entries(h)
-            .map(([k, v]) => `${esc(k)} ${num(v)}`)
-            .join(" · ");
+            .map(([k, v]) => `<span class="house-tag">${esc(k)} ${num(v)}</span>`)
+            .join("");
         $("aByStaff").innerHTML = rows.length
           ? `<tr><th>Người làm</th><th class="num">Tổng</th><th class="num">Nháp</th><th class="num">Đang xử lý</th><th class="num">Đã duyệt</th><th class="num">Từ chối / huỷ</th><th>Theo nhà</th></tr>` +
             order
@@ -5370,7 +5740,7 @@
               .map((d) => {
                 const r = byDay[d];
                 const t = Object.values(r).reduce((a, b) => a + b, 0);
-                return `<tr><td>${d.split("-").reverse().join("/")}</td>${order.map((c) => cell(r[c] || 0)).join("")}${cell(t)}</tr>`;
+                return `<tr><td>${d.split("-").reverse().join("/")}</td>${order.map((c) => cell(r[c] || 0)).join("")}<td class="num sum">${num(t)}</td></tr>`;
               })
               .join("")
           : "";
@@ -5400,7 +5770,7 @@
                 .map(
                   (r) =>
                     `<tr><td>${fmt(r.created_at)}</td><td>${esc(r.house)}</td><td>${esc(staffName(r.staff_code))}</td>` +
-                    `<td>${esc(r.full_name)}${r.is_vip ? ' <span class="st approved">VIP</span>' : ""}</td><td class="mono">${esc(r.passport_number)}</td><td>${esc(r.visa_type)}</td>` +
+                    `<td class="name">${esc(r.full_name)}${r.is_vip ? ' <span class="st approved">VIP</span>' : ""}</td><td class="mono">${esc(r.passport_number)}</td><td>${esc(r.visa_type)}</td>` +
                     `<td><span class="st ${esc(r.status)}">${esc(STATUS_LABEL[r.status] || r.status)}</span></td><td class="reason">${esc(r.reject_reason)}</td><td class="mono">${esc(r.application_code)}</td><td>${esc(r.agency_code)}</td></tr>`,
                 )
                 .join("")
@@ -5426,6 +5796,7 @@
         $(id).addEventListener("change", adminLoad),
       );
       $("aStatus").addEventListener("change", () => {
+        markFilters();
         aOffset = 0;
         reloadRecords();
       });
