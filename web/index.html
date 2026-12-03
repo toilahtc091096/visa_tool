@@ -1095,20 +1095,15 @@
         }
       }
       .p-how {
-        border: 1px solid var(--line);
-        border-radius: 10px;
-        padding: 12px 16px;
-        margin: 14px 0 4px;
         font-size: 15px;
       }
       .p-how ul {
-        margin: 6px 0 0;
+        margin: 0;
         padding-left: 20px;
       }
-      .tile.profit .n {
-        color: var(--ok);
+      .p-how li + li {
+        margin-top: 6px;
       }
-      .tile.loss .n,
       td.loss {
         color: var(--err);
       }
@@ -1223,8 +1218,8 @@
         margin: 0;
         padding: 7px 14px;
       }
-      /* ---------- tab "Quản trị": one card per section, all rules scoped to #adminCard ---------- */
-      #adminCard .a-sec {
+      /* ---------- tabs "Quản trị" and "Lời lãi": one card per section, rules scoped to the two tabs ---------- */
+      :is(#adminCard, #profitCard) .a-sec {
         background: var(--card);
         border: 1px solid var(--line);
         border-radius: 12px;
@@ -1232,7 +1227,7 @@
         margin-bottom: 16px;
         box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
       }
-      #adminCard .a-head {
+      :is(#adminCard, #profitCard) .a-head {
         display: flex;
         align-items: center;
         justify-content: space-between;
@@ -1240,29 +1235,29 @@
         gap: 4px 16px;
         margin-bottom: 14px;
       }
-      #adminCard h2 {
+      :is(#adminCard, #profitCard) h2 {
         margin: 0;
         font-size: 18px;
         line-height: 1.35;
       }
-      #adminCard button:focus-visible,
-      #adminCard a:focus-visible,
-      #adminCard input:focus-visible,
-      #adminCard select:focus-visible {
+      :is(#adminCard, #profitCard) button:focus-visible,
+      :is(#adminCard, #profitCard) a:focus-visible,
+      :is(#adminCard, #profitCard) input:focus-visible,
+      :is(#adminCard, #profitCard) select:focus-visible {
         outline: 2px solid var(--accent);
         outline-offset: 1px;
       }
-      #adminCard button.secondary:not(:disabled):not(.on):hover {
+      :is(#adminCard, #profitCard) button.secondary:not(:disabled):not(.on):hover {
         background: var(--info-bg);
         border-color: var(--accent);
       }
-      #adminCard .a-head a {
+      :is(#adminCard, #profitCard) .a-head a {
         color: var(--accent);
         font-size: 15px;
         font-weight: 600;
       }
-      #adminCard input,
-      #adminCard select {
+      :is(#adminCard, #profitCard) input,
+      :is(#adminCard, #profitCard) select {
         color-scheme: light dark; /* date icon readable in dark mode */
       }
       /* sync: one block per house */
@@ -1359,7 +1354,7 @@
       .sync-nums button:hover span {
         text-decoration: underline;
       }
-      #adminCard .sync-nums button:focus-visible {
+      :is(#adminCard, #profitCard) .sync-nums button:focus-visible {
         outline-offset: -2px;
       }
       .sync-note {
@@ -1374,7 +1369,7 @@
         background: var(--err-bg);
         color: var(--err);
       }
-      #adminCard .sync-note button {
+      :is(#adminCard, #profitCard) .sync-note button {
         display: block;
         margin: 8px 0 0;
         padding: 6px 12px;
@@ -1395,71 +1390,71 @@
         overflow: auto;
       }
       /* filters */
-      #adminCard .filters {
+      :is(#adminCard, #profitCard) .filters {
         grid-template-columns: repeat(6, minmax(0, 1fr));
       }
       @media (max-width: 1100px) {
-        #adminCard .filters {
+        :is(#adminCard, #profitCard) .filters {
           grid-template-columns: repeat(3, minmax(0, 1fr));
         }
       }
       @media (max-width: 620px) {
-        #adminCard .filters {
+        :is(#adminCard, #profitCard) .filters {
           grid-template-columns: repeat(2, minmax(0, 1fr));
         }
-        #adminCard .a-sec {
+        :is(#adminCard, #profitCard) .a-sec {
           padding: 16px 14px;
         }
       }
-      #adminCard .filters input,
-      #adminCard .filters select {
+      :is(#adminCard, #profitCard) .filters input,
+      :is(#adminCard, #profitCard) .filters select {
         height: 44px;
         font-size: 15px;
       }
       /* a filter that narrows the list */
-      #adminCard select.set {
+      :is(#adminCard, #profitCard) select.set {
         border-color: var(--accent);
         background: var(--info-bg);
         color: var(--info);
         font-weight: 600;
       }
-      #adminCard .quick {
+      :is(#adminCard, #profitCard) .quick {
         align-items: center;
         margin-bottom: 0;
       }
-      #adminCard .quick button.on {
+      :is(#adminCard, #profitCard) .quick button.on {
         background: var(--info-bg);
         border-color: var(--accent);
         color: var(--info);
       }
-      #adminCard .quick #aLoad {
+      :is(#adminCard, #profitCard) .quick :is(#aLoad, #pLoad) {
         padding: 8px 22px;
       }
       /* totals: colour = status, bar = share of the total */
-      #adminCard .tiles {
+      :is(#adminCard, #profitCard) .tiles {
         margin: 0 0 8px;
       }
-      #adminCard .tile {
+      :is(#adminCard, #profitCard) .tile {
         --c: var(--muted);
         padding: 14px 16px;
         background: var(--card);
       }
-      #adminCard .tile.total {
+      :is(#adminCard, #profitCard) .tile.total {
         --c: var(--accent);
       }
-      #adminCard .tile.in_progress {
+      :is(#adminCard, #profitCard) .tile.in_progress {
         --c: var(--info);
       }
-      #adminCard .tile.approved {
+      :is(#adminCard, #profitCard) .tile.approved {
         --c: var(--ok);
       }
-      #adminCard .tile.rejected {
+      :is(#adminCard, #profitCard) .tile.rejected {
         --c: var(--err);
       }
-      #adminCard .tile .l {
+      :is(#adminCard, #profitCard) .tile .l {
         font-weight: 600;
       }
-      #adminCard .tile .n {
+      :is(#adminCard, #profitCard) .tile .n {
         display: flex;
         align-items: baseline;
         justify-content: space-between;
@@ -1468,69 +1463,127 @@
         line-height: 1.3;
         color: var(--c);
       }
-      #adminCard .tile.draft .n {
+      :is(#adminCard, #profitCard) .tile.draft .n {
         color: var(--text);
       }
-      #adminCard .tile.zero .n {
+      :is(#adminCard, #profitCard) .tile.zero .n {
         color: var(--muted);
       }
-      #adminCard .tile .n small {
+      :is(#adminCard, #profitCard) .tile .n small {
         font-size: 14px;
         font-weight: 600;
         color: var(--muted);
       }
-      #adminCard .tile .share {
+      :is(#adminCard, #profitCard) .tile .share {
         height: 5px;
         margin-top: 8px;
         border-radius: 3px;
         overflow: hidden;
         background: var(--track);
       }
-      #adminCard .tile .share i {
+      :is(#adminCard, #profitCard) .tile .share i {
         display: block;
         height: 100%;
         background: var(--c);
       }
       @media (max-width: 700px) {
-        #adminCard .tile.total {
+        :is(#adminCard, #profitCard) .tile.total {
           grid-column: 1 / -1;
         }
+      }
+      /* Lời lãi: money is longer than a count, the share goes next to the label */
+      #profitCard .filters {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      @media (max-width: 620px) {
+        #profitCard .filters {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+      #profitCard .tiles {
+        margin-bottom: 16px;
+      }
+      #profitCard .tile.revenue {
+        --c: var(--info);
+      }
+      #profitCard .tile.cost {
+        --c: var(--warn);
+      }
+      #profitCard .tile.profit {
+        --c: var(--ok);
+        background: var(--ok-bg);
+        border-color: var(--ok);
+      }
+      #profitCard .tile.loss {
+        --c: var(--err);
+        background: var(--err-bg);
+        border-color: var(--err);
+      }
+      #profitCard .tile .l {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      #profitCard .tile .n {
+        font-size: 24px;
+        line-height: 1.5;
+        white-space: nowrap;
+      }
+      @media (max-width: 1100px) {
+        #profitCard .tile .n {
+          font-size: 19px;
+        }
+      }
+      #profitCard table.data td.gain {
+        color: var(--ok);
+        font-weight: 600;
+      }
+      #profitCard table.data td.loss {
+        font-weight: 600;
+      }
+      #profitCard table.data tr.total td {
+        font-weight: 700;
       }
       .a-note {
         margin: 0 2px 16px;
       }
       /* tables */
-      #adminCard table.data th {
+      :is(#adminCard, #profitCard) table.data th {
         z-index: 1;
         color: var(--text);
       }
-      #adminCard table.data td {
+      :is(#adminCard, #profitCard) table.data td {
         padding: 10px;
       }
-      #adminCard table.data tr:last-child td {
+      :is(#adminCard, #profitCard) table.data tr:last-child td {
         border-bottom: 0;
       }
-      #adminCard table.data tr:hover td {
+      :is(#adminCard, #profitCard) table.data tr:hover td {
         background: var(--bg);
       }
-      #adminCard table.data tr.click td:first-child {
+      :is(#adminCard, #profitCard) table.data tr.click td:first-child {
         color: var(--accent);
         font-weight: 600;
       }
-      #adminCard table.data tr.total td {
+      :is(#adminCard, #profitCard) table.data tr.total td {
         background: var(--bg);
         border-top: 1px solid var(--line);
       }
-      #adminCard table.data td.name,
-      #adminCard table.data td.sum {
+      :is(#adminCard, #profitCard) table.data td.name,
+      :is(#adminCard, #profitCard) table.data td.sum {
         font-weight: 600;
       }
-      #adminCard table.data td.mono {
+      :is(#adminCard, #profitCard) table.data td.mono {
         font-size: 14px;
       }
-      #adminCard table.data td.reason {
+      :is(#adminCard, #profitCard) table.data td.reason {
+        /* fixed width, long reasons wrap (also a long word / link) */
+        width: 280px;
+        min-width: 280px;
+        max-width: 280px;
         white-space: normal;
-        min-width: 160px;
+        overflow-wrap: anywhere;
+        line-height: 1.45;
       }
       .house-tag {
         display: inline-block;
@@ -1542,20 +1595,20 @@
         font-size: 13px;
         font-weight: 600;
       }
-      #adminCard .search label {
+      :is(#adminCard, #profitCard) .search label {
         margin-top: 0;
         font-size: 14px;
       }
-      #adminCard .search input,
-      #adminCard .search select {
+      :is(#adminCard, #profitCard) .search input,
+      :is(#adminCard, #profitCard) .search select {
         height: 46px;
         padding: 9px 12px;
       }
-      #adminCard .pager {
+      :is(#adminCard, #profitCard) .pager {
         justify-content: flex-end;
         font-variant-numeric: tabular-nums;
       }
-      #adminCard .pager button:disabled {
+      :is(#adminCard, #profitCard) .pager button:disabled {
         cursor: default;
       }
       .bar-actions {
@@ -2945,36 +2998,49 @@
           </div>
           <div id="rerunMsg"></div>
         </div>
-        <div id="profitCard" class="card hidden">
-          <h3 style="margin-top: 0">Ước tính lời lãi</h3>
-          <div class="hint">
-            Con số <b>ước tính</b>: lấy số bộ hồ sơ nhân với giá mỗi bộ. Mọi hồ
-            sơ đã khai đều được tính (cả nháp, bị từ chối), mỗi bộ 1 lần, theo
-            ngày tạo hồ sơ lần đầu.
-          </div>
-          <div class="filters">
-            <div>
-              <label for="pFrom">Từ ngày</label><input id="pFrom" type="date" />
+        <div id="profitCard" class="hidden">
+          <div class="a-sec">
+            <h2>Ước tính lời lãi</h2>
+            <div class="hint" style="margin: 2px 0 14px">
+              Con số <b>ước tính</b>: lấy số bộ hồ sơ nhân với giá mỗi bộ. Mọi hồ
+              sơ đã khai đều được tính (cả nháp, bị từ chối), mỗi bộ 1 lần, theo
+              ngày tạo hồ sơ lần đầu.
             </div>
-            <div>
-              <label for="pTo">Đến ngày</label><input id="pTo" type="date" />
+            <div class="filters">
+              <div>
+                <label for="pFrom">Từ ngày</label><input id="pFrom" type="date" />
+              </div>
+              <div>
+                <label for="pTo">Đến ngày</label><input id="pTo" type="date" />
+              </div>
+              <div>
+                <label for="pHouse">Nhà</label><select id="pHouse"></select>
+              </div>
             </div>
-            <div>
-              <label for="pHouse">Nhà</label><select id="pHouse"></select>
+            <div class="quick">
+              <button class="secondary" data-prange="month">Tháng này</button>
+              <button class="secondary" data-prange="lastmonth">Tháng trước</button>
+              <button class="secondary" data-prange="year">Năm nay</button>
+              <button class="secondary" data-prange="all">Từ trước tới nay</button>
+              <button id="pLoad">Xem</button>
             </div>
+            <div id="profitMsg"></div>
           </div>
-          <div class="quick">
-            <button class="secondary" data-prange="month">Tháng này</button>
-            <button class="secondary" data-prange="lastmonth">Tháng trước</button>
-            <button class="secondary" data-prange="year">Năm nay</button>
-            <button class="secondary" data-prange="all">Từ trước tới nay</button>
-            <button id="pLoad">Xem</button>
-          </div>
-          <div id="profitMsg"></div>
+
           <div class="tiles" id="pTiles"></div>
-          <div class="p-how" id="pHow"></div>
-          <h2>Theo tháng và nhà</h2>
-          <div class="tbl-wrap"><table class="data" id="pTable"></table></div>
+
+          <div class="a-sec">
+            <div class="a-head"><h2>Theo tháng và nhà</h2></div>
+            <div class="tbl-wrap"><table class="data" id="pTable"></table></div>
+          </div>
+
+          <div class="a-sec">
+            <div class="a-head">
+              <h2>Cách tính</h2>
+              <span class="hint">Cho mỗi bộ hồ sơ</span>
+            </div>
+            <div class="p-how" id="pHow"></div>
+          </div>
         </div>
         <div id="adminCard" class="hidden">
           <div class="a-sec">
@@ -5263,18 +5329,21 @@
       }
       // show which filters are in use: the quick range equal to the two dates (the first one
       // when several match, e.g. on the 1st of a month) and every select not on "Tất cả"
-      function markFilters() {
+      function markRange(attr, days, fromId, toId) {
         let found = false;
-        document.querySelectorAll("[data-range]").forEach((b) => {
-          const [from, to] = rangeDays(b.dataset.range);
-          const on = !found && $("aFrom").value === from && $("aTo").value === to;
+        document.querySelectorAll(`[data-${attr}]`).forEach((b) => {
+          const [from, to] = days(b.dataset[attr]);
+          const on = !found && $(fromId).value === from && $(toId).value === to;
           found = found || on;
           b.classList.toggle("on", on);
           b.setAttribute("aria-pressed", on);
         });
-        ["aStaff", "aHouse", "aVisa", "aAgency", "aStatus"].forEach((id) =>
-          $(id).classList.toggle("set", !!$(id).value),
-        );
+      }
+      const markSelects = (ids) =>
+        ids.forEach((id) => $(id).classList.toggle("set", !!$(id).value));
+      function markFilters() {
+        markRange("range", rangeDays, "aFrom", "aTo");
+        markSelects(["aStaff", "aHouse", "aVisa", "aAgency", "aStatus"]);
       }
 
       function adminInit() {
@@ -5333,7 +5402,8 @@
       const kMoney = (n) => `${num(Math.round(n * 1000))} đ`;
       const monthLabel = (m) => `Tháng ${Number(m.slice(5))}/${m.slice(0, 4)}`;
 
-      function setProfitRange(r) {
+      function profitDays(r) {
+        if (r === "all") return ["", ""];
         const t = new Date();
         let from = new Date(t.getFullYear(), t.getMonth(), 1),
           to = new Date(t);
@@ -5341,8 +5411,10 @@
           from = new Date(t.getFullYear(), t.getMonth() - 1, 1);
           to = new Date(t.getFullYear(), t.getMonth(), 0);
         } else if (r === "year") from = new Date(t.getFullYear(), 0, 1);
-        $("pFrom").value = r === "all" ? "" : isoDay(from);
-        $("pTo").value = r === "all" ? "" : isoDay(to);
+        return [isoDay(from), isoDay(to)];
+      }
+      function setProfitRange(r) {
+        [$("pFrom").value, $("pTo").value] = profitDays(r);
       }
 
       function profitHow(rules) {
@@ -5352,8 +5424,7 @@
         const byHouse = Object.entries(rules.new_revenue_by_house || {})
           .map(([h, v]) => `nhà ${esc(h)}: <b>${kMoney(v)}</b>`)
           .join(", ");
-        return `<b>Cách tính</b> (cho mỗi bộ hồ sơ)
-          <ul>
+        return `<ul>
             <li>Hồ sơ tạo <b>trước ${since}</b>: thu <b>${kMoney(old.revenue)}</b>, chi phí <b>${kMoney(old.cost)}</b> → lãi <b>${kMoney(old.revenue - old.cost)}</b> / bộ (mọi nhà).</li>
             <li>Hồ sơ tạo <b>từ ${since}</b>: chi phí <b>${kMoney(rules.new_cost)}</b>; thu ${byHouse}, các nhà còn lại <b>${kMoney(rules.new_revenue_default)}</b>
               → lãi ${Object.entries(rules.new_revenue_by_house || {}).map(([h, v]) => `nhà ${esc(h)} <b>${kMoney(v - rules.new_cost)}</b>`).join(", ")}, nhà khác <b>${kMoney(rules.new_revenue_default - rules.new_cost)}</b> / bộ.</li>
@@ -5364,27 +5435,38 @@
 
       function renderProfit(d) {
         const t = d.totals;
-        const tile = (n, l, cls = "") =>
-          `<div class="tile ${cls}"><div class="n">${n}</div><div class="l">${l}</div></div>`;
+        // share: part of the revenue (undefined = no bar)
+        const tile = (n, l, cls, share) => {
+          const pct = t.revenue ? (share / t.revenue) * 100 : 0;
+          const bar = share !== undefined && t.revenue > 0;
+          return (
+            `<div class="tile ${cls}"><div class="l">${l}${bar ? `<span>${Math.round(pct)}%</span>` : ""}</div><div class="n">${n}</div>` +
+            (bar
+              ? `<div class="share"><i style="width: ${Math.min(100, Math.abs(pct))}%"></i></div>`
+              : "") +
+            `</div>`
+          );
+        };
         $("pTiles").innerHTML =
-          tile(num(t.n), "Số bộ hồ sơ") +
-          tile(kMoney(t.revenue), "Doanh thu (tiền thu vào)") +
-          tile(kMoney(t.cost), "Chi phí (tiền bỏ ra)") +
-          tile(kMoney(t.profit), t.profit < 0 ? "Lỗ" : "Lãi (thu − chi)", t.profit < 0 ? "loss" : "profit") +
-          tile(t.n ? kMoney(t.profit / t.n) : "—", "Lãi trung bình / bộ");
+          tile(num(t.n), "Số bộ hồ sơ", "total") +
+          tile(kMoney(t.revenue), "Doanh thu", "revenue", t.revenue) +
+          tile(kMoney(t.cost), "Chi phí", "cost", t.cost) +
+          tile(kMoney(t.profit), t.profit < 0 ? "Lỗ" : "Lãi", t.profit < 0 ? "loss" : "profit", t.profit) +
+          tile(t.n ? kMoney(t.profit / t.n) : "—", "Lãi trung bình / bộ", "draft");
         $("pHow").innerHTML = profitHow(d.rules);
         const money = (n) => `<td class="num${n < 0 ? " loss" : n ? "" : " zero"}">${kMoney(n)}</td>`;
+        const gain = (n) => `<td class="num ${n < 0 ? "loss" : n ? "gain" : "zero"}">${kMoney(n)}</td>`;
         $("pTable").innerHTML = d.rows.length
           ? `<tr><th>Tháng</th><th>Nhà</th><th>Người làm</th><th class="num">Số bộ</th><th class="num">Thu / bộ</th><th class="num">Chi / bộ</th><th class="num">Lãi / bộ</th><th class="num">Doanh thu</th><th class="num">Chi phí</th><th class="num">Lãi</th></tr>` +
             d.rows
               .map(
                 (r) =>
-                  `<tr><td>${monthLabel(r.month)}</td><td>${esc(r.house || "?")}</td><td>${r.by_admin ? "<b>ADMIN</b>" : "Nhân viên"}</td>${cell(r.n)}` +
+                  `<tr><td>${monthLabel(r.month)}</td><td><span class="house-tag">${esc(r.house || "?")}</span></td><td>${r.by_admin ? "<b>ADMIN</b>" : "Nhân viên"}</td>${cell(r.n)}` +
                   `<td class="num">${kMoney(r.price_revenue)}</td><td class="num">${kMoney(r.price_cost)}</td><td class="num">${kMoney(r.price_profit)}</td>` +
-                  `${money(r.revenue)}${money(r.cost)}${money(r.profit)}</tr>`,
+                  `${money(r.revenue)}${money(r.cost)}${gain(r.profit)}</tr>`,
               )
               .join("") +
-            `<tr class="total"><td>Tổng</td><td></td><td></td>${cell(t.n)}<td></td><td></td><td></td>${money(t.revenue)}${money(t.cost)}${money(t.profit)}</tr>`
+            `<tr class="total"><td>Tổng</td><td></td><td></td>${cell(t.n)}<td></td><td></td><td></td>${money(t.revenue)}${money(t.cost)}${gain(t.profit)}</tr>`
           : '<tr><td class="hint">Không có hồ sơ nào trong khoảng này</td></tr>';
       }
 
@@ -5399,6 +5481,8 @@
             show($("profitMsg"), e.message, false);
           }
         }
+        markRange("prange", profitDays, "pFrom", "pTo");
+        markSelects(["pHouse"]);
         const b = $("pLoad");
         b.disabled = true;
         clear($("profitMsg"));
@@ -5418,6 +5502,7 @@
         b.disabled = false;
       }
       $("pLoad").onclick = profitLoad;
+      ["pFrom", "pTo", "pHouse"].forEach((id) => $(id).addEventListener("change", profitLoad));
       document.querySelectorAll("[data-prange]").forEach((b) => {
         b.onclick = () => {
           setProfitRange(b.dataset.prange);
