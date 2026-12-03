@@ -87,21 +87,46 @@ class SyncEndpointTest(unittest.TestCase):
         self.assertEqual(s["error"], "RuntimeError: boom")
 
     def test_web_admin_sync_asks_every_house(self):
-        with mock.patch.object(self.server, "_web_admin", return_value={"staff_code": "ADMIN"}), \
+        with mock.patch.object(self.server, "_web_user", return_value={"staff_code": "ADMIN"}), \
              mock.patch.object(self.server.web_portal, "sync_status", side_effect=lambda h: {"ok": True, "running": h == "TAI"}):
             d = self.client.get("/web/admin/sync").json()
         self.assertEqual([h["house"] for h in d["houses"]], list(self.server.WEB_HOUSES))
         self.assertTrue(next(h for h in d["houses"] if h["house"] == "TAI")["running"])
 
     def test_web_admin_sync_start_and_bad_house(self):
-        with mock.patch.object(self.server, "_web_admin", return_value={"staff_code": "ADMIN"}), \
+        with mock.patch.object(self.server, "_web_user", return_value={"staff_code": "ADMIN"}), \
              mock.patch.object(self.server.web_portal, "sync_start", return_value={"ok": True, "started": True}) as start:
             d = self.client.post("/web/admin/sync/phong").json()
         start.assert_called_once_with("PHONG")
         self.assertEqual((d["house"], d["started"]), ("PHONG", True))
-        with mock.patch.object(self.server, "_web_admin", return_value={"staff_code": "ADMIN"}):
+        with mock.patch.object(self.server, "_web_user", return_value={"staff_code": "ADMIN"}):
             r = self.client.post("/web/admin/sync/NOPE")
         self.assertEqual(r.status_code, 400)
+
+    def test_staff_sees_only_own_records_in_the_sync(self):
+        state = {"ok": True, "enabled": True, "running": False, "last": {
+            "ok": True, "source": "admin", "finished_at": "x", "seconds": 1, "error": "", "total": 900, "matched": 3,
+            "skip_reasons": {"api need new token": 2}, "not_found_ids": [3, 4],
+            "matched_items": [{"id": 1, "full_name": "MINE"}, {"id": 2, "full_name": "OTHER"}, {"id": ""}]}}
+        with mock.patch.object(self.server, "_web_user", return_value={"staff_code": "bao"}), \
+             mock.patch.object(self.server.admin_report, "own_record_ids", return_value={1, 3}) as own, \
+             mock.patch.object(self.server.web_portal, "sync_status", return_value=state):
+            r = self.client.get("/web/admin/sync")
+        own.assert_called_once_with([1, 2, 3, 4], "BAO")
+        last = r.json()["houses"][0]["last"]
+        self.assertEqual([m["id"] for m in last["matched_items"]], [1])
+        self.assertEqual((last["not_found"], last["token_expired"]), (1, False))
+        for hidden in ("total", "matched", "skip_reasons", "not_found_ids"):
+            self.assertNotIn(hidden, last)
+        self.assertNotIn("OTHER", r.text)
+
+    def test_staff_can_start_the_sync(self):
+        answer = {"ok": True, "started": True, "queued": False, "last": {"matched_items": [{"full_name": "OTHER"}]}}
+        with mock.patch.object(self.server, "_web_user", return_value={"staff_code": "BAO"}), \
+             mock.patch.object(self.server.web_portal, "sync_start", return_value=answer) as start:
+            r = self.client.post("/web/admin/sync/hai")
+        start.assert_called_once_with("HAI")
+        self.assertEqual(r.json(), {"house": "HAI", "ok": True, "started": True, "queued": False})
 
 
 class NotFoundRecordsTest(unittest.TestCase):

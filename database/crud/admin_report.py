@@ -201,17 +201,21 @@ def list_staff_codes() -> list[str]:
     return [row["staff_code"] for row in _fetch_all(sql, [])]
 
 
-def list_agencies() -> list[dict[str, Any]]:
-    """Agency codes for the filter (codes are per house; the same code in two houses is one entry)."""
-    sql = """
+def list_agencies(staff: str = "") -> list[dict[str, Any]]:
+    """Agency codes for the filter (codes are per house; the same code in two houses is one entry).
+    ``staff``: only the agencies of that person's records."""
+    only = """WHERE EXISTS (SELECT 1 FROM visa_registrations vr
+                      WHERE vr.agency_id = a.id AND vr.staff_code = %s)""" if staff else ""
+    sql = f"""
         SELECT a.code,
                MIN(NULLIF(a.name, '')) AS name,
                ARRAY_AGG(DISTINCT a.house ORDER BY a.house) AS houses
         FROM agencies a
+        {only}
         GROUP BY a.code
         ORDER BY a.code
     """
-    rows = _fetch_all(sql, [])
+    rows = _fetch_all(sql, [staff] if staff else [])
     return [{"code": r["code"], "name": r["name"] or r["code"], "houses": [h for h in (r["houses"] or []) if h]} for r in rows]
 
 
@@ -361,6 +365,14 @@ def profit_summary(filters: dict[str, Any]) -> dict[str, Any]:
 
 # ---------- records the sync of a house cannot find on the visa site ("api need new token") ----------
 # The account of that house does not see them: in practice records tagged with the wrong house.
+
+def own_record_ids(ids: list[int], staff: str) -> set[int]:
+    """The ids among these whose record belongs to ``staff``."""
+    if not ids or not staff:
+        return set()
+    rows = _fetch_all("SELECT id FROM visa_registrations WHERE id = ANY(%s) AND staff_code = %s", [list(ids), staff])
+    return {int(r["id"]) for r in rows}
+
 
 def list_records_by_ids(ids: list[int], house: str) -> list[dict[str, Any]]:
     """Records of these ids that are still tagged with `house`, plus the other houses where the

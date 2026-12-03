@@ -1347,10 +1347,32 @@
       .sync-top .badge {
         white-space: nowrap;
       }
-      .sync-top button {
-        margin: 0 0 0 auto;
-        padding: 8px 16px;
+      .sync-act {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+      .sync-act button {
+        margin: 0;
+        padding: 8px 10px;
         font-size: 15px;
+      }
+      .sync-mine {
+        margin: 0;
+        padding: 10px 12px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--card);
+        color: var(--muted);
+        font-size: 14px;
+        font-weight: 400;
+        text-align: left;
+      }
+      button.sync-mine {
+        border-color: var(--accent);
+        background: var(--info-bg);
+        color: var(--info);
+        font-weight: 600;
       }
       .sync-when {
         font-size: 14px;
@@ -1441,6 +1463,10 @@
         max-height: 360px;
         overflow: auto;
       }
+      #adminCard.mine .admin-only,
+      #adminCard:not(.mine) .staff-only {
+        display: none;
+      }
       /* filters */
       :is(#adminCard, #profitCard) .filters {
         grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -1462,6 +1488,11 @@
       :is(#adminCard, #profitCard) .filters select {
         height: 44px;
         font-size: 15px;
+      }
+      @media (min-width: 1101px) {
+        #adminCard.mine .filters {
+          grid-template-columns: repeat(5, minmax(0, 1fr));
+        }
       }
       /* a filter that narrows the list */
       :is(#adminCard, #profitCard) select.set {
@@ -2593,7 +2624,7 @@
           <button id="tabStart" class="on">Khởi chạy hồ sơ</button>
           <button id="tabRerun">Chạy lại hồ sơ</button>
           <button id="tabCurl">Chạy curl</button>
-          <button id="tabAdmin" class="hidden">Quản trị</button>
+          <button id="tabAdmin">Quản trị</button>
           <button id="tabProfit" class="hidden">Lời lãi</button>
         </div>
 
@@ -3137,6 +3168,8 @@
             <div class="p-how" id="pHow"></div>
           </div>
         </div>
+        <!-- everyone: ADMIN sees all the records, a staff account only its own (the server decides);
+             .admin-only = hidden for staff, .staff-only = hidden for ADMIN -->
         <div id="adminCard" class="hidden">
           <div class="a-sec">
             <h2>Đồng bộ trạng thái theo nhà</h2>
@@ -3144,6 +3177,7 @@
               Lấy trạng thái mới nhất của hồ sơ trên web visa về (nháp, đã nộp,
               đã duyệt…) cho từng nhà, dùng token của nhà đó. Mất vài phút, có
               thể đóng trang trong lúc chạy.
+              <span class="staff-only">Kết quả chỉ hiện hồ sơ của bạn.</span>
             </div>
             <div id="syncRows"></div>
             <div id="syncMsg"></div>
@@ -3174,8 +3208,8 @@
           </div>
           <div class="a-sec">
             <div class="a-head">
-              <h2>Thống kê hồ sơ</h2>
-              <a href="/web/stats" target="_blank" rel="noopener">Mở trang biểu đồ ↗</a>
+              <h2>Thống kê hồ sơ<span class="staff-only"> của tôi</span></h2>
+              <a class="admin-only" href="/web/stats" target="_blank" rel="noopener">Mở trang biểu đồ ↗</a>
             </div>
             <div class="filters">
               <div>
@@ -3184,7 +3218,7 @@
               <div>
                 <label for="aTo">Đến ngày</label><input id="aTo" type="date" />
               </div>
-              <div>
+              <div class="admin-only">
                 <label for="aStaff">Người làm</label
                 ><select id="aStaff"></select>
               </div>
@@ -3215,12 +3249,16 @@
           </div>
 
           <div class="tiles" id="aTiles"></div>
-          <div class="hint a-note">
+          <div class="hint a-note staff-only">
+            Chỉ gồm hồ sơ mà bạn là người chạy lần đầu. Mỗi bộ tính một lần, vào
+            ngày chạy lần đầu.
+          </div>
+          <div class="hint a-note admin-only">
             Mỗi bộ tính một lần, vào ngày và cho người chạy /run lần đầu. Hồ sơ
             từ trước khi có ghi người làm hiện "Không rõ".
           </div>
 
-          <div class="a-sec">
+          <div class="a-sec admin-only">
             <div class="a-head">
               <h2>Theo người làm</h2>
               <span class="hint">Bấm vào một người để lọc theo người đó</span>
@@ -3229,7 +3267,7 @@
           </div>
 
           <div class="a-sec">
-            <div class="a-head"><h2>Theo ngày</h2></div>
+            <div class="a-head"><h2>Theo ngày<span class="staff-only"> và nhà</span></h2></div>
             <div class="tbl-wrap" style="max-height: 420px; overflow: auto">
               <table class="data" id="aByDay"></table>
             </div>
@@ -3666,15 +3704,12 @@
         STEPS = info.steps || [];
         onVisa();
         isAdmin = info.staff === "ADMIN";
-        $("tabAdmin").classList.toggle("hidden", !isAdmin);
+        $("adminCard").classList.toggle("mine", !isAdmin);
         $("tabProfit").classList.toggle("hidden", !isAdmin);
-        if (isAdmin) {
-          fill($("aVisa"), [
-            { value: "", label: "Tất cả" },
-            ...info.visa_codes,
-          ]);
-          adminInit();
-        }
+        // logged in again after a logout on one of these tabs: their data was cleared
+        if (["tabAdmin", "tabProfit"].some((t) => $(t).classList.contains("on"))) $("tabStart").click();
+        fill($("aVisa"), [{ value: "", label: "Tất cả" }, ...info.visa_codes]);
+        adminInit();
         const last = ls.get("visa_web_job");
         if (last) watchJob(last);
         checkAllTokens();
@@ -3953,6 +3988,7 @@
         $("tokenCard").classList.add("hidden");
         key = "";
         ls.set("visa_web_key", "");
+        adminReset();
         stopWatch();
         clearReqView();
         $("app").classList.add("hidden");
@@ -5527,6 +5563,23 @@
         markSelects(["aStaff", "aHouse", "aVisa", "aAgency", "aStatus"]);
       }
 
+      // logout: nothing of this account stays on the page for the next one
+      function adminReset() {
+        clearTimeout(syncTimer);
+        clearTimeout(aSearchTimer);
+        adminLoaded = profitLoaded = false;
+        adminReady = null;
+        aSeq++;
+        syncHouses = [];
+        nfIds = [];
+        ["syncRows", "mTable", "nfTable", "aTiles", "aByStaff", "aByDay", "aRecords", "aPage", "pTiles", "pTable", "pHow"].forEach(
+          (id) => ($(id).innerHTML = ""),
+        );
+        ["mBox", "nfBox"].forEach((id) => $(id).classList.add("hidden"));
+        ["syncMsg", "nfMsg", "adminMsg", "profitMsg"].forEach((id) => clear($(id)));
+        ["aStaff", "aHouse", "aVisa", "aAgency", "aStatus", "aQ", "pHouse"].forEach((id) => ($(id).value = ""));
+      }
+
       function adminInit() {
         if (adminReady) return adminReady;
         setRange("month");
@@ -5677,7 +5730,9 @@
           if (!q.get(k)) q.delete(k);
         });
         try {
-          renderProfit(await api("/web/admin/profit?" + q.toString()));
+          const who = key;
+          const d = await api("/web/admin/profit?" + q.toString());
+          if (who === key) renderProfit(d);
         } catch (e) {
           show($("profitMsg"), e.message, false);
         }
@@ -5694,7 +5749,7 @@
 
       // ---------- admin: draft-status sync, one button per house ----------
       const SYNC_SOURCE = {
-        admin: "ADMIN bấm",
+        admin: "bấm tay",
         after_run: "sau khi chạy /run",
         scheduler: "theo lịch",
       };
@@ -5734,6 +5789,18 @@
         const box = (n, label) =>
           `<div class="${n ? "" : "zero"}"><b>${num(n)}</b><span>${label}</span></div>`;
         const changed = (l.matched_items || []).length;
+        if (!isAdmin) {
+          // staff: the server sends only their own records, no totals of the house
+          out += changed
+            ? `<button type="button" class="sync-mine" data-matched="${esc(h.house)}">${num(changed)} hồ sơ của bạn đổi trạng thái ›</button>`
+            : `<div class="sync-mine">Không có hồ sơ nào của bạn đổi trạng thái</div>`;
+          if (l.error) out += note(`Lỗi: ${esc(l.error)}`, "err");
+          if (l.token_expired)
+            out += note(`Token nhà ${esc(h.house)} đã hết hạn: bấm "Nhập token" rồi đồng bộ lại.`);
+          else if (l.not_found)
+            out += note(`${num(l.not_found)} hồ sơ của bạn không tìm thấy trên web visa của nhà này, hãy báo ADMIN.`);
+          return out;
+        }
         out +=
           `<div class="sync-nums">` +
           box(l.total, "Hồ sơ") +
@@ -5768,6 +5835,9 @@
               <div class="sync-top">
                 <span class="h">${esc(h.house)}</span>
                 ${syncBadge(h)}
+              </div>
+              <div class="sync-act">
+                <button type="button" class="secondary" data-token="${esc(h.house)}">Nhập token</button>
                 <button type="button" class="${h.running ? "secondary" : ""}" data-sync="${esc(h.house)}"${
                   h.ok === false || !h.enabled ? " disabled" : ""
                 }>${h.running ? "Xếp thêm 1 lượt" : "Đồng bộ"}</button>
@@ -5781,8 +5851,15 @@
       async function syncLoad() {
         clearTimeout(syncTimer);
         try {
+          const who = key;
           const d = await api("/web/admin/sync");
+          if (who !== key) return;
+          // a house has just finished: the numbers and the list below are old
+          const done = (d.houses || []).some(
+            (h) => h.ok !== false && !h.running && syncHouses.some((x) => x.house === h.house && x.running),
+          );
           syncHouses = d.houses || [];
+          if (done) statsLoad().catch(adminErr);
           renderSync(syncHouses);
           // follow while a house is syncing (only when the admin tab is open)
           if ((d.houses || []).some((h) => h.running) && !$("adminCard").classList.contains("hidden"))
@@ -5864,7 +5941,9 @@
         const items = (l.matched_items || []).filter((m) => m.before !== m.after);
         const st = (v) => `<span class="st ${esc(v)}">${esc(STATUS_LABEL[v] || v || "—")}</span>`;
         $("mTitle").textContent = `Nhà ${house}: ${items.length} hồ sơ đổi trạng thái`;
-        $("mHint").textContent = `Lần đồng bộ ${l.finished_at || ""}: khớp ${l.matched || 0} hồ sơ, ${items.length} hồ sơ đổi trạng thái (các hồ sơ giữ nguyên không hiện).`;
+        $("mHint").textContent = !isAdmin
+          ? `Lần đồng bộ ${l.finished_at || ""}, chỉ gồm hồ sơ của bạn.`
+          : `Lần đồng bộ ${l.finished_at || ""}: khớp ${l.matched || 0} hồ sơ, ${items.length} hồ sơ đổi trạng thái (các hồ sơ giữ nguyên không hiện).`;
         $("mTable").innerHTML =
           "<tr><th>#</th><th>Họ tên</th><th>Hộ chiếu</th><th>Visa</th><th>Trước</th><th>Sau</th><th>Trên web visa</th></tr>" +
           items
@@ -5887,6 +5966,8 @@
         if (mb) return mOpen(mb.dataset.matched);
         const nf = e.target.closest("button[data-nf]");
         if (nf) return nfOpen(nf.dataset.nf);
+        const tk = e.target.closest("button[data-token]");
+        if (tk) return openTokenCard(tk.dataset.token);
         const b = e.target.closest("button[data-sync]");
         if (!b) return;
         const house = b.dataset.sync;
@@ -5916,6 +5997,14 @@
         await syncLoad();
       });
 
+      async function statsLoad() {
+        const who = key; // an answer that comes after a logout is dropped
+        const d = await api("/web/admin/stats?" + adminQuery({}));
+        if (who !== key) return;
+        renderStats(d.rows);
+        await adminRecords();
+      }
+
       async function adminLoad() {
         adminLoaded = true;
         syncLoad();
@@ -5926,9 +6015,7 @@
         b.disabled = true;
         clear($("adminMsg"));
         try {
-          const d = await api("/web/admin/stats?" + adminQuery({}));
-          renderStats(d.rows);
-          await adminRecords();
+          await statsLoad();
         } catch (e) {
           adminErr(e);
         }
@@ -5943,7 +6030,8 @@
         const KEYS = ["total", "draft", "in_progress", "approved", "rejected"];
         const sum = Object.fromEntries(KEYS.map((k) => [k, 0]));
         const byStaff = {},
-          byDay = {};
+          byDay = {},
+          colTotal = {};
         rows.forEach((r) => {
           KEYS.forEach((k) => {
             sum[k] += r[k];
@@ -5956,8 +6044,11 @@
             s[k] += r[k];
           });
           s.houses[r.house || "?"] = (s.houses[r.house || "?"] || 0) + r.total;
+          // columns of "Theo ngày": people for ADMIN, houses for a staff account (only its own records)
+          const col = isAdmin ? r.staff_code : r.house;
           const d = (byDay[r.day] ||= {});
-          d[r.staff_code] = (d[r.staff_code] || 0) + r.total;
+          d[col] = (d[col] || 0) + r.total;
+          colTotal[col] = (colTotal[col] || 0) + r.total;
         });
         $("aTiles").innerHTML = [
           ["total", "Tổng số bộ"],
@@ -6003,17 +6094,19 @@
             };
           });
 
+        const cols = Object.keys(colTotal).sort((a, b) => colTotal[b] - colTotal[a]);
+        const colName = (c) => (isAdmin ? staffName(c) : c || "?");
         const days = Object.keys(byDay).sort().reverse();
         $("aByDay").innerHTML = rows.length
-          ? `<tr><th data-desc>Ngày</th>${order.map((c) => `<th class="num">${esc(staffName(c))}</th>`).join("")}<th class="num">Tổng</th></tr>` +
+          ? `<tr><th data-desc>Ngày</th>${cols.map((c) => `<th class="num">${esc(colName(c))}</th>`).join("")}<th class="num">Tổng</th></tr>` +
             days
               .map((d) => {
                 const r = byDay[d];
                 const t = Object.values(r).reduce((a, b) => a + b, 0);
-                return `<tr><td data-v="${d}">${d.split("-").reverse().join("/")}</td>${order.map((c) => cell(r[c] || 0)).join("")}<td class="num sum">${num(t)}</td></tr>`;
+                return `<tr><td data-v="${d}">${d.split("-").reverse().join("/")}</td>${cols.map((c) => cell(r[c] || 0)).join("")}<td class="num sum">${num(t)}</td></tr>`;
               })
               .join("")
-          : "";
+          : '<tr><td class="hint">Không có hồ sơ nào trong khoảng này</td></tr>';
         sortTable("aByDay");
       }
 
@@ -6068,7 +6161,7 @@
           return `${two(t.getDate())}/${two(t.getMonth() + 1)}/${t.getFullYear()} ${two(t.getHours())}:${two(t.getMinutes())}`;
         };
         $("aRecords").innerHTML =
-          `<tr>${A_COLS.map(
+          `<tr>${A_COLS.filter(([k]) => isAdmin || k !== "staff").map(
             ([k, l]) =>
               `<th${k === aSort.key ? ` aria-sort="${aSort.dir === "asc" ? "ascending" : "descending"}"` : ""}><button type="button" class="sort" data-sort="${k}" title="Bấm để sắp xếp">${l}</button></th>`,
           ).join("")}</tr>` +
@@ -6076,7 +6169,7 @@
             ? d.items
                 .map(
                   (r) =>
-                    `<tr><td>${fmt(r.created_at)}</td><td>${esc(r.house)}</td><td>${esc(staffName(r.staff_code))}</td>` +
+                    `<tr><td>${fmt(r.created_at)}</td><td>${esc(r.house)}</td>${isAdmin ? `<td>${esc(staffName(r.staff_code))}</td>` : ""}` +
                     `<td class="name">${esc(r.full_name)}${r.is_vip ? ' <span class="st approved">VIP</span>' : ""}</td><td class="mono">${esc(r.passport_number)}</td><td>${esc(r.visa_type)}</td>` +
                     `<td><span class="st ${esc(r.status)}">${esc(STATUS_LABEL[r.status] || r.status)}</span></td><td class="reason">${esc(r.reject_reason)}</td><td class="mono">${esc(r.application_code)}</td><td>${esc(r.agency_code)}</td></tr>`,
                 )

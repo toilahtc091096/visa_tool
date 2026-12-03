@@ -549,7 +549,7 @@ Tiêu chí:
 - [x] Unit test (`tests/test_house_db.py`, `test_web_portal.py`): chỉ ADMIN vào được, bộ lọc ngày/người/nhà/loại/tìm kiếm, người chạy đầu được giữ, tra người làm theo `job_id`, WF-01 đăng ký job qua `/web/progress`. 68/68 đạt.
 - [ ] Sau khi import `patched-W2`: mỗi nhân viên chạy 1 hồ sơ từ web và 1 từ WF-01, chạy curl bằng Postman. Tab Quản trị hiện đúng người, đúng nhà, đúng ngày.
 - [ ] Chạy lại một hồ sơ đã có bằng tài khoản khác: số bộ không tăng, người làm không đổi.
-- [ ] Tài khoản không phải ADMIN không thấy tab Quản trị; gọi `/web/admin/stats` trả 403.
+- [x] Tài khoản nhân viên (từ 2026-12-03): có tab Quản trị, chỉ xem và lọc hồ sơ của mình; server luôn ép `staff` = mã của tài khoản ở `/web/admin/options`, `/stats`, `/records`. Nhân viên bấm được Đồng bộ và Nhập token của từng nhà (đồng bộ cả nhà như ADMIN), kết quả chỉ trả hồ sơ của họ. Biểu đồ, lời lãi, danh sách không tìm thấy / xoá vẫn trả 403 (`tests/test_house_db.py`, `test_admin_sync.py`).
 
 **Triển khai:** Python (cùng bước 1 của W3) trước, rồi import 2 file trong `n8n-flow/patched-W2/`. Nếu import n8n trước, server cũ bỏ qua các trường mới, không lỗi.
 

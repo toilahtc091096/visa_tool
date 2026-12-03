@@ -256,17 +256,42 @@ class AdminEndpointTest(unittest.TestCase):
             mock.patch.object(self.server, "get_web_user_by_api_key", side_effect=users.get),
             mock.patch.object(admin_report, "count_by_staff_day", return_value=[{"day": "2026-11-20", "staff_code": "BAO", "house": "HAI", "total": 2}]),
             mock.patch.object(admin_report, "list_records", return_value={"total": 0, "items": [], "limit": 50, "offset": 0}),
-            mock.patch.object(admin_report, "list_staff_codes", return_value=["BAO"]),
+            mock.patch.object(admin_report, "list_staff_codes", return_value=["BAO", "HANG"]),
+            mock.patch.object(admin_report, "list_agencies", return_value=[]),
         ]
         for x in p:
             x.start()
             self.addCleanup(x.stop)
 
-    def test_admin_only(self):
+    def test_login_needed(self):
         for path in ("/web/admin/options", "/web/admin/stats", "/web/admin/records"):
             self.assertEqual(self.client.get(path).status_code, 401, path)
-            self.assertEqual(self.client.get(path, headers={"X-Api-Key": "bao-key"}).status_code, 403, path)
-            self.assertEqual(self.client.get(path, headers={"X-Api-Key": "admin-key"}).status_code, 200, path)
+            for key in ("bao-key", "admin-key"):
+                self.assertEqual(self.client.get(path, headers={"X-Api-Key": key}).status_code, 200, path)
+
+    def test_staff_sees_only_own_records(self):
+        bao = {"X-Api-Key": "bao-key"}
+        for staff in ("", "HANG", "_none", "ADMIN"):      # whatever is asked for
+            self.client.get(f"/web/admin/stats?staff={staff}&house=HAI", headers=bao)
+            f = admin_report.count_by_staff_day.call_args.args[0]
+            self.assertEqual((f["staff"], f["house"]), ("BAO", "HAI"), staff)
+            self.client.get(f"/web/admin/records?staff={staff}&q=E1", headers=bao)
+            self.assertEqual(admin_report.list_records.call_args.args[0]["staff"], "BAO", staff)
+        d = self.client.get("/web/admin/options", headers=bao).json()
+        self.assertEqual(d["staff"], ["BAO"])
+        admin_report.list_agencies.assert_called_with("BAO")
+
+    def test_rest_is_admin_only(self):
+        bao = {"X-Api-Key": "bao-key"}
+        for path in ("/web/admin/charts", "/web/admin/profit", "/web/admin/sync/HAI/not-found"):
+            self.assertEqual(self.client.get(path, headers=bao).status_code, 403, path)
+        path = "/web/admin/sync/HAI/not-found/delete"
+        self.assertEqual(self.client.post(path, headers=bao, json={"ids": [1]}).status_code, 403)
+
+    def test_account_without_staff_code_sees_nothing(self):
+        with mock.patch.object(self.server, "get_web_user_by_api_key", return_value={"username": "x", "staff_code": " "}):
+            for path in ("/web/admin/options", "/web/admin/stats", "/web/admin/records"):
+                self.assertEqual(self.client.get(path, headers={"X-Api-Key": "x"}).status_code, 403, path)
 
     def test_filters_passed(self):
         self.client.get("/web/admin/stats?date_from=2026-11-01&staff=BAO&house=HAI", headers={"X-Api-Key": "admin-key"})
@@ -275,7 +300,8 @@ class AdminEndpointTest(unittest.TestCase):
         r = self.client.get("/web/admin/stats?date_from=1/11/2026", headers={"X-Api-Key": "admin-key"})
         self.assertEqual(r.status_code, 400)
         self.client.get("/web/admin/records?q=E1&limit=20&offset=40", headers={"X-Api-Key": "admin-key"})
-        self.assertEqual(admin_report.list_records.call_args.kwargs, {"limit": 20, "offset": 40})
+        self.assertEqual(admin_report.list_records.call_args.kwargs,
+                         {"limit": 20, "offset": 40, "sort": "", "direction": ""})
 
 
 if __name__ == "__main__":

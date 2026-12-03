@@ -637,7 +637,9 @@ def web_todo_delete(request: Request, todo_id: int):
     return {"ok": True}
 
 
-# ---------- /web admin: records of all houses (staff_code ADMIN only) ----------
+# ---------- /web admin: records of all houses. ADMIN sees everyone; a staff account sees only its own
+# records (options, stats, records) and may start the sync of a house, with only its own records in the
+# result. Charts, profit and the not-found list / delete are ADMIN only. ----------
 _ADMIN_FILTER_KEYS = ("date_from", "date_to", "staff", "house", "visa_code", "status", "q", "agency", "vip")
 
 
@@ -659,19 +661,36 @@ def _admin_filters(request: Request) -> dict[str, str]:
     return filters
 
 
+def _report_staff(request: Request) -> str:
+    """Whose records the logged-in account may see: "" = everyone (ADMIN), else its own staff code."""
+    user = _web_user(request)
+    staff = str(user.get("staff_code") or "").strip().upper()
+    if not staff:  # an empty filter would mean everyone
+        raise HTTPException(status_code=403, detail={"ok": False, "error": "Tài khoản chưa có mã nhân viên"})
+    return "" if staff == "ADMIN" else staff
+
+
+def _report_filters(request: Request) -> dict[str, str]:
+    """Filters of the request; a staff account is always held to its own records, whatever it asks for."""
+    own = _report_staff(request)
+    filters = _admin_filters(request)
+    if own:
+        filters["staff"] = own
+    return filters
+
+
 @app.get("/web/admin/options")
 def web_admin_options(request: Request):
-    _web_admin(request)
-    return {"ok": True, "staff": admin_report.list_staff_codes(), "houses": list(HOUSE_NAMES),
+    own = _report_staff(request)
+    return {"ok": True, "staff": [own] if own else admin_report.list_staff_codes(), "houses": list(HOUSE_NAMES),
             "statuses": ["draft", "under_review", "pending_review", "submitted", "needs_fix", "approved", "rejected", "cancelled", "unknown"],
             "unknown_staff": admin_report.UNKNOWN_STAFF,
-            "agencies": admin_report.list_agencies(), "unknown_agency": admin_report.UNKNOWN_AGENCY}
+            "agencies": admin_report.list_agencies(own), "unknown_agency": admin_report.UNKNOWN_AGENCY}
 
 
 @app.get("/web/admin/stats")
 def web_admin_stats(request: Request):
-    _web_admin(request)
-    return {"ok": True, "rows": admin_report.count_by_staff_day(_admin_filters(request))}
+    return {"ok": True, "rows": admin_report.count_by_staff_day(_report_filters(request))}
 
 
 @app.get("/web/admin/charts")
@@ -699,30 +718,57 @@ def web_stats_page():
 @app.get("/web/admin/records")
 def web_admin_records(request: Request, limit: int = Query(50), offset: int = Query(0),
                       sort: str = Query(""), dir: str = Query("")):
-    _web_admin(request)
-    return {"ok": True, **admin_report.list_records(_admin_filters(request), limit=limit, offset=offset,
+    return {"ok": True, **admin_report.list_records(_report_filters(request), limit=limit, offset=offset,
                                                    sort=sort, direction=dir)}
+
+
+def _sync_states_for_staff(states: list[dict[str, Any]], staff: str) -> list[dict[str, Any]]:
+    """Sync states as a staff account sees them: no house totals, only its own changed records."""
+    def ids_of(last: dict[str, Any]) -> list[int]:
+        return [int(m["id"]) for m in last.get("matched_items") or [] if str(m.get("id", "")).isdigit()] + \
+               [int(i) for i in last.get("not_found_ids") or []]
+
+    own = admin_report.own_record_ids(sorted({i for s in states for i in ids_of(s.get("last") or {})}), staff)
+    out = []
+    for state in states:
+        view = {k: state[k] for k in ("ok", "error", "enabled", "running", "pending", "source", "started_at") if k in state}
+        last = state.get("last")
+        if last:
+            view["last"] = {
+                **{k: last.get(k) for k in ("ok", "source", "started_at", "finished_at", "seconds", "error")},
+                "matched_items": [m for m in last.get("matched_items") or []
+                                  if str(m.get("id", "")).isdigit() and int(m["id"]) in own],
+                "not_found": len(own & {int(i) for i in last.get("not_found_ids") or []}),
+                # nothing matched at all: the token of the house is expired (see _sync_not_found)
+                "token_expired": bool(last.get("not_found_ids")) and not last.get("matched"),
+            }
+        out.append(view)
+    return out
 
 
 @app.get("/web/admin/sync")
 async def web_admin_sync_status(request: Request):
     """Sync state of every house (asks each house instance)."""
-    _web_admin(request)
+    own = _report_staff(request)
     names = list(WEB_HOUSES)
     states = await asyncio.gather(*(asyncio.to_thread(web_portal.sync_status, h) for h in names))
+    if own:
+        states = await asyncio.to_thread(_sync_states_for_staff, list(states), own)
     return {"ok": True, "houses": [{"house": h, **s} for h, s in zip(names, states)]}
 
 
 @app.post("/web/admin/sync/{house}")
 async def web_admin_sync_start(house: str, request: Request):
-    """Start the draft-status sync of one house now."""
-    user = _web_admin(request)
+    """Start the draft-status sync of one house now (the whole house, also when a staff account asks)."""
+    own = _report_staff(request)
     try:
         result = await asyncio.to_thread(web_portal.sync_start, house.upper())
     except web_portal.FormError as exc:
         raise HTTPException(status_code=400, detail={"ok": False, "error": str(exc)})
-    log_event({"step": "web_admin_sync", "house": house.upper(), "user": user.get("staff_code"),
+    log_event({"step": "web_admin_sync", "house": house.upper(), "user": own or "ADMIN",
                "ok": result.get("ok"), "started": result.get("started"), "queued": result.get("queued")})
+    if own:  # the answer carries the last result of the whole house
+        result = {k: result[k] for k in ("ok", "error", "started", "queued") if k in result}
     return {"house": house.upper(), **result}
 
 
