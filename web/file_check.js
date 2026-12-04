@@ -19,6 +19,7 @@
 
   // Tiền tố riêng của từng loại visa: series -> loại visa dùng nó, tên để hiện.
   const OWN = {
+    lkhac: ['L'],
     thumoi: ['M'], dktq: ['M'], dkvn: ['M'], qdct: ['M'],
     fthumoi: ['F'], fqddh: ['F'],
     xnh: ['X1', 'X2'], xjw: ['X1', 'X2'],
@@ -36,7 +37,7 @@
   const U18_TT_RE = /^duoi18_tt(\d+)$/;
   const U18_NORTH_MAX = 5;
   // Đánh số liên tục 1, 2, 3… (thứ tự trang / thứ tự người)
-  const NUMBERED = ['qmoi', 'smoi', 'qcm', 'scm', 'qkhac', 'skhac', 'qthumoi', 'sthumoi', 'smoi_ruot', 'cv', 'con',
+  const NUMBERED = ['lkhac', 'qmoi', 'smoi', 'qcm', 'scm', 'qkhac', 'skhac', 'qthumoi', 'sthumoi', 'smoi_ruot', 'cv', 'con',
                     'fthumoi', 'fqddh', 'xnh', 'xjw', 'thumoi', 'dktq', 'dkvn', 'qdct'];
   const LABEL = {
     family_father: 'bố (tt_cha)', family_mother: 'mẹ (tt_me)', family_child: 'con (con_N)', family_spouse: 'vợ / chồng (vo_chong)',
@@ -71,6 +72,7 @@
     if (tokenize(raw).join('') === 'infopdf') return 'info';
     if (/^cv_/i.test(raw)) return 'companion_passport';
     if (/^(fthumoi|fqddh|xjw|xnh)[_\-]?/i.test(raw)) return 'study_documents';
+    if (/^lkhac[_\-]?/i.test(raw)) return 'visit_other_document';
     if (/^[qs]thumoi[_\-]?/i.test(raw)) return 'visit_invitation_letter';
     if (/^smoi[_\-]?ruot/i.test(raw)) return 'visit_inviter_relative';
     if (/^[qs]khac[_\-]?/i.test(raw)) return 'visit_other_document';
@@ -97,7 +99,7 @@
     return String(stem).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D')
       .replace(/[^A-Za-z0-9_-]+/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '') || 'file';
   }
-  const SERIES_RE = /^(smoi_ruot|qthumoi|sthumoi|fthumoi|qbaolanh|qchuki|qchuky|schuki|schuky|qkhac|skhac|fqddh|thumoi|qmoi|smoi|qcm|scm|qdct|dkvn|dktq|xnh|xjw|qbl|cv|con|tt_cha|tt_me|vo_chong)(?:[_-]?(\d+))?(?:[_-]goc)?$/i;
+  const SERIES_RE = /^(smoi_ruot|qthumoi|sthumoi|fthumoi|qbaolanh|qchuki|qchuky|schuki|schuky|qkhac|skhac|lkhac|fqddh|thumoi|qmoi|smoi|qcm|scm|qdct|dkvn|dktq|xnh|xjw|qbl|cv|con|tt_cha|tt_me|vo_chong)(?:[_-]?(\d+))?(?:[_-]goc)?$/i;
   // series + số thứ tự của tên đúng mẫu (qmoi_2 -> qmoi, 2). Không khớp -> null.
   function series(stem) {
     const m = String(stem).toLowerCase().match(SERIES_RE);

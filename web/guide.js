@@ -105,7 +105,7 @@ function treeLines(lines) {
 const nameKinds = `<div class="tbl-wrap" style="margin-top:10px"><table class="data">
   <tr><th>Loại file</th><th>Tên file</th></tr>
   <tr><td>File cơ bản: hộ chiếu, ảnh thẻ, trang trắng, CT07, visa cũ</td><td><b>Không cần đổi tên</b> — chỉ cần tên tiếng Anh, không dấu (a-z A-Z 0-9 _ -). AI tự nhận ra.</td></tr>
-  <tr><td>Người thân cắt từ hộ khẩu, người đi cùng, giấy tờ dưới 18</td><td><b>Đổi về đúng tên như hướng dẫn</b>: <code>tt_cha</code>, <code>tt_me</code>, <code>vo_chong</code>, <code>con_1</code>, <code>cv_1</code>, <code>duoi18_ks</code>…</td></tr>
+  <tr><td>Người thân cắt từ hộ khẩu, người đi cùng, giấy tờ dưới 18, giấy tờ khác</td><td><b>Đổi về đúng tên như hướng dẫn</b>: <code>tt_cha</code>, <code>tt_me</code>, <code>vo_chong</code>, <code>con_1</code>, <code>cv_1</code>, <code>duoi18_ks</code>, <code>lkhac_1</code>…</td></tr>
 </table></div>`;
 // Ảnh ví dụ: web/guide/vd/<key>/ (admin thả ảnh vào, server liệt kê). key = tên file bỏ số cuối,
 // trừ các file mà mỗi số là 1 giấy khác nhau (mặt trước / mặt sau).
@@ -131,6 +131,7 @@ const GUIDES = {
                    'tt_cha.jpg            <span class="hint">bố — cắt từ hộ khẩu, nếu có — đổi về đúng tên như hướng dẫn</span>', 'tt_me.jpg             <span class="hint">mẹ — cắt từ hộ khẩu, nếu có — đổi về đúng tên như hướng dẫn</span>');
         if (o.kind === 'giadinh') lines.push('cv_1.jpg              <span class="hint">hộ chiếu người đi cùng 1 — đổi về đúng tên như hướng dẫn</span>', 'cv_2.jpg              <span class="hint">hộ chiếu người đi cùng 2 — đổi về đúng tên như hướng dẫn</span>');
         if (o.u18) lines.push(...u18Tree(h));
+        lines.push('lkhac_1.jpg           <span class="hint">giấy tờ khác, nếu có — đổi về đúng tên như hướng dẫn</span>');
         const tree = treeLines(lines);
         return `<p>Theo lựa chọn ở trên (nhà ${esc(h)}), thư mục hồ sơ có dạng:</p>
           <div class="gtree">L30 - NGUYEN VAN A/\n${tree}</div>
@@ -166,6 +167,10 @@ const GUIDES = {
         </div>
         ${fileTable(FAMILY_FILES.map(([n, w]) => [n, esc(w)]), 'Là ai (so với người xin visa)')}
         <p class="hint">Con đánh số theo tuổi: con_1 lớn nhất. Một người có 2 ảnh thì thêm số: tt_cha_1, tt_cha_2.</p>` },
+      { id: 'lkhac', title: 'Giấy tờ khác (lkhac_)', hint: 'nếu có · đặt đúng tên', html: () => `
+        <p>Giấy bổ sung cho hồ sơ L mà không thuộc loại nào ở trên: đặt <code>lkhac_1</code>, <code>lkhac_2</code>. Hệ thống chỉ tải lên, không đọc nội dung.</p>
+        ${fileTable([['lkhac_1', 'Giấy tờ khác thứ 1'], ['lkhac_2', 'Giấy tờ khác thứ 2']])}
+        <p class="hint">Chỉ <b>2 file</b> <code>lkhac_</code> đầu tiên được tải lên — nhiều hơn thì ghép nhiều trang vào 1 file PDF.</p>` },
       { id: 'err', title: 'Lỗi hay gặp', hint: 'kiểm tra trước khi Gửi', html: () => `
         <ul><li>Tên file có dấu cách hoặc dấu tiếng Việt (<code>ảnh hộ chiếu.jpg</code>) → đổi sang không dấu, không cách.</li>
             <li>File người thân / đi cùng / dưới 18 đặt sai tên (<code>bo.jpg</code>, <code>cv1.jpg</code>, <code>ks.jpg</code>) → phải đúng <code>tt_cha</code>, <code>cv_1</code>, <code>duoi18_ks</code>…</li>

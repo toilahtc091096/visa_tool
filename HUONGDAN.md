@@ -42,7 +42,7 @@ Có **2 loại tên file** — đây là quy tắc quan trọng nhất:
 | Loại file                                                                                                                                                               | Cách đặt tên                                                                                                                                                                      |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **File cơ bản**: hộ chiếu, ảnh thẻ, trang trắng hộ chiếu, CT07 / xác nhận cư trú, visa TQ cũ                                                                            | **Giữ tên gốc, không cần đổi** — AI tự đọc ra là giấy gì. Chỉ cần tên là chữ không dấu, số, `_`, `-` (a-z A-Z 0-9 \_ -). Ví dụ hợp lệ: `IMG_2041.jpg`, `scan-01.png`, `ct07.pdf`. |
-| **File có tiền tố cố định**: người thân cắt từ hộ khẩu (`tt_`…), người đi cùng (`cv_`), dưới 18 (`duoi18_`), giấy riêng của từng loại visa (`thumoi`, `qmoi_`, `scm_`…) | **Đổi về đúng tên như hướng dẫn** — hệ thống nhận diện theo tên/tiền tố.                                                                                                          |
+| **File có tiền tố cố định**: người thân cắt từ hộ khẩu (`tt_`…), người đi cùng (`cv_`), dưới 18 (`duoi18_`), giấy riêng của từng loại visa (`lkhac_`, `thumoi`, `qmoi_`, `scm_`…) | **Đổi về đúng tên như hướng dẫn** — hệ thống nhận diện theo tên/tiền tố.                                                                                                          |
 
 - Tên có dấu cách hoặc dấu tiếng Việt → đổi sang không dấu, không cách.
 - Đuôi file giữ nguyên (.jpg, .png, .pdf).
@@ -128,6 +128,7 @@ Lựa chọn trong hướng dẫn: **Hồ sơ** Cá nhân / Gia đình → nếu
 - File cơ bản + hộ khẩu cắt từng người (nếu có).
 - Gia đình: thêm `cv_1`, `cv_2`… cho người đi cùng.
 - Dưới 18: thêm bộ `duoi18_`.
+- Giấy tờ khác (nếu có): `lkhac_1`, `lkhac_2` — chỉ tải lên, không đọc; cả 2 miền lấy 2 file đầu (`constants.py` OTHER_MATERIALS).
 - Miền Nam (TAI) chỉ có L30.
 
 ### M — thương mại (công ty TQ mời người VN)
@@ -220,7 +221,7 @@ Lựa chọn: **Tuổi** Từ 18 / Dưới 18 · **Chữ ký người mời** V�
 | Quan hệ khác                | giấy chứng minh đúng quan hệ đó                                                | các giấy quan hệ còn lại          |
 
 Cùng 1 tờ ĐKKH có thể là `qcm_` ở hồ sơ này nhưng `qkhac_` ở hồ sơ khác — xem quan hệ người mời trước.
-(Chưa xác nhận: bố mẹ mời con có dùng giấy khai sinh không — đã hỏi người dùng, chưa có trả lời.)
+Bố mẹ mời con: `qcm_` cũng là **giấy khai sinh** (của người con) — người dùng xác nhận 2026-12-04.
 
 **Chữ ký `_goc`** (WF-04: `qchuki_` / `qbaolanh_` / `qbl_` / `schuki_` kết thúc `_goc`):
 

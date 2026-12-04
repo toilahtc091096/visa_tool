@@ -196,6 +196,10 @@ test('16 anh_con.jpg -> warn bị hiểu là con', () => assert.ok(/con/.test(fi
 test('16 thong_tin_cong_viec.jpg -> warn (cho biết hệ thống hiểu là gì)', () => assert.strictEqual(fileOf(run([...BASIC_N, 'thong_tin_cong_viec.jpg'], 'L'), 'thong_tin_cong_viec.jpg').level, 'warn'));
 test('đường dẫn thư mục con: chỉ xét tên file', () => assert.strictEqual(fileOf(run([...BASIC_N, 'sub/tt_me.jpg'], 'L'), 'sub/tt_me.jpg').level, 'ok'));
 
+// ---------- lkhac_ (giấy khác của visa L) ----------
+test('lkhac_1 trong L -> ok', () => assert.strictEqual(fileOf(run([...BASIC_N, 'lkhac_1.jpg'], 'L'), 'lkhac_1.jpg').level, 'ok'));
+test('lkhac_1 trong M -> err', () => assert.strictEqual(fileOf(run([...BASIC_N, 'lkhac_1.jpg'], 'M'), 'lkhac_1.jpg').level, 'err'));
+
 // ---------- tóm tắt các file sẽ tải lên ----------
 const sumOf = (files, visa = 'L', house = 'HAI') => run(files, visa, house).summary
   .map((g) => `${g.label} (${g.files.length})` + (g.files.some((f) => f.what) ? ': ' + g.files.map((f) => `${f.name}=${f.what}`).join(', ') : ''));
@@ -224,7 +228,7 @@ test('tóm tắt: M + người đi cùng, sắp con_2 sau con_1, con_10 sau con_
 ]));
 
 // ---------- n8nGroup = code thật của n8n (khi có bản export trong n8n-flow/workflows, bị gitignore) ----------
-const SAMPLES = ['IMG_2041.jpg', 'info.pdf', 'cv_1.jpg', 'cv1.jpg', 'fthumoi_1.jpg', 'fqddh_1.pdf', 'xnh_1.jpg', 'xjw_1.jpg',
+const SAMPLES = ['IMG_2041.jpg', 'lkhac_1.jpg', 'lkhac2.pdf', 'info.pdf', 'cv_1.jpg', 'cv1.jpg', 'fthumoi_1.jpg', 'fqddh_1.pdf', 'xnh_1.jpg', 'xjw_1.jpg',
   'qthumoi_1.jpg', 'sthumoi_1.pdf', 'smoi_ruot_1.jpg', 'smoiruot.jpg', 'smoi_1_ruot.jpg', 'qkhac_1.jpg', 'skhac_2.jpg', 'qmoi_1.jpg',
   'qmoi1.jpg', 'smoi_2.jpg', 'qcm_1.jpg', 'scm_3.jpg', 'qchuki_1_goc.png', 'qchuky_1.png', 'schuki_1.png', 'qbaolanh_1.png',
   'qbl_1.png', 'qblgoc_1.png', 'abcdefghijklmnopqrstuvwxyz.jpg', 'duoi18_ks.jpg', 'duoi18_pay.jpg', 'duoi18ks.jpg', 'duoi18_tt1.jpg', 'duoi18_tt12.pdf',
