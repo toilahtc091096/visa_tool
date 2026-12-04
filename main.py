@@ -1,11 +1,12 @@
 import asyncio
+import re
 from datetime import date
 import unicodedata
 from typing import Any
 
 from flows import run_flow
 from visa_types import normalize_visa_type
-from utils import load_authorization
+from utils import date_util, load_authorization
 from utils.person_name import join_person_name
 
 DEFAULT_CASE: dict[str, Any] = {
@@ -216,6 +217,50 @@ def _normalize_children_list(value: Any) -> list[dict[str, Any]]:
     return children
 
 
+# Date fields of the /run body, sent to COVA as yyyy-mm-dd.
+_DATE_FIELDS = (
+    "fatherBirthDate",
+    "motherBirthDate",
+    "childBirthDate",
+    "birthday",
+    "old_issueDate",
+    "residence_issueDate",
+    "inviterBirth",
+    "arrivalDate",
+    "departureDate",
+    "work_from",
+    "work_to",
+)
+
+
+def _normalize_case_dates(data: dict[str, Any]) -> None:
+    """Dates read by AI may come as "9 TH MAY 1955": rewrite them as yyyy-mm-dd
+    (passengers: dd.mm.yyyy). Text that is not a date stays unchanged."""
+
+    def fix(item: dict[str, Any], key: str, dotted: bool = False) -> None:
+        value = item.get(key)
+        if not isinstance(value, str) or not value.strip():
+            return
+        # Work dates may be year-month only (YYYY-MM)
+        if key.startswith("work_") and re.fullmatch(r"\d{4}-\d{2}", value.strip()):
+            return
+        iso = date_util.to_iso_date(value)
+        if iso:
+            item[key] = ".".join(reversed(iso.split("-"))) if dotted else iso
+
+    for key in _DATE_FIELDS:
+        fix(data, key)
+    for child in data["children"]:
+        fix(child, "childBirthDate")
+    passengers = data.get("passengers")
+    if isinstance(passengers, list):
+        data["passengers"] = [dict(p) if isinstance(p, dict) else p for p in passengers]
+        for passenger in data["passengers"]:
+            if isinstance(passenger, dict):
+                fix(passenger, "birth_date_dd_mm_yyyy", dotted=True)
+                fix(passenger, "expired_day_dd_mm_yyyy", dotted=True)
+
+
 def build_case(case: dict[str, Any] | None = None) -> dict[str, Any]:
     merged = dict(DEFAULT_CASE)
     if case:
@@ -241,6 +286,7 @@ def build_case(case: dict[str, Any] | None = None) -> dict[str, Any]:
         merged.get("upload_config_keys")
     )
     merged["children"] = _normalize_children_list(merged.get("children"))
+    _normalize_case_dates(merged)
     if merged["children"]:
         first_child = merged["children"][0]
         if not str(merged.get("childFamilyName", "") or "").strip():

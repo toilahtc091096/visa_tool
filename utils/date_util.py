@@ -2,6 +2,7 @@ import random
 from datetime import date, timedelta, datetime
 from typing import List, Dict, Union
 import re
+import unicodedata
 
 
 def year_month_str(d: date) -> str:
@@ -64,6 +65,53 @@ def parse_date(date_str: str):
         return datetime.strptime(date_str, "%Y-%m-%d").date()
     except (ValueError, TypeError):
         return None
+
+
+_MONTHS = "JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC"
+# (pattern, order of the groups). Same rules as toIsoDate in the n8n nodes.
+_DATE_PATTERNS = [
+    (re.compile(pattern), order)
+    for pattern, order in (
+        (r"^(\d{4}) ?[-/. 年] ?(\d{1,2}) ?[-/. 月] ?(\d{1,2}) ?日?(?:[T ]\d{1,2}:.*)?$", "ymd"),
+        (r"^(\d{4})(\d{2})(\d{2})$", "ymd"),
+        (r"^(\d{4}) ?[-/. 年] ?(\d{1,2}) ?月?$", "ym"),
+        (r"^(\d{4}) ?年?$", "y"),
+        (r"^(\d{1,2}) ?[-/. ] ?(\d{1,2}) ?[-/. ] ?(\d{4})$", "dmy"),
+        (r"^(\d{1,2}) ?[-/. ] ?(\d{4})$", "my"),
+        (r"^(?:NGAY )?(\d{1,2})[ ,]*(?:THANG|THG|TH)\.? ?(\d{1,2})[ ,]*(?:NAM )?(\d{4})$", "dmy"),
+        (r"^(?:THANG|THG|TH)\.? ?(\d{1,2})[ ,]*(?:NAM )?(\d{4})$", "my"),
+        (
+            r"^(\d{1,2}) ?(?:ST|ND|RD|TH)?[^A-Z0-9]*(?:(?:DAY )?OF )?(?:\d{1,2} ?月[ /]*)?"
+            rf"({_MONTHS})[A-Z]*[^0-9]*(\d{{4}})$",
+            "dmy",
+        ),
+        (rf"^({_MONTHS})[A-Z]*[^A-Z0-9]*(\d{{1,2}}) ?(?:ST|ND|RD|TH)?[^A-Z0-9]*(\d{{4}})$", "mdy"),
+        (rf"^({_MONTHS})[A-Z]*[^A-Z0-9]*(\d{{4}})$", "my"),
+        (rf"^(\d{{4}})[^A-Z0-9]*({_MONTHS})[A-Z]*[^A-Z0-9]*(\d{{1,2}}) ?(?:ST|ND|RD|TH)?$", "ymd"),
+    )
+]
+
+
+def to_iso_date(value) -> str:
+    """Any usual way to write a date ("9 TH MAY 1955", "09/05/1955",
+    "ngày 9 tháng 5 năm 1955", "1955年5月9日"...) as yyyy-mm-dd. A missing or 00
+    day/month becomes 01. Text that is not a date gives ""."""
+    text = unicodedata.normalize("NFD", str(value or ""))
+    text = "".join(ch for ch in text if unicodedata.category(ch) != "Mn")
+    text = re.sub(r"\s+", " ", text.replace("đ", "d").replace("Đ", "D").upper()).strip(" .,;:")
+    for pattern, order in _DATE_PATTERNS:
+        m = pattern.match(text)
+        if not m:
+            continue
+        parts = dict(zip(order, m.groups()))
+        month = parts.get("m", "0")
+        if not month.isdigit():
+            month = _MONTHS.split("|").index(month) + 1
+        try:
+            return date(int(parts["y"]), int(month) or 1, int(parts.get("d", 0)) or 1).isoformat()
+        except ValueError:
+            return ""
+    return ""
 
 
 def format_date(date_text):
