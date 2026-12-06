@@ -455,6 +455,46 @@ class EndpointTest(unittest.TestCase):
             self.assertEqual(self.client.delete("/web/curl-failed/5", headers={"X-Api-Key": "admin-key"}).status_code, 200)
             self.assertEqual(self.client.delete("/web/curl-failed/6", headers={"X-Api-Key": "admin-key"}).status_code, 404)
 
+    def test_admin_manages_users(self):
+        db = self.server.web_users_db
+        admin = {"id": 9, "username": "boss", "staff_code": "ADMIN", "api_key": "admin-key"}
+        keys = {"admin-key": admin, "user-key": {"id": 1, "username": "bao", "staff_code": "BAO", "api_key": "user-key"}}
+        made = {"username": "hang", "staff_code": "HANG", "active": True}
+        with mock.patch.object(self.server, "get_web_user_by_api_key", side_effect=keys.get), \
+             mock.patch.object(db, "list_web_users", return_value=[made]), \
+             mock.patch.object(db, "create_web_user", side_effect=lambda u, p, s: None if u == "bao" else dict(made)) as create, \
+             mock.patch.object(db, "update_web_user", side_effect=lambda u, **kw: None if u == "ghost" else {"username": u}) as update:
+            A = {"X-Api-Key": "admin-key"}
+            # staff accounts: nothing
+            self.assertEqual(self.client.get("/web/admin/users", headers={"X-Api-Key": "user-key"}).status_code, 403)
+            self.assertEqual(self.client.post("/web/admin/users", json={}, headers={"X-Api-Key": "user-key"}).status_code, 403)
+            self.assertEqual(self.client.get("/web/admin/users", headers=A).json()["items"], [made])
+            # create: cleaned, checked, never overwrites
+            r = self.client.post("/web/admin/users", json={"username": " Hang ", "staff_code": "hang", "password": "secret1"}, headers=A)
+            self.assertEqual(r.status_code, 200)
+            self.assertEqual(create.call_args.args, ("hang", "secret1", "HANG"))
+            self.assertEqual(self.client.post("/web/admin/users", json={"username": "bao", "staff_code": "BAO", "password": "secret1"}, headers=A).status_code, 409)
+            for bad in ({"username": "h", "staff_code": "H", "password": "secret1"},
+                        {"username": "hằng", "staff_code": "H", "password": "secret1"},
+                        {"username": "hang", "staff_code": "HA NG", "password": "secret1"},
+                        {"username": "hang", "staff_code": "HANG", "password": "123"}):
+                self.assertEqual(self.client.post("/web/admin/users", json=bad, headers=A).status_code, 400, bad)
+            # update: only what is given
+            r = self.client.post("/web/admin/users/hang", json={"active": False}, headers=A)
+            self.assertEqual(r.status_code, 200)
+            self.assertEqual(update.call_args.kwargs, {"staff_code": None, "password": None, "active": False, "reset_key": False})
+            self.client.post("/web/admin/users/hang", json={"staff_code": "long", "password": "newpass", "reset_key": True}, headers=A)
+            self.assertEqual(update.call_args.kwargs, {"staff_code": "LONG", "password": "newpass", "active": None, "reset_key": True})
+            self.assertEqual(self.client.post("/web/admin/users/ghost", json={"active": True}, headers=A).status_code, 404)
+            self.assertEqual(self.client.post("/web/admin/users/hang", json={"password": "123"}, headers=A).status_code, 400)
+            # an ADMIN cannot lock or demote itself; a new own key logs it out
+            n = update.call_count
+            self.assertEqual(self.client.post("/web/admin/users/boss", json={"active": False}, headers=A).status_code, 400)
+            self.assertEqual(self.client.post("/web/admin/users/boss", json={"staff_code": "BAO"}, headers=A).status_code, 400)
+            self.assertEqual(update.call_count, n)
+            self.assertTrue(self.client.post("/web/admin/users/boss", json={"reset_key": True}, headers=A).json()["self_logged_out"])
+            self.assertFalse(self.client.post("/web/admin/users/hang", json={"reset_key": True}, headers=A).json()["self_logged_out"])
+
 
 if __name__ == "__main__":
     unittest.main()

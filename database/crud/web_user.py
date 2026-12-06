@@ -105,3 +105,68 @@ def get_web_user_by_api_key(api_key: str) -> dict[str, Any] | None:
         "SELECT id, username, staff_code, api_key FROM web_users WHERE api_key = %s AND active",
         (key,),
     )
+
+
+# ---------- account management from the /web "Người dùng" tab (ADMIN) ----------
+_USER_COLUMNS = "id, username, staff_code, active, created_at, updated_at"
+
+
+def list_web_users() -> list[dict[str, Any]]:
+    """Every account (active first, then by name); never the password hash or the api key."""
+    conn = get_connection()
+    try:
+        with conn.cursor(cursor_factory=RealDictCursor) as cursor:
+            cursor.execute(f"SELECT {_USER_COLUMNS} FROM web_users ORDER BY active DESC, username")
+            return [dict(r) for r in cursor.fetchall()]
+    finally:
+        conn.close()
+
+
+def create_web_user(username: str, password: str, staff_code: str) -> dict[str, Any] | None:
+    """New account; None when the username is taken (an existing account is never overwritten here)."""
+    sql = f"""
+        INSERT INTO web_users (username, password_hash, staff_code, api_key)
+        VALUES (%s, %s, %s, %s)
+        ON CONFLICT (username) DO NOTHING
+        RETURNING {_USER_COLUMNS}
+    """
+    conn = get_connection()
+    try:
+        with conn:
+            with conn.cursor(cursor_factory=RealDictCursor) as cursor:
+                cursor.execute(sql, (username, hash_password(password), staff_code, new_api_key()))
+                row = cursor.fetchone()
+                return dict(row) if row else None
+    finally:
+        conn.close()
+
+
+def update_web_user(username: str, *, staff_code: str | None = None, password: str | None = None,
+                    active: bool | None = None, reset_key: bool = False) -> dict[str, Any] | None:
+    """Change what is given; None when there is no such account. A new password or reset_key
+    issues a new api key, so the person is logged out everywhere."""
+    sets, params = [], []
+    if staff_code is not None:
+        sets.append("staff_code = %s")
+        params.append(staff_code)
+    if password is not None:
+        sets.append("password_hash = %s")
+        params.append(hash_password(password))
+    if active is not None:
+        sets.append("active = %s")
+        params.append(active)
+    if reset_key or password is not None:
+        sets.append("api_key = %s")
+        params.append(new_api_key())
+    if not sets:
+        return _fetch_one(f"SELECT {_USER_COLUMNS} FROM web_users WHERE username = %s", (username,))
+    sql = f"UPDATE web_users SET {', '.join(sets)}, updated_at = NOW() WHERE username = %s RETURNING {_USER_COLUMNS}"
+    conn = get_connection()
+    try:
+        with conn:
+            with conn.cursor(cursor_factory=RealDictCursor) as cursor:
+                cursor.execute(sql, (*params, username))
+                row = cursor.fetchone()
+                return dict(row) if row else None
+    finally:
+        conn.close()

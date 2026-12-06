@@ -1275,7 +1275,7 @@
         padding: 7px 14px;
       }
       /* ---------- tabs "Quản trị" and "Lời lãi": one card per section, rules scoped to the two tabs ---------- */
-      :is(#adminCard, #profitCard) .a-sec {
+      :is(#adminCard, #profitCard, #usersCard) .a-sec {
         background: var(--card);
         border: 1px solid var(--line);
         border-radius: 12px;
@@ -1283,7 +1283,7 @@
         margin-bottom: 16px;
         box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
       }
-      :is(#adminCard, #profitCard) .a-head {
+      :is(#adminCard, #profitCard, #usersCard) .a-head {
         display: flex;
         align-items: center;
         justify-content: space-between;
@@ -1291,23 +1291,23 @@
         gap: 4px 16px;
         margin-bottom: 14px;
       }
-      :is(#adminCard, #profitCard) h2 {
+      :is(#adminCard, #profitCard, #usersCard) h2 {
         margin: 0;
         font-size: 18px;
         line-height: 1.35;
       }
-      :is(#adminCard, #profitCard) button:focus-visible,
-      :is(#adminCard, #profitCard) a:focus-visible,
-      :is(#adminCard, #profitCard) input:focus-visible,
-      :is(#adminCard, #profitCard) select:focus-visible {
+      :is(#adminCard, #profitCard, #usersCard) button:focus-visible,
+      :is(#adminCard, #profitCard, #usersCard) a:focus-visible,
+      :is(#adminCard, #profitCard, #usersCard) input:focus-visible,
+      :is(#adminCard, #profitCard, #usersCard) select:focus-visible {
         outline: 2px solid var(--accent);
         outline-offset: 1px;
       }
-      :is(#adminCard, #profitCard) button.secondary:not(:disabled):not(.on):hover {
+      :is(#adminCard, #profitCard, #usersCard) button.secondary:not(:disabled):not(.on):hover {
         background: var(--info-bg);
         border-color: var(--accent);
       }
-      :is(#adminCard, #profitCard) .a-head a {
+      :is(#adminCard, #profitCard, #usersCard) .a-head a {
         color: var(--accent);
         font-size: 15px;
         font-weight: 600;
@@ -1428,7 +1428,7 @@
       .sync-nums button:hover span {
         text-decoration: underline;
       }
-      :is(#adminCard, #profitCard) .sync-nums button:focus-visible {
+      :is(#adminCard, #profitCard, #usersCard) .sync-nums button:focus-visible {
         outline-offset: -2px;
       }
       .sync-note {
@@ -1443,7 +1443,7 @@
         background: var(--err-bg);
         color: var(--err);
       }
-      :is(#adminCard, #profitCard) .sync-note button {
+      :is(#adminCard, #profitCard, #usersCard) .sync-note button {
         display: block;
         margin: 8px 0 0;
         padding: 6px 12px;
@@ -1468,24 +1468,24 @@
         display: none;
       }
       /* filters */
-      :is(#adminCard, #profitCard) .filters {
+      :is(#adminCard, #profitCard, #usersCard) .filters {
         grid-template-columns: repeat(6, minmax(0, 1fr));
       }
       @media (max-width: 1100px) {
-        :is(#adminCard, #profitCard) .filters {
+        :is(#adminCard, #profitCard, #usersCard) .filters {
           grid-template-columns: repeat(3, minmax(0, 1fr));
         }
       }
       @media (max-width: 620px) {
-        :is(#adminCard, #profitCard) .filters {
+        :is(#adminCard, #profitCard, #usersCard) .filters {
           grid-template-columns: repeat(2, minmax(0, 1fr));
         }
-        :is(#adminCard, #profitCard) .a-sec {
+        :is(#adminCard, #profitCard, #usersCard) .a-sec {
           padding: 16px 14px;
         }
       }
-      :is(#adminCard, #profitCard) .filters input,
-      :is(#adminCard, #profitCard) .filters select {
+      :is(#adminCard, #profitCard, #usersCard) .filters input,
+      :is(#adminCard, #profitCard, #usersCard) .filters select {
         height: 44px;
         font-size: 15px;
       }
@@ -1493,51 +1493,70 @@
         #adminCard.mine .filters {
           grid-template-columns: repeat(5, minmax(0, 1fr));
         }
+        #usersCard .filters {
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+        }
+      }
+      /* tab "Người dùng" */
+      #usersCard td.acts {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      #usersCard tr.off td:not(.acts) {
+        color: var(--muted);
+      }
+      #usersCard tr.editing td {
+        background: var(--info-bg);
+      }
+      #usersCard input[readonly] {
+        background: var(--track);
+        color: var(--muted);
       }
       /* a filter that narrows the list */
-      :is(#adminCard, #profitCard) select.set {
+      :is(#adminCard, #profitCard, #usersCard) select.set {
         border-color: var(--accent);
         background: var(--info-bg);
         color: var(--info);
         font-weight: 600;
       }
-      :is(#adminCard, #profitCard) .quick {
+      :is(#adminCard, #profitCard, #usersCard) .quick {
         align-items: center;
         margin-bottom: 0;
       }
-      :is(#adminCard, #profitCard) .quick button.on {
+      :is(#adminCard, #profitCard, #usersCard) .quick button.on {
         background: var(--info-bg);
         border-color: var(--accent);
         color: var(--info);
       }
-      :is(#adminCard, #profitCard) .quick :is(#aLoad, #pLoad) {
+      :is(#adminCard, #profitCard, #usersCard) .quick :is(#aLoad, #pLoad) {
         padding: 8px 22px;
       }
       /* totals: colour = status, bar = share of the total */
-      :is(#adminCard, #profitCard) .tiles {
+      :is(#adminCard, #profitCard, #usersCard) .tiles {
         margin: 0 0 8px;
       }
-      :is(#adminCard, #profitCard) .tile {
+      :is(#adminCard, #profitCard, #usersCard) .tile {
         --c: var(--muted);
         padding: 14px 16px;
         background: var(--card);
       }
-      :is(#adminCard, #profitCard) .tile.total {
+      :is(#adminCard, #profitCard, #usersCard) .tile.total {
         --c: var(--accent);
       }
-      :is(#adminCard, #profitCard) .tile.in_progress {
+      :is(#adminCard, #profitCard, #usersCard) .tile.in_progress {
         --c: var(--info);
       }
-      :is(#adminCard, #profitCard) .tile.approved {
+      :is(#adminCard, #profitCard, #usersCard) .tile.approved {
         --c: var(--ok);
       }
-      :is(#adminCard, #profitCard) .tile.rejected {
+      :is(#adminCard, #profitCard, #usersCard) .tile.rejected {
         --c: var(--err);
       }
-      :is(#adminCard, #profitCard) .tile .l {
+      :is(#adminCard, #profitCard, #usersCard) .tile .l {
         font-weight: 600;
       }
-      :is(#adminCard, #profitCard) .tile .n {
+      :is(#adminCard, #profitCard, #usersCard) .tile .n {
         display: flex;
         align-items: baseline;
         justify-content: space-between;
@@ -1546,31 +1565,31 @@
         line-height: 1.3;
         color: var(--c);
       }
-      :is(#adminCard, #profitCard) .tile.draft .n {
+      :is(#adminCard, #profitCard, #usersCard) .tile.draft .n {
         color: var(--text);
       }
-      :is(#adminCard, #profitCard) .tile.zero .n {
+      :is(#adminCard, #profitCard, #usersCard) .tile.zero .n {
         color: var(--muted);
       }
-      :is(#adminCard, #profitCard) .tile .n small {
+      :is(#adminCard, #profitCard, #usersCard) .tile .n small {
         font-size: 14px;
         font-weight: 600;
         color: var(--muted);
       }
-      :is(#adminCard, #profitCard) .tile .share {
+      :is(#adminCard, #profitCard, #usersCard) .tile .share {
         height: 5px;
         margin-top: 8px;
         border-radius: 3px;
         overflow: hidden;
         background: var(--track);
       }
-      :is(#adminCard, #profitCard) .tile .share i {
+      :is(#adminCard, #profitCard, #usersCard) .tile .share i {
         display: block;
         height: 100%;
         background: var(--c);
       }
       @media (max-width: 700px) {
-        :is(#adminCard, #profitCard) .tile.total {
+        :is(#adminCard, #profitCard, #usersCard) .tile.total {
           grid-column: 1 / -1;
         }
       }
@@ -1665,35 +1684,35 @@
         content: "▼";
         opacity: 1;
       }
-      :is(#adminCard, #profitCard) table.data th {
+      :is(#adminCard, #profitCard, #usersCard) table.data th {
         z-index: 1;
         color: var(--text);
       }
-      :is(#adminCard, #profitCard) table.data td {
+      :is(#adminCard, #profitCard, #usersCard) table.data td {
         padding: 10px;
       }
-      :is(#adminCard, #profitCard) table.data tr:last-child td {
+      :is(#adminCard, #profitCard, #usersCard) table.data tr:last-child td {
         border-bottom: 0;
       }
-      :is(#adminCard, #profitCard) table.data tr:hover td {
+      :is(#adminCard, #profitCard, #usersCard) table.data tr:hover td {
         background: var(--bg);
       }
-      :is(#adminCard, #profitCard) table.data tr.click td:first-child {
+      :is(#adminCard, #profitCard, #usersCard) table.data tr.click td:first-child {
         color: var(--accent);
         font-weight: 600;
       }
-      :is(#adminCard, #profitCard) table.data tr.total td {
+      :is(#adminCard, #profitCard, #usersCard) table.data tr.total td {
         background: var(--bg);
         border-top: 1px solid var(--line);
       }
-      :is(#adminCard, #profitCard) table.data td.name,
-      :is(#adminCard, #profitCard) table.data td.sum {
+      :is(#adminCard, #profitCard, #usersCard) table.data td.name,
+      :is(#adminCard, #profitCard, #usersCard) table.data td.sum {
         font-weight: 600;
       }
-      :is(#adminCard, #profitCard) table.data td.mono {
+      :is(#adminCard, #profitCard, #usersCard) table.data td.mono {
         font-size: 14px;
       }
-      :is(#adminCard, #profitCard) table.data td.reason {
+      :is(#adminCard, #profitCard, #usersCard) table.data td.reason {
         /* fixed width, long reasons wrap (also a long word / link) */
         width: 280px;
         min-width: 280px;
@@ -1716,20 +1735,20 @@
         font-size: 13px;
         font-weight: 600;
       }
-      :is(#adminCard, #profitCard) .search label {
+      :is(#adminCard, #profitCard, #usersCard) .search label {
         margin-top: 0;
         font-size: 14px;
       }
-      :is(#adminCard, #profitCard) .search input,
-      :is(#adminCard, #profitCard) .search select {
+      :is(#adminCard, #profitCard, #usersCard) .search input,
+      :is(#adminCard, #profitCard, #usersCard) .search select {
         height: 46px;
         padding: 9px 12px;
       }
-      :is(#adminCard, #profitCard) .pager {
+      :is(#adminCard, #profitCard, #usersCard) .pager {
         justify-content: flex-end;
         font-variant-numeric: tabular-nums;
       }
-      :is(#adminCard, #profitCard) .pager button:disabled {
+      :is(#adminCard, #profitCard, #usersCard) .pager button:disabled {
         cursor: default;
       }
       .bar-actions {
@@ -2626,6 +2645,7 @@
           <button id="tabCurl">Chạy curl</button>
           <button id="tabAdmin">Quản trị</button>
           <button id="tabProfit" class="hidden">Lời lãi</button>
+          <button id="tabUsers" class="hidden">Người dùng</button>
         </div>
 
         <div id="startCard" class="card">
@@ -3168,6 +3188,46 @@
             <div class="p-how" id="pHow"></div>
           </div>
         </div>
+        <!-- ADMIN only: accounts of /web (the server checks too) -->
+        <div id="usersCard" class="hidden">
+          <div class="a-sec">
+            <div class="a-head">
+              <h2 id="uFormTitle">Thêm người dùng</h2>
+              <span class="hint" id="uFormHint">Mã nhân viên phải trùng với biến Telegram trên Railway (TELE_&lt;MÃ&gt;_&lt;NHÀ&gt;_TOKEN). Mã ADMIN = quyền quản trị.</span>
+            </div>
+            <form id="uForm" class="filters" autocomplete="off">
+              <div>
+                <label for="uName">Tên đăng nhập</label>
+                <input id="uName" placeholder="vd: bao" autocomplete="off" spellcheck="false" />
+              </div>
+              <div>
+                <label for="uStaff">Mã nhân viên</label>
+                <input id="uStaff" list="uStaffList" placeholder="vd: BAO" autocomplete="off" spellcheck="false" />
+                <datalist id="uStaffList"></datalist>
+              </div>
+              <div>
+                <label for="uPass">Mật khẩu</label>
+                <input id="uPass" type="password" autocomplete="new-password" placeholder="ít nhất 6 ký tự" />
+              </div>
+              <div>
+                <label for="uPass2">Nhập lại mật khẩu</label>
+                <input id="uPass2" type="password" autocomplete="new-password" />
+              </div>
+            </form>
+            <div class="quick">
+              <button id="uSave" type="button">Thêm người dùng</button>
+              <button id="uCancel" type="button" class="secondary hidden">Huỷ sửa</button>
+            </div>
+            <div id="uMsg"></div>
+          </div>
+          <div class="a-sec">
+            <div class="a-head">
+              <h2>Danh sách người dùng</h2>
+              <span class="hint" id="uCount"></span>
+            </div>
+            <div class="tbl-wrap"><table class="data" id="uTable"></table></div>
+          </div>
+        </div>
         <!-- everyone: ADMIN sees all the records, a staff account only its own (the server decides);
              .admin-only = hidden for staff, .staff-only = hidden for ADMIN -->
         <div id="adminCard" class="hidden">
@@ -3706,8 +3766,9 @@
         isAdmin = info.staff === "ADMIN";
         $("adminCard").classList.toggle("mine", !isAdmin);
         $("tabProfit").classList.toggle("hidden", !isAdmin);
+        $("tabUsers").classList.toggle("hidden", !isAdmin);
         // logged in again after a logout on one of these tabs: their data was cleared
-        if (["tabAdmin", "tabProfit"].some((t) => $(t).classList.contains("on"))) $("tabStart").click();
+        if (["tabAdmin", "tabProfit", "tabUsers"].some((t) => $(t).classList.contains("on"))) $("tabStart").click();
         fill($("aVisa"), [{ value: "", label: "Tất cả" }, ...info.visa_codes]);
         adminInit();
         const last = ls.get("visa_web_job");
@@ -5409,6 +5470,7 @@
         tabCurl: "curlCard",
         tabAdmin: "adminCard",
         tabProfit: "profitCard",
+        tabUsers: "usersCard",
       };
       Object.keys(TABS).forEach((tab) => {
         $(tab).onclick = () => {
@@ -5422,13 +5484,14 @@
           );
           document
             .querySelector("main")
-            .classList.toggle("wide", tab === "tabAdmin" || tab === "tabProfit" || tab === "tabCurl");
+            .classList.toggle("wide", ["tabAdmin", "tabProfit", "tabUsers", "tabCurl"].includes(tab));
           document
             .querySelector("main")
             .classList.toggle("curl", tab === "tabCurl");
           todoShow(tab === "tabStart"); // Nhắc việc: shown on the start tab only
           if (tab === "tabAdmin" && !adminLoaded) adminLoad();
           if (tab === "tabProfit" && !profitLoaded) profitLoad();
+          if (tab === "tabUsers") usersLoad();
         };
       });
 
@@ -5576,6 +5639,7 @@
           (id) => ($(id).innerHTML = ""),
         );
         ["mBox", "nfBox"].forEach((id) => $(id).classList.add("hidden"));
+        usersReset();
         ["syncMsg", "nfMsg", "adminMsg", "profitMsg"].forEach((id) => clear($(id)));
         ["aStaff", "aHouse", "aVisa", "aAgency", "aStatus", "aQ", "pHouse"].forEach((id) => ($(id).value = ""));
       }
@@ -5745,6 +5809,141 @@
           setProfitRange(b.dataset.prange);
           profitLoad();
         };
+      });
+
+      // ---------- tab "Người dùng" (ADMIN): add an account, change its code / password, lock, new key ----------
+      // One form for both: empty = add; "Sửa" on a row fills it (name locked, password optional).
+      let usersList = [],
+        uEditing = "",
+        uSeq = 0;
+      const myName = () => ($("who").textContent || "").split(" (")[0];
+      function usersReset() {
+        uSeq++;
+        usersList = [];
+        $("uTable").innerHTML = "";
+        $("uCount").textContent = "";
+        $("uStaffList").innerHTML = "";
+        uEdit("");
+        clear($("uMsg"));
+      }
+      function uEdit(name) {
+        uEditing = name;
+        const u = usersList.find((x) => x.username === name);
+        $("uName").value = u ? u.username : "";
+        $("uName").readOnly = !!u;
+        $("uStaff").value = u ? u.staff_code : "";
+        $("uPass").value = $("uPass2").value = "";
+        $("uPass").placeholder = u ? "để trống = giữ mật khẩu cũ" : "ít nhất 6 ký tự";
+        $("uFormTitle").textContent = u ? `Sửa người dùng: ${u.username}` : "Thêm người dùng";
+        $("uSave").textContent = u ? "Lưu thay đổi" : "Thêm người dùng";
+        $("uCancel").classList.toggle("hidden", !u);
+        document.querySelectorAll("#uTable tr[data-u]").forEach((tr) => tr.classList.toggle("editing", tr.dataset.u === name));
+        if (u) $("uStaff").focus();
+      }
+      function usersRender() {
+        const me = myName();
+        const when = (iso) => (iso ? new Date(iso).toLocaleString("vi-VN") : "");
+        const head =
+          "<thead><tr><th>Tên đăng nhập</th><th>Mã nhân viên</th><th>Trạng thái</th><th data-desc>Tạo lúc</th><th data-desc>Sửa lúc</th><th data-nosort></th></tr></thead>";
+        const body = usersList
+          .map(
+            (u) => `<tr data-u="${esc(u.username)}" class="${u.active ? "" : "off"}${u.username === uEditing ? " editing" : ""}">
+              <td class="name">${esc(u.username)}${u.username === me ? ' <span class="hint">(bạn)</span>' : ""}</td>
+              <td class="mono">${esc(u.staff_code)}</td>
+              <td><span class="badge ${u.active ? "done" : "error"}">${u.active ? "Đang dùng" : "Đã khoá"}</span></td>
+              <td data-v="${esc(u.created_at)}">${esc(when(u.created_at))}</td>
+              <td data-v="${esc(u.updated_at)}">${esc(when(u.updated_at))}</td>
+              <td class="acts">
+                <button type="button" class="secondary mini" data-act="edit">Sửa</button>
+                ${u.username === me ? "" : `<button type="button" class="secondary mini" data-act="${u.active ? "lock" : "unlock"}">${u.active ? "Khoá" : "Mở khoá"}</button>`}
+                <button type="button" class="secondary mini" data-act="key" title="Đăng xuất người này khỏi mọi máy">Cấp key mới</button>
+              </td></tr>`,
+          )
+          .join("");
+        $("uTable").innerHTML = head + `<tbody>${body || '<tr><td colspan="6" class="hint">Chưa có tài khoản</td></tr>'}</tbody>`;
+        sortTable("uTable");
+        const active = usersList.filter((u) => u.active).length;
+        $("uCount").textContent = `${usersList.length} tài khoản · ${active} đang dùng`;
+        $("uStaffList").innerHTML = [...new Set(["ADMIN", ...usersList.map((u) => u.staff_code)])]
+          .map((c) => `<option value="${esc(c)}"></option>`)
+          .join("");
+      }
+      async function usersLoad() {
+        const my = ++uSeq;
+        try {
+          const d = await api("/web/admin/users");
+          if (my !== uSeq) return; // logged out meanwhile
+          usersList = d.items || [];
+          usersRender();
+        } catch (e) {
+          if (my === uSeq) show($("uMsg"), e.message, false);
+        }
+      }
+      async function usersSave() {
+        const name = $("uName").value.trim().toLowerCase();
+        const staff = $("uStaff").value.trim().toUpperCase();
+        const pass = $("uPass").value;
+        clear($("uMsg"));
+        if (!name || !staff) return show($("uMsg"), "Nhập tên đăng nhập và mã nhân viên", false);
+        if ((!uEditing || pass) && pass.length < 6) return show($("uMsg"), "Mật khẩu phải từ 6 ký tự", false);
+        if (pass !== $("uPass2").value) return show($("uMsg"), "Hai lần nhập mật khẩu không giống nhau", false);
+        const old = usersList.find((u) => u.username === uEditing);
+        if (old && staff === old.staff_code && !pass) return show($("uMsg"), "Chưa có gì thay đổi", false);
+        $("uSave").disabled = true;
+        try {
+          let r;
+          if (uEditing) {
+            const body = { staff_code: staff };
+            if (pass) body.password = pass;
+            r = await api(`/web/admin/users/${encodeURIComponent(uEditing)}`, body);
+          } else {
+            r = await api("/web/admin/users", { username: name, staff_code: staff, password: pass });
+          }
+          if (r.self_logged_out) return logout();
+          toast(uEditing ? `Đã lưu ${name}${pass ? " (đã đăng xuất khỏi các máy)" : ""}` : `Đã thêm ${name} (${staff})`);
+          uEdit("");
+          await usersLoad();
+        } catch (e) {
+          show($("uMsg"), e.message, false);
+        } finally {
+          $("uSave").disabled = false;
+        }
+      }
+      $("uSave").onclick = usersSave;
+      $("uForm").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          usersSave();
+        }
+      });
+      $("uCancel").onclick = () => {
+        uEdit("");
+        clear($("uMsg"));
+      };
+      $("uTable").addEventListener("click", async (e) => {
+        const b = e.target.closest("button[data-act]");
+        if (!b) return;
+        const name = b.closest("tr").dataset.u;
+        const act = b.dataset.act;
+        clear($("uMsg"));
+        if (act === "edit") return uEdit(name);
+        const asks = {
+          lock: { title: `Khoá tài khoản ${name}?`, message: "Người này bị đăng xuất và không đăng nhập được nữa cho tới khi mở khoá.", okText: "Khoá", tone: "danger" },
+          unlock: { title: `Mở khoá ${name}?`, message: "Người này đăng nhập lại được bằng mật khẩu cũ.", okText: "Mở khoá" },
+          key: { title: `Cấp key mới cho ${name}?`, message: "Người này bị đăng xuất khỏi mọi máy và phải đăng nhập lại.", okText: "Cấp key mới", tone: "warn" },
+        };
+        if (!(await ask(asks[act]))) return;
+        b.disabled = true;
+        try {
+          const body = act === "key" ? { reset_key: true } : { active: act === "unlock" };
+          const r = await api(`/web/admin/users/${encodeURIComponent(name)}`, body);
+          if (r.self_logged_out) return logout();
+          toast({ lock: `Đã khoá ${name}`, unlock: `Đã mở khoá ${name}`, key: `Đã cấp key mới cho ${name}` }[act]);
+          await usersLoad();
+        } catch (err) {
+          show($("uMsg"), err.message, false);
+          b.disabled = false;
+        }
       });
 
       // ---------- admin: draft-status sync, one button per house ----------

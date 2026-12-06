@@ -44,6 +44,7 @@ from services.google_sheets import debug_google_sheet_access
 from utils import convert_html_to_pdf, log_exception, upload_pdf_to_r2
 from utils.app_logging import log_event
 from utils.access_guard import GuardConfig, decide
+from database.crud import web_user as web_users_db
 from database.crud.web_user import authenticate_web_user, get_web_user_by_api_key
 from services.web_portal import FormError as WebFormError
 from services.web_portal import build_start_payload, start_case
@@ -830,6 +831,72 @@ async def web_admin_sync_not_found_delete(house: str, request: Request, payload:
                "ids": [r["id"] for r in deleted], "passports": [r.get("passport_number") for r in deleted],
                "backup": backup})
     return {"ok": True, "house": house, "deleted": len(deleted), "backup": backup}
+
+
+# ---------- /web admin: accounts (tab "Người dùng", ADMIN only). Passwords and api keys never leave
+# the server; a new password or "Cấp key mới" logs the person out. An ADMIN cannot lock or demote itself. ----------
+_USERNAME_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{1,31}$")
+_STAFF_CODE_RE = re.compile(r"^[A-Z0-9]{1,20}$")   # part of TELE_<STAFF>_<HOUSE>_TOKEN on Railway
+_MIN_PASSWORD = 6
+
+
+def _bad_request(error: str) -> HTTPException:
+    return HTTPException(status_code=400, detail={"ok": False, "error": error})
+
+
+def _clean_staff_code(value: Any) -> str:
+    code = str(value or "").strip().upper()
+    if not _STAFF_CODE_RE.match(code):
+        raise _bad_request("Mã nhân viên chỉ gồm chữ không dấu và số (tối đa 20 ký tự), vd BAO, HANG, ADMIN")
+    return code
+
+
+def _clean_password(value: Any) -> str:
+    password = str(value or "")
+    if len(password) < _MIN_PASSWORD:
+        raise _bad_request(f"Mật khẩu phải từ {_MIN_PASSWORD} ký tự")
+    return password
+
+
+@app.get("/web/admin/users")
+def web_admin_users(request: Request):
+    _web_admin(request)
+    return {"ok": True, "items": web_users_db.list_web_users()}
+
+
+@app.post("/web/admin/users")
+def web_admin_user_create(request: Request, payload: dict[str, Any] = Body(...)):
+    admin = _web_admin(request)
+    username = str(payload.get("username") or "").strip().lower()
+    if not _USERNAME_RE.match(username):
+        raise _bad_request("Tên đăng nhập 2–32 ký tự: chữ thường không dấu, số, dấu . _ -")
+    staff_code = _clean_staff_code(payload.get("staff_code"))
+    user = web_users_db.create_web_user(username, _clean_password(payload.get("password")), staff_code)
+    if not user:
+        raise HTTPException(status_code=409, detail={"ok": False, "error": f"Tên đăng nhập '{username}' đã có"})
+    log_event({"event": "web_admin_user_create", "user": admin["username"], "target": username, "staff": staff_code})
+    return {"ok": True, "user": user}
+
+
+@app.post("/web/admin/users/{username}")
+def web_admin_user_update(username: str, request: Request, payload: dict[str, Any] = Body(...)):
+    # Fields left out stay as they are: staff_code, password, active (true/false), reset_key (true).
+    admin = _web_admin(request)
+    username = username.strip().lower()
+    staff_code = _clean_staff_code(payload["staff_code"]) if payload.get("staff_code") not in (None, "") else None
+    password = _clean_password(payload["password"]) if payload.get("password") not in (None, "") else None
+    active = bool(payload["active"]) if payload.get("active") is not None else None
+    if username == admin["username"] and (active is False or (staff_code and staff_code != "ADMIN")):
+        raise _bad_request("Không thể tự khoá hoặc tự bỏ quyền ADMIN của chính mình")
+    user = web_users_db.update_web_user(username, staff_code=staff_code, password=password, active=active,
+                                        reset_key=bool(payload.get("reset_key")))
+    if not user:
+        raise HTTPException(status_code=404, detail={"ok": False, "error": "Không có tài khoản này"})
+    log_event({"event": "web_admin_user_update", "user": admin["username"], "target": username,
+               "changed": [k for k, v in (("staff_code", staff_code), ("password", password), ("active", active),
+                                          ("reset_key", payload.get("reset_key") or None)) if v is not None]})
+    return {"ok": True, "user": user, "self_logged_out": username == admin["username"] and
+            (password is not None or bool(payload.get("reset_key")))}
 
 
 # ---------- bio token (Tampermonkey script fills the house account, sends the token back) ----------
