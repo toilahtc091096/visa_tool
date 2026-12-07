@@ -35,6 +35,54 @@ def _remove_if_exists(path: Path) -> None:
         path.unlink()
 
 
+ENTRIES_HEADER = "入境"  # header of the 入境/次数 column (cv_nam_tai.docx)
+
+
+def drop_entries_column(document) -> int:
+    """Remove the 入境/次数 column (header cell containing ENTRIES_HEADER) from every
+    table of a python-docx ``document``; its width goes to the other columns
+    (proportionally), so the table keeps its width. Returns the columns removed."""
+    from docx.oxml.ns import qn
+
+    removed = 0
+    for table in document.tables:
+        tbl = table._tbl
+        rows = tbl.findall(qn("w:tr"))
+        if not rows:
+            continue
+        header = rows[0].findall(qn("w:tc"))
+        idx = next(
+            (i for i, tc in enumerate(header)
+             if ENTRIES_HEADER in "".join(t.text or "" for t in tc.iter(qn("w:t")))),
+            None,
+        )
+        if idx is None:
+            continue
+        # grid widths
+        grid = tbl.tblGrid
+        cols = grid.findall(qn("w:gridCol")) if grid is not None else []
+        widths = [int(c.get(qn("w:w")) or 0) for c in cols]
+        gone = widths[idx] if idx < len(widths) else 0
+        if idx < len(cols):
+            grid.remove(cols[idx])
+            del widths[idx]
+        rest = sum(widths) or 1
+        new_widths = [w + round(gone * w / rest) for w in widths]
+        for c, w in zip(grid.findall(qn("w:gridCol")) if grid is not None else [], new_widths):
+            c.set(qn("w:w"), str(w))
+        # cells of every row (rows here have one cell per grid column)
+        for tr in rows:
+            tcs = tr.findall(qn("w:tc"))
+            if idx < len(tcs):
+                tr.remove(tcs[idx])
+            for tc, w in zip(tr.findall(qn("w:tc")), new_widths):
+                tcw = tc.find(qn("w:tcPr") + "/" + qn("w:tcW"))
+                if tcw is not None and tcw.get(qn("w:type")) in (None, "dxa"):
+                    tcw.set(qn("w:w"), str(w))
+        removed += 1
+    return removed
+
+
 async def render_docx_template_output_pdf(
     payload: dict[str, Any],
     output_path: str = "",
@@ -106,6 +154,10 @@ async def render_docx_template_output_pdf(
             "entry_type_cn": entry_type_cn,
         }
     )
+
+    # 入境/次数 column only for 2 entries (D) or multiple entries (M); hidden for 1 entry.
+    if entry_type not in ("D", "M"):
+        drop_entries_column(doc.docx)
 
     _remove_if_exists(out)
     doc.save(str(out))
