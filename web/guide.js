@@ -105,7 +105,7 @@ function treeLines(lines) {
 const nameKinds = `<div class="tbl-wrap" style="margin-top:10px"><table class="data">
   <tr><th>Loại file</th><th>Tên file</th></tr>
   <tr><td>File cơ bản: hộ chiếu, ảnh thẻ, trang trắng, CT07, visa cũ</td><td><b>Không cần đổi tên</b> — chỉ cần tên tiếng Anh, không dấu (a-z A-Z 0-9 _ -). AI tự nhận ra.</td></tr>
-  <tr><td>Người thân cắt từ hộ khẩu, người đi cùng, giấy tờ dưới 18, giấy tờ khác</td><td><b>Đổi về đúng tên như hướng dẫn</b>: <code>tt_cha</code>, <code>tt_me</code>, <code>vo_chong</code>, <code>con_1</code>, <code>cv_1</code>, <code>duoi18_ks</code>, <code>lkhac_1</code>…</td></tr>
+  <tr><td>Người thân cắt từ hộ khẩu, người đi cùng, giấy tờ dưới 18, giấy tờ khác</td><td><b>Đổi về đúng tên như hướng dẫn</b>: <code>tt_cha</code>, <code>tt_me</code>, <code>vo_chong</code>, <code>con_1</code>, <code>cv_1</code>, <code>duoi18_ks</code>, <code>lkhac_1</code>, <code>mkhac_1</code>…</td></tr>
 </table></div>`;
 // Ảnh ví dụ: web/guide/vd/<key>/ (admin thả ảnh vào, server liệt kê). key = tên file bỏ số cuối,
 // trừ các file mà mỗi số là 1 giấy khác nhau (mặt trước / mặt sau).
@@ -247,6 +247,7 @@ GUIDES.M = {
         lines.push(o.owner ? 'qdct.jpg              <span class="hint">BẢN SAO của thumoi.jpg — đổi về đúng tên như hướng dẫn</span>'
                            : 'qdct.jpg              <span class="hint">quyết định cử đi công tác — đổi về đúng tên như hướng dẫn</span>');
       }
+      lines.push('mkhac_1.jpg           <span class="hint">giấy tờ khác, nếu có — đổi về đúng tên như hướng dẫn</span>');
       const tree = treeLines(lines);
       return `<p>Theo lựa chọn ở trên (nhà ${esc(h)}, ${isNext(o) ? '<b>người sau trong đoàn</b>' : o.owner ? '<b>chủ doanh nghiệp</b>' : 'nhân viên'}), thư mục hồ sơ có dạng:</p>
         ${isNext(o) ? '<p class="hint">Người sau: không có 4 file công ty — lấy từ người đầu bằng "Áp dụng M" (mục bên dưới).</p>' : ''}
@@ -279,6 +280,11 @@ GUIDES.M = {
     companionSection,
     { ...GUIDES.L.sections.find((x) => x.id === 'basic') },
     { ...GUIDES.L.sections.find((x) => x.id === 'hokhau') },
+    { id: 'mkhac', title: 'Giấy tờ khác (mkhac_)', hint: 'nếu có · đặt đúng tên', html: (o, h) => `
+      <p>Giấy bổ sung cho hồ sơ M mà không thuộc loại nào ở trên: đặt <code>mkhac_1</code>, <code>mkhac_2</code>, <code>mkhac_3</code>. Hệ thống chỉ tải lên, không đọc nội dung.</p>
+      ${fileTable([['mkhac_1', 'Giấy tờ khác thứ 1'], ['mkhac_2', 'Giấy tờ khác thứ 2'], ['mkhac_3', 'Giấy tờ khác thứ 3']])}
+      <p class="hint">Chỉ <b>3 file</b> <code>mkhac_</code> đầu tiên được tải lên — nhiều hơn thì ghép nhiều trang vào 1 file PDF.${NORTH_HOUSES.includes(h)
+        ? `<br><b>Nhà ${esc(h)} (miền Bắc)</b>: ô "Tài liệu khác" có 4 chỗ, ưu tiên trang hộ chiếu trắng và ảnh visa nước khác; <code>mkhac_</code> chỉ được tải lên nếu còn chỗ trống.` : ''}</p>` },
     { id: 'err', title: 'Lỗi hay gặp', hint: 'kiểm tra trước khi Gửi', html: (o) => `
       <ul>${isNext(o) ? '<li>Người sau quên bấm "Áp dụng M" trước khi Chạy → hồ sơ thiếu thông tin công ty.</li>' : ''}
           <li>4 file công ty đặt sai tên (<code>dang ky kinh doanh.jpg</code>, <code>thu moi TQ.pdf</code>) → phải đúng <code>dkvn</code>, <code>dktq</code>, <code>thumoi</code>, <code>qdct</code>.</li>

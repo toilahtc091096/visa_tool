@@ -868,6 +868,10 @@ L_15_NEVER_TRAVELED_EMPTY_PASSPORT_OUTPUT_PATH = (
 # L15 / L30 (both regions): other documents of the applicant, files lkhac_1..lkhac_n put
 # there by n8n (WF-04 group visit_other_document); uploaded to OTHER_MATERIALS.
 L_KHAC_OUTPUT_PATH = "chung\\khac"
+# M (both regions): same folder, files mkhac_1..mkhac_n (n8n WF-04, visit_visa_kind M).
+# North: after the empty passport and other-visa photos, only into slots still free.
+# South: "other documents" _2.._4.
+M_KHAC_OUTPUT_PATH = L_KHAC_OUTPUT_PATH
 
 L_15_RESIDENCE_DOCUMENT_OUTPUT_PATH = (
     "lich_su_xuat_canh\\chua_tung_di_ho_chieu_trang\\giay_cu_tru"
@@ -1306,8 +1310,9 @@ UPLOAD_FILE_CODE_SOUTH: UploadCodes = {
             "HUKOU_OR_EMPLOYMENT_LETTER": MAT_SOUTH_RESIDENCE_CERTIFICATE.slots(
                 1, 2, 3, 4
             ),
-            # "Other documents" holds only the visa center confirmation for now.
+            # "Other documents": _1 visa center confirmation, _2.._4 mkhac_*.
             "VISA_CENTER_CONFIRMATION": MAT_SOUTH_OTHER_DOCUMENTS.slots(1),
+            "OTHER_MATERIALS": MAT_SOUTH_OTHER_DOCUMENTS.slots(2, 3, 4),
             "THU_MOI": MAT_SOUTH_M_INVITATION_LETTER.slots(1, 2),
             "DANG_KY_DOANH_NGHIEP_TQ": MAT_SOUTH_M_CHINA_BUSINESS_REGISTRATION.slots(
                 1, 2, 3
@@ -1437,7 +1442,8 @@ UPLOAD_FILE_CODE_SOUTH: UploadCodes = {
 # Chinese residence permit (both regions): the "other documents" slot right
 # after the last one each form already fills.
 # North: L15, L30 _1.._5; M _1.._5; Q1, Q2 _1.._5; F, X1, X2 _1.._4; S2 _1.._3.
-# South: L30 _1; M, F, X1, X2 _1 visa center confirmation; Q1, Q2, S2 _1.._6.
+# South: L30 _1; F, X1, X2 _1 visa center confirmation; M _1 + mkhac_ _2.._4;
+# Q1, Q2, S2 _1.._6.
 _CHINA_RESIDENCE_PERMIT_SLOT: dict[str, dict[str, tuple[CovaMaterial, int]]] = {
     REGION_NORTH: {
         "L15": (MAT_L_OTHER_DOCUMENTS, 6),
@@ -1452,7 +1458,7 @@ _CHINA_RESIDENCE_PERMIT_SLOT: dict[str, dict[str, tuple[CovaMaterial, int]]] = {
     },
     REGION_SOUTH: {
         "L30": (MAT_SOUTH_OTHER_DOCUMENTS, 2),
-        "M": (MAT_SOUTH_OTHER_DOCUMENTS, 2),
+        "M": (MAT_SOUTH_OTHER_DOCUMENTS, 5),
         "Q1": (MAT_SOUTH_OTHER_DOCUMENTS, 7),
         "Q2": (MAT_SOUTH_OTHER_DOCUMENTS, 7),
         "S2": (MAT_SOUTH_OTHER_DOCUMENTS, 7),
@@ -1599,6 +1605,8 @@ UPLOAD_CONFIG: dict[str, dict[str, object]] = {
         "OTHER_MATERIALS": [
             _files(L_15_NEVER_TRAVELED_EMPTY_PASSPORT_OUTPUT_PATH, 4),
             _files(L_15_PREVIOUS_TRAVEL_VISA_PHOTOS_OUTPUT_PATH, 3),
+            # mkhac_* (chung\khac): 3 at most, only into slots still free
+            _files(M_KHAC_OUTPUT_PATH, 3),
         ],
         "VISA_CENTER_CONFIRMATION": _files(
             L_15_VISA_CENTER_CONFIRMATION_OUTPUT_PATH, 1
@@ -1741,6 +1749,7 @@ UPLOAD_CONFIG_SOUTH_M: dict[str, object] = {
     ],
     "HUKOU_OR_EMPLOYMENT_LETTER": _south_hukou(),
     "VISA_CENTER_CONFIRMATION": _files(L_15_VISA_CENTER_CONFIRMATION_OUTPUT_PATH, 1),
+    "OTHER_MATERIALS": _files(M_KHAC_OUTPUT_PATH, 3),
     "THU_MOI": _files(DOANH_NGHIEP_THU_MOI_OUTPUT_PATH, 2),
     "DANG_KY_DOANH_NGHIEP_TQ": _files(DOANH_NGHIEP_DANG_KY_TQ_OUTPUT_PATH, 3),
     "QUYET_DINH": _files(DOANH_NGHIEP_QUYET_DINH_OUTPUT_PATH, 3),

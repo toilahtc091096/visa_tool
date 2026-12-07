@@ -199,6 +199,10 @@ test('đường dẫn thư mục con: chỉ xét tên file', () => assert.strict
 // ---------- lkhac_ (giấy khác của visa L) ----------
 test('lkhac_1 trong L -> ok', () => assert.strictEqual(fileOf(run([...BASIC_N, 'lkhac_1.jpg'], 'L'), 'lkhac_1.jpg').level, 'ok'));
 test('lkhac_1 trong M -> err', () => assert.strictEqual(fileOf(run([...BASIC_N, 'lkhac_1.jpg'], 'M'), 'lkhac_1.jpg').level, 'err'));
+// ---------- mkhac_ (giấy khác của visa M) ----------
+test('mkhac_1 trong M -> ok', () => assert.strictEqual(fileOf(run([...BASIC_N, 'thumoi.jpg', 'dktq.jpg', 'dkvn.pdf', 'qdct.jpg', 'mkhac_1.jpg'], 'M'), 'mkhac_1.jpg').level, 'ok'));
+test('mkhac_1 trong L -> err', () => assert.strictEqual(fileOf(run([...BASIC_N, 'mkhac_1.jpg'], 'L'), 'mkhac_1.jpg').level, 'err'));
+test('mkhac_1 -> nhóm visit_other_document', () => assert.strictEqual(FC.n8nGroup('mkhac_1.jpg'), 'visit_other_document'));
 
 // ---------- tóm tắt các file sẽ tải lên ----------
 const sumOf = (files, visa = 'L', house = 'HAI') => run(files, visa, house).summary
@@ -228,7 +232,7 @@ test('tóm tắt: M + người đi cùng, sắp con_2 sau con_1, con_10 sau con_
 ]));
 
 // ---------- n8nGroup = code thật của n8n (khi có bản export trong n8n-flow/workflows, bị gitignore) ----------
-const SAMPLES = ['IMG_2041.jpg', 'lkhac_1.jpg', 'lkhac2.pdf', 'info.pdf', 'cv_1.jpg', 'cv1.jpg', 'fthumoi_1.jpg', 'fqddh_1.pdf', 'xnh_1.jpg', 'xjw_1.jpg',
+const SAMPLES = ['IMG_2041.jpg', 'lkhac_1.jpg', 'lkhac2.pdf', 'mkhac_1.jpg', 'mkhac3.pdf', 'info.pdf', 'cv_1.jpg', 'cv1.jpg', 'fthumoi_1.jpg', 'fqddh_1.pdf', 'xnh_1.jpg', 'xjw_1.jpg',
   'qthumoi_1.jpg', 'sthumoi_1.pdf', 'smoi_ruot_1.jpg', 'smoiruot.jpg', 'smoi_1_ruot.jpg', 'qkhac_1.jpg', 'skhac_2.jpg', 'qmoi_1.jpg',
   'qmoi1.jpg', 'smoi_2.jpg', 'qcm_1.jpg', 'scm_3.jpg', 'qchuki_1_goc.png', 'qchuky_1.png', 'schuki_1.png', 'qbaolanh_1.png',
   'qbl_1.png', 'qblgoc_1.png', 'abcdefghijklmnopqrstuvwxyz.jpg', 'duoi18_ks.jpg', 'duoi18_pay.jpg', 'duoi18ks.jpg', 'duoi18_tt1.jpg', 'duoi18_tt12.pdf',

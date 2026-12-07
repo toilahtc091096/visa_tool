@@ -42,7 +42,7 @@ Có **2 loại tên file** — đây là quy tắc quan trọng nhất:
 | Loại file                                                                                                                                                               | Cách đặt tên                                                                                                                                                                      |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **File cơ bản**: hộ chiếu, ảnh thẻ, trang trắng hộ chiếu, CT07 / xác nhận cư trú, visa TQ cũ                                                                            | **Giữ tên gốc, không cần đổi** — AI tự đọc ra là giấy gì. Chỉ cần tên là chữ không dấu, số, `_`, `-` (a-z A-Z 0-9 \_ -). Ví dụ hợp lệ: `IMG_2041.jpg`, `scan-01.png`, `ct07.pdf`. |
-| **File có tiền tố cố định**: người thân cắt từ hộ khẩu (`tt_`…), người đi cùng (`cv_`), dưới 18 (`duoi18_`), giấy riêng của từng loại visa (`lkhac_`, `thumoi`, `qmoi_`, `scm_`…) | **Đổi về đúng tên như hướng dẫn** — hệ thống nhận diện theo tên/tiền tố.                                                                                                          |
+| **File có tiền tố cố định**: người thân cắt từ hộ khẩu (`tt_`…), người đi cùng (`cv_`), dưới 18 (`duoi18_`), giấy riêng của từng loại visa (`lkhac_`, `mkhac_`, `thumoi`, `qmoi_`, `scm_`…) | **Đổi về đúng tên như hướng dẫn** — hệ thống nhận diện theo tên/tiền tố.                                                                                                          |
 
 - Tên có dấu cách hoặc dấu tiếng Việt → đổi sang không dấu, không cách.
 - Đuôi file giữ nguyên (.jpg, .png, .pdf).
@@ -154,7 +154,11 @@ Giấy nhiều trang: `dktq_1`, `dktq_2`…
 - Tên người đi phải trùng **người đại diện** trên `dkvn`.
 
 **Thứ tự làm file (M)**: 1) file cơ bản giữ tên gốc → 2) xác định 4 file đặc thù và đặt đúng tên
-(chủ DN: chép thumoi → qdct) → 3) người đi cùng `cv_`, hộ khẩu `tt_`.
+(chủ DN: chép thumoi → qdct) → 3) người đi cùng `cv_`, hộ khẩu `tt_` → 4) giấy khác `mkhac_`.
+
+- Giấy tờ khác (nếu có): `mkhac_1`, `mkhac_2`, `mkhac_3` — chỉ tải lên, không đọc; n8n để vào `chung/khac`
+  (như `lkhac_`). Cả 2 miền lấy tối đa 3 file. **Miền Bắc**: xếp sau hộ chiếu trắng + visa nước khác trong
+  ô mfa-053 _2→_5, chỉ lên nếu còn ô trống. **Miền Nam**: mfa-130 _2→_4 (giấy cư trú TQ dời sang _5).
 
 **Đi theo đoàn — người sau** (M và F): người sau chỉ cần file cơ bản (+ `cv_`, hộ khẩu nếu có),
 **không cần** giấy công ty/trường. Cách làm:
