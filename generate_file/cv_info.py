@@ -76,6 +76,8 @@ async def render_docx_template_output_pdf(
         entry_type_show = "2"
     elif entry_type == "M":
         entry_type_show = "多"
+    # Chinese wording for the 入境次数 column (cv_nam_tai.docx): S 一次, D 二次, M 多次.
+    entry_type_cn = {"S": "一次", "D": "二次", "M": "多次"}.get(entry_type, "一次")
 
     name = f"{name}"
     safe = re.sub(r"[^A-Za-z0-9_-]+", "_", name).strip("_")
@@ -101,6 +103,7 @@ async def render_docx_template_output_pdf(
             "submit_month_mm": payload.get("submit_month_mm"),
             "submit_day_dd": payload.get("submit_day_dd"),
             "entry_type_show": entry_type_show,
+            "entry_type_cn": entry_type_cn,
         }
     )
 
