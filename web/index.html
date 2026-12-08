@@ -1553,6 +1553,25 @@
       :is(#adminCard, #profitCard, #usersCard) .tile.rejected {
         --c: var(--err);
       }
+      :is(#adminCard, #profitCard, #usersCard) .tile.has_reason {
+        --c: var(--warn);
+      }
+      #aTiles {
+        grid-template-columns: repeat(6, 1fr);
+      }
+      #aTiles .tile.has_reason {
+        cursor: pointer;
+      }
+      @media (max-width: 1100px) {
+        #aTiles {
+          grid-template-columns: repeat(3, 1fr);
+        }
+      }
+      @media (max-width: 700px) {
+        #aTiles {
+          grid-template-columns: 1fr 1fr;
+        }
+      }
       :is(#adminCard, #profitCard, #usersCard) .tile .l {
         font-weight: 600;
       }
@@ -5581,6 +5600,7 @@
         rejected: "Từ chối",
         cancelled: "Huỷ",
         unknown: "Không rõ",
+        _reason: "Có lý do (đã sai gì đó)",
       };
       const staffName = (c) => (c ? c : "Không rõ");
       const isoDay = (d) =>
@@ -6226,7 +6246,7 @@
       }
 
       function renderStats(rows) {
-        const KEYS = ["total", "draft", "in_progress", "approved", "rejected"];
+        const KEYS = ["total", "draft", "in_progress", "approved", "rejected", "has_reason"];
         const sum = Object.fromEntries(KEYS.map((k) => [k, 0]));
         const byStaff = {},
           byDay = {},
@@ -6255,6 +6275,7 @@
           ["in_progress", "Đang xử lý"],
           ["approved", "Đã duyệt"],
           ["rejected", "Từ chối / huỷ"],
+          ["has_reason", "Có lý do (đã sai gì đó)"],
         ]
           .map(([k, l]) => {
             const pct = sum.total ? (sum[k] / sum.total) * 100 : 0;
@@ -6262,9 +6283,21 @@
               k === "total" || !sum.total
                 ? ""
                 : `<small>${sum[k] && pct < 1 ? "<1" : Math.round(pct)}%</small>`;
-            return `<div class="tile ${k}${sum[k] ? "" : " zero"}"><div class="l">${l}</div><div class="n">${num(sum[k])}${share}</div><div class="share"><i style="width: ${pct}%"></i></div></div>`;
+            const tip =
+              k === "has_reason"
+                ? ' title="Hồ sơ có Lý do khác rỗng, ở bất kỳ trạng thái nào. Bấm để xem danh sách."'
+                : "";
+            return `<div class="tile ${k}${sum[k] ? "" : " zero"}"${tip}><div class="l">${l}</div><div class="n">${num(sum[k])}${share}</div><div class="share"><i style="width: ${pct}%"></i></div></div>`;
           })
           .join("");
+        // the "has a reason" tile lists those records below
+        $("aTiles").querySelector(".tile.has_reason").onclick = () => {
+          $("aStatus").value = "_reason";
+          markFilters();
+          aOffset = 0;
+          reloadRecords();
+          $("aRecords").scrollIntoView({ behavior: "smooth", block: "start" });
+        };
 
         const order = Object.keys(byStaff).sort(
           (a, b) => byStaff[b].total - byStaff[a].total,
@@ -6274,7 +6307,7 @@
             .map(([k, v]) => `<span class="house-tag">${esc(k)} ${num(v)}</span>`)
             .join("");
         $("aByStaff").innerHTML = rows.length
-          ? `<tr><th>Người làm</th><th class="num">Tổng</th><th class="num">Nháp</th><th class="num">Đang xử lý</th><th class="num">Đã duyệt</th><th class="num">Từ chối / huỷ</th><th data-nosort>Theo nhà</th></tr>` +
+          ? `<tr><th>Người làm</th><th class="num">Tổng</th><th class="num">Nháp</th><th class="num">Đang xử lý</th><th class="num">Đã duyệt</th><th class="num">Từ chối / huỷ</th><th class="num" title="Hồ sơ có Lý do khác rỗng">Có lý do</th><th data-nosort>Theo nhà</th></tr>` +
             order
               .map((k) => {
                 const s = byStaff[k];

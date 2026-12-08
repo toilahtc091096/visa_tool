@@ -21,6 +21,9 @@ UNKNOWN_AGENCY = "_none"  # filter value for records without an agency
 APPROVED = ("approved",)
 REJECTED = ("rejected", "cancelled")
 DRAFT = ("draft",)
+# Pseudo status filter: records whose reason (rejectReason from the sync) is not empty,
+# whatever their status: something went wrong with them.
+HAS_REASON = "_reason"
 
 
 def _tz() -> str:
@@ -58,7 +61,9 @@ def build_filters(filters: dict[str, Any]) -> tuple[str, list[Any]]:
         where.append("vr.visa_type LIKE %s")
         params.append(visa_code.upper().replace("%", "").replace("_", "") + "%")
     status = str(filters.get("status") or "").strip()
-    if status:
+    if status == HAS_REASON:
+        where.append(f"{_REJECT_REASON} <> ''")
+    elif status:
         where.append("vr.status = %s")
         params.append(status)
     vip = str(filters.get("vip") or "").strip()
@@ -106,7 +111,8 @@ def count_by_staff_day(filters: dict[str, Any]) -> list[dict[str, Any]]:
                COUNT(*) AS total,
                COUNT(*) FILTER (WHERE vr.status = ANY(%s)) AS draft,
                COUNT(*) FILTER (WHERE vr.status = ANY(%s)) AS approved,
-               COUNT(*) FILTER (WHERE vr.status = ANY(%s)) AS rejected
+               COUNT(*) FILTER (WHERE vr.status = ANY(%s)) AS rejected,
+               COUNT(*) FILTER (WHERE {_REJECT_REASON} <> '') AS has_reason
         FROM visa_registrations vr
         {where}
         GROUP BY 1, 2, 3
@@ -115,7 +121,7 @@ def count_by_staff_day(filters: dict[str, Any]) -> list[dict[str, Any]]:
     rows = _fetch_all(sql, [_tz(), list(DRAFT), list(APPROVED), list(REJECTED), *params])
     for row in rows:
         row["day"] = row["day"].isoformat()
-        for key in ("total", "draft", "approved", "rejected"):
+        for key in ("total", "draft", "approved", "rejected", "has_reason"):
             row[key] = int(row[key])
         row["in_progress"] = row["total"] - row["draft"] - row["approved"] - row["rejected"]
     return rows

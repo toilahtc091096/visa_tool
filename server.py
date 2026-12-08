@@ -684,7 +684,8 @@ def _report_filters(request: Request) -> dict[str, str]:
 def web_admin_options(request: Request):
     own = _report_staff(request)
     return {"ok": True, "staff": [own] if own else admin_report.list_staff_codes(), "houses": list(HOUSE_NAMES),
-            "statuses": ["draft", "under_review", "pending_review", "submitted", "needs_fix", "approved", "rejected", "cancelled", "unknown"],
+            "statuses": ["draft", "under_review", "pending_review", "submitted", "needs_fix", "approved", "rejected", "cancelled", "unknown",
+                         admin_report.HAS_REASON],
             "unknown_staff": admin_report.UNKNOWN_STAFF,
             "agencies": admin_report.list_agencies(own), "unknown_agency": admin_report.UNKNOWN_AGENCY}
 
