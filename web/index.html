@@ -6420,7 +6420,7 @@
         sortTable("aByDay");
       }
 
-      // the list has pages: the server sorts all the records, not only the 50 shown
+      // the list has pages: the server sorts all the records, not only the page shown
       const A_COLS = [
         ["created", "Ngày tạo"],
         ["house", "Nhà"],
@@ -6429,9 +6429,9 @@
         ["passport", "Hộ chiếu"],
         ["visa", "Loại"],
         ["status", "Trạng thái"],
-        ["reason", "Lý do"],
         ["code", "Mã hồ sơ"],
         ["agency", "Đại lý"],
+        ["reason", "Lý do"],
       ];
       let aSort = { key: "created", dir: "desc" },
         aSeq = 0;
@@ -6481,7 +6481,7 @@
                   (r) =>
                     `<tr><td>${fmt(r.created_at)}</td><td>${esc(r.house)}</td>${isAdmin ? `<td>${esc(staffName(r.staff_code))}</td>` : ""}` +
                     `<td class="name">${esc(r.full_name)}${r.is_vip ? ' <span class="st approved">VIP</span>' : ""}</td><td class="mono">${esc(r.passport_number)}</td><td>${esc(r.visa_type)}</td>` +
-                    `<td><span class="st ${esc(r.status)}">${esc(STATUS_LABEL[r.status] || r.status)}</span></td><td class="reason">${esc(r.reject_reason)}</td><td class="mono">${esc(r.application_code)}</td><td>${esc(r.agency_code)}</td></tr>`,
+                    `<td><span class="st ${esc(r.status)}">${esc(STATUS_LABEL[r.status] || r.status)}</span></td><td class="mono">${esc(r.application_code)}</td><td>${esc(r.agency_code)}</td><td class="reason">${esc(r.reject_reason)}</td></tr>`,
                 )
                 .join("")
             : '<tr><td colspan="10" class="hint">Không có hồ sơ</td></tr>');
