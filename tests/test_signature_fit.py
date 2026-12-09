@@ -42,7 +42,7 @@ class SignatureFitTest(unittest.TestCase):
         self.assertAlmostEqual(out.size[0] / out.size[1], 2.5, places=1)
 
     def test_signature_height_on_the_page(self):
-        # 1.93 cm frame: the ink is at most MAX_INK_CM high, centered, still the frame's shape
+        # 1.93 cm frame: the ink is at most MAX_INK_CM high, at the bottom, still the frame's shape
         for name in ("Q_Template.docx", "Q_Template_MN.docx", "Q_Template_guarantor.docx", "S2_Template_MN.docx"):
             out = Image.open(BytesIO(signature_for_template(_photo(), TEMPLATES / name, "Image 1")))
             w, h = out.size
@@ -50,7 +50,8 @@ class SignatureFitTest(unittest.TestCase):
             self.assertAlmostEqual(w / h, 2.555, places=1, msg=name)
             self.assertLessEqual((bottom - top) / h * 1.926, MAX_INK_CM, msg=name)
             self.assertGreater((bottom - top) / h * 1.926, MAX_INK_CM * 0.85, msg=name)
-            self.assertAlmostEqual((top + bottom) / 2, h / 2, delta=3, msg=name)
+            self.assertLess(h - bottom, (bottom - top) * 0.1, msg=name)  # only the crop margin under the ink
+            self.assertGreater(top, h * 0.2, msg=name)              # the blank is above it
         # already low (1.02 cm): filled as before
         self.assertEqual(ink_share(TEMPLATES / "S_MOI_NGUOI_THAN.docx", "Image 1"), 1.0)
         self.assertEqual(ink_share(TEMPLATES / "nope.docx", "Image 1"), 1.0)

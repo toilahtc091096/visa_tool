@@ -7,7 +7,8 @@ Q_Template*.docx came out flat (2.5x squashed) and small (much white around).
 fit_signature_to_frame(): crop to the ink, make the white background
 transparent, pad (centered) to the frame's width/height ratio. The frame stays
 the same; the signature keeps its shape. It is at most MAX_INK_CM high on the
-page: filling the 1.93 cm frame looked too big next to the text.
+page: filling the 1.93 cm frame looked too big next to the text. The blank goes
+above the ink, not under it: centered, the signature sat far above the line below.
 """
 
 from __future__ import annotations
@@ -89,7 +90,8 @@ def fit_signature_to_frame(image_bytes: bytes, ratio: float = DEFAULT_FRAME_RATI
         cw, ch = iw, round(iw / ratio)
     cw, ch = round(cw / share), round(ch / share)
     canvas = Image.new("RGBA", (cw, ch), (255, 255, 255, 0))
-    canvas.paste(ink, ((cw - iw) // 2, (ch - ih) // 2), ink)
+    # centered across, at the bottom of the frame: close to the 邀请人 line under it
+    canvas.paste(ink, ((cw - iw) // 2, ch - ih), ink)
     out = BytesIO()
     canvas.save(out, format="PNG")
     return out.getvalue()
