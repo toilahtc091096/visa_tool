@@ -3863,6 +3863,7 @@
         await bellLoad();
         bellPage = 0;
         bellRender();
+        todoShow(false); // one panel at a time: they sit at the same place
         panel.classList.remove("hidden");
         const ids = bellItems.filter((r) => r.is_new && r.kind === "status").map((r) => r.id);
         const hasNewChange = bellItems.some((r) => r.is_new && r.kind === "change");
@@ -3943,7 +3944,10 @@
       function todoShow(on) {
         $("todoPanel").classList.toggle("hidden", !on);
         $("todoBtn").classList.toggle("on", on);
-        if (on) todoLoad();
+        if (on) {
+          $("bellPanel").classList.add("hidden"); // one panel at a time: they sit at the same place
+          todoLoad();
+        }
       }
       function todoFillWho(users) {
         const sel = $("todoWho"),
