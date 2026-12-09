@@ -109,6 +109,40 @@ class PickInviterDocTest(unittest.TestCase):
         self.assertEqual(wp.pick_inviter_doc([f + "smoi_ruot_5.png"]), [])
 
 
+class PickLetterFilesTest(unittest.TestCase):
+    def test_pick(self):
+        f = "P/tham-than/thumoi/"
+        self.assertEqual(wp.pick_letter_files([f + "qthumoi_10.jpg", f + "thu_moi_backup.pdf", f + "qthumoi_2.jpg"]),
+                         [f + "qthumoi_2.jpg", f + "qthumoi_10.jpg"])           # the applicant's, natural order
+        self.assertEqual(wp.pick_letter_files([f + "thu_moi_backup.pdf"]), [f + "thu_moi_backup.pdf"])
+        s2 = "P/tham-than/thu-moi/"
+        self.assertEqual(wp.pick_letter_files([s2 + "thumoi_generate.pdf", s2 + "sthumoi_1.png"]), [s2 + "sthumoi_1.png"])
+        self.assertEqual(wp.pick_letter_files([]), [])
+
+    def test_found_by_folder(self):
+        client = mock.Mock()
+        keys = ["E01234567/doanh-nghiep/thu-moi/thumoi.jpg", "E01234567/doanh-nghiep/quyet-dinh/qdct_1.jpg",
+                "E01234567/doanh-nghiep/quyet-dinh/qdct_2.pdf", "E01234567/doanh-nghiep/dangky-tq/dktq.jpg",
+                "E01234567/du-hoc/quyet-dinh/fqddh.png", "E01234567/tham-than/thu-moi/note.txt"]
+        client.get_paginator.return_value.paginate.return_value = [{"Contents": [{"Key": k} for k in keys]}]
+        with mock.patch.object(r2_archive, "_missing_r2_env_vars", return_value=[]),              mock.patch.object(r2_archive, "_build_r2_client", return_value=(client, mock.Mock(bucket_name="b"))):
+            r = r2_archive.api_find_case_images("E01234567")
+        self.assertEqual(r["invitations"], ["E01234567/doanh-nghiep/thu-moi/thumoi.jpg"])
+        self.assertEqual(r["decisions"], ["E01234567/doanh-nghiep/quyet-dinh/qdct_1.jpg",
+                                          "E01234567/doanh-nghiep/quyet-dinh/qdct_2.pdf",
+                                          "E01234567/du-hoc/quyet-dinh/fqddh.png"])
+
+    def test_case_image_kinds(self):
+        found = {"invitations": ["P1/doanh-nghiep/thu-moi/thumoi.jpg"], "decisions": []}
+        def get(url, params=None, timeout=None):
+            if url.endswith("/r2/case-images"):
+                return mock.Mock(status_code=200, json=mock.Mock(return_value={"ok": True, **found}))
+            return mock.Mock(status_code=200, content=b"IMG", headers={"content-type": "image/jpeg"})
+        with mock.patch.object(wp.requests, "get", side_effect=get):
+            self.assertEqual(wp.case_image("HAI", "P123", "thumoi")[:2], (200, b"IMG"))
+            self.assertEqual(wp.case_image("HAI", "P123", "qdct")[0], 404)
+
+
 class StackedCaseImageTest(unittest.TestCase):
     """CT07 (a PDF, maybe several pages) / several old visas -> one JPEG."""
 

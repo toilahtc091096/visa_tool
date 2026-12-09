@@ -228,6 +228,9 @@ CT07_FOLDER = "lich_su_xuat_canh/chua_tung_di_ho_chieu_trang/giay_cu_tru/"
 # visa_cu_<issue date>_<n>.png on an old passport.
 # Inviter's papers of Q1 / Q2 / S2 (qmoi_* / smoi_*, n8n WF-04I keeps the file name).
 INVITER_DOC_FOLDER = "tham-than/cccd/"
+# Invitation letters (M doanh-nghiep, Q own qthumoi_, S2, F) and decisions (M qdct, F fqddh), any visa type.
+INVITATION_FOLDERS = ("doanh-nghiep/thu-moi/", "tham-than/thumoi/", "tham-than/thu-moi/", "du-hoc/thu-moi/")
+DECISION_FOLDERS = ("doanh-nghiep/quyet-dinh/", "du-hoc/quyet-dinh/")
 OLD_VISA_FOLDERS = (
     "lich_su_xuat_canh/da_tung_di_nuoc_ngoai/visa_trung_quoc_cu/",
     "lich_su_xuat_canh/da_tung_di_nuoc_ngoai/visa_trung_quoc_ho_chieu_cu/",
@@ -242,7 +245,8 @@ def api_find_case_images(passport_number: str) -> dict[str, Any]:
     passport/, else the first image right in the folder (by name).
     portrait: anh_chan_dung/portrait.png. "" when missing.
     ct07: images / PDFs in CT07_FOLDER; old_visas: images in OLD_VISA_FOLDERS;
-    inviter_docs: images / PDFs in INVITER_DOC_FOLDER (lists, by name).
+    inviter_docs: images / PDFs in INVITER_DOC_FOLDER; invitations / decisions: images / PDFs
+    in INVITATION_FOLDERS / DECISION_FOLDERS (lists, by name).
     """
     missing = _missing_r2_env_vars()
     if missing:
@@ -274,5 +278,9 @@ def api_find_case_images(passport_number: str) -> dict[str, Any]:
         "old_visas": [folder + r for r in images if r.startswith(OLD_VISA_FOLDERS)],
         "inviter_docs": [folder + r for r in rel
                          if r.startswith(INVITER_DOC_FOLDER) and r.lower().endswith(_IMAGE_EXT + (".pdf",))],
+        "invitations": [folder + r for r in rel
+                        if r.startswith(INVITATION_FOLDERS) and r.lower().endswith(_IMAGE_EXT + (".pdf",))],
+        "decisions": [folder + r for r in rel
+                      if r.startswith(DECISION_FOLDERS) and r.lower().endswith(_IMAGE_EXT + (".pdf",))],
         "files": len(keys),
     }

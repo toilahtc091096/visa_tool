@@ -3083,6 +3083,32 @@
                     </figure>
                     <figure
                       class="img-card img-opt"
+                      id="img-thumoi"
+                      title="Thư mời (thumoi / qthumoi / sthumoi / fthumoi); nhiều trang thì gộp thành 1 ảnh"
+                    >
+                      <div class="img-box">
+                        <span class="img-empty">Đang tải…</span>
+                      </div>
+                      <figcaption>
+                        <span>Thư mời</span
+                        ><a class="img-dl hidden" href="#">⬇ Tải về</a>
+                      </figcaption>
+                    </figure>
+                    <figure
+                      class="img-card img-opt"
+                      id="img-qdct"
+                      title="Quyết định cử đi công tác (qdct, visa M) / cử đi học (fqddh, visa F); nhiều trang thì gộp thành 1 ảnh"
+                    >
+                      <div class="img-box">
+                        <span class="img-empty">Đang tải…</span>
+                      </div>
+                      <figcaption>
+                        <span>Quyết định</span
+                        ><a class="img-dl hidden" href="#">⬇ Tải về</a>
+                      </figcaption>
+                    </figure>
+                    <figure
+                      class="img-card img-opt"
                       id="img-visa"
                       title="Visa Trung Quốc cũ mà curl lấy thông tin (visa_trung_quoc_cu / visa_cu_<ngày cấp>)"
                     >
@@ -7030,7 +7056,7 @@
         }
       };
 
-      // ---------- case images (R2: passport image, edited portrait, old visa, CT07 - see web_portal.case_image) ----------
+      // ---------- case images (R2: passport image, edited portrait, inviter paper, invitation letter, decision, old visa, CT07 - see web_portal.case_image) ----------
       const imageUrls = [];
       let caseImgCur = null; // { house, passport } of the images shown
       function clearCaseImages() {
@@ -7052,6 +7078,9 @@
         const invite = /^(Q1|Q2|S2)/.test(visa);
         $("img-moi").querySelector("figcaption span").textContent =
           visa.startsWith("S") ? "smoi_1" : "qmoi_1";
+        $("img-qdct").querySelector("figcaption span").textContent = visa.startsWith("F")
+          ? "QĐ cử đi học (fqddh)"
+          : "QĐ cử đi công tác (qdct)";
         $("curlImagesInfo").textContent =
           `· nhà ${house} · hộ chiếu ${passport}`;
         $("curlImages").classList.remove("hidden");
@@ -7060,6 +7089,8 @@
           "passport",
           "portrait",
           ...(invite ? ["moi"] : []),
+          "thumoi",
+          "qdct",
           "visa",
           "ct07",
         ];
