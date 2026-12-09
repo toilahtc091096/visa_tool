@@ -724,7 +724,7 @@ def _infor_spouse_entry(
     spouseBirthCounty: str = "",
     spouseAddress: str = "",
 ) -> dict[str, Any]:
-    return {
+    entry = {
         "sort": "1",
         "familyName": spouseFamilyName,
         "firstName": spouseFirstName,
@@ -737,6 +737,11 @@ def _infor_spouse_entry(
         "birthCounty": spouseBirthCounty,
         "address": spouseAddress,
     }
+    # birthCounty exists only for a spouse born in China (CHN). For anyone else
+    # (e.g. a Vietnamese spouse) COVA's SaveFamilyInfo refuses the extra field.
+    if str(spouseBirthCountry or "").strip().upper() != "CHN":
+        entry.pop("birthCounty")
+    return entry
 
 
 def _order_spouse_fields(spouse: Any) -> dict[str, Any]:

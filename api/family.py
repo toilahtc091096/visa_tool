@@ -35,9 +35,11 @@ async def api_save_family_info(
         )
         ok = resp.status_code in (200, 201)
         if not ok:
+            err = (data.get("Error") or data.get("raw") or str(data)) if isinstance(data, dict) else str(data)
             return False, {
                 "status_code": resp.status_code,
-                "error": resp,
+                "error": f"failedSaveFamilyInfo: {err}",
+                "response": data,
             }
 
         return True, {

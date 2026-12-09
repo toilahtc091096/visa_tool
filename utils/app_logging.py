@@ -21,7 +21,9 @@ def log_event(event: Dict[str, Any], path: str = "run.log") -> None:
     """Emit one JSON line log to stdout only."""
     payload = dict(event)
     payload["ts"] = time.strftime("%Y-%m-%d %H:%M:%S")
-    line = json.dumps(payload, ensure_ascii=False)
+    # default=str: a value json cannot write (an httpx Response, a date...) must not
+    # crash the run that is only logging it.
+    line = json.dumps(payload, ensure_ascii=False, default=str)
 
     _safe_print(line)
 
