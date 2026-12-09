@@ -271,30 +271,48 @@ async def save_family_work_education(ctx, client) -> bool:
 
 def _fill_spouse_birth_place_in_china(ctx) -> None:
     """
-    Spouse born in China (birthCountry CHN): birthCity / birthCounty are the
-    COVA codes of inviterProvincePinyin / inviterCityPinyin /
-    inviterDistrictPinyin (resources/china_locations.json, as for the
-    inviter's place). birthCity / birthCounty sent in the curl are ignored
-    (never Chinese text); a level the pinyin does not resolve stays empty.
-    Skipped for M, whose pinyin is the company's place, not the spouse's.
+    Spouse born in China (birthCountry CHN): birthCity / birthCounty are COVA
+    codes from resources/china_locations.json, taken from the first that works:
+      1. the codes sent in the curl (n8n WF-04C maps the spouse's own address),
+         when birthCity is a city code in the table (birthCounty kept only if
+         it is a county of that city);
+      2. the spouse's Chinese address (curl `address`);
+      3. the inviter's place (inviterProvincePinyin / ...), except for M,
+         whose pinyin is the company's place, not the spouse's (M keeps what
+         was sent).
+    A level that does not resolve stays empty; outside codes are never sent.
     """
     if str(getattr(ctx, "spouseBirthCountry", "") or "").strip().upper() != "CHN":
         return
-    if str(getattr(ctx, "visa_type", "") or "").upper().startswith("M"):
-        return
-    from visa_types.base import china_place_from_pinyin
+    from utils.china_location import place_from_codes, resolve_from_address
 
     sent = [
         str(getattr(ctx, "spouseBirthCity", "") or "").strip(),
         str(getattr(ctx, "spouseBirthCounty", "") or "").strip(),
     ]
-    place = china_place_from_pinyin(ctx)
-    ctx.spouseBirthCity = place.city
-    ctx.spouseBirthCounty = place.county
+    source = "sent"
+    found = place_from_codes(*sent)
+    if not found.get("city_code"):
+        source = "spouse_address"
+        address = str(getattr(ctx, "spouseAddress", "") or "").strip()
+        found = resolve_from_address(address) if address else {}
+    if found.get("city_code"):
+        city, county = found["city_code"], found.get("county_code", "")
+    elif str(getattr(ctx, "visa_type", "") or "").upper().startswith("M"):
+        source, (city, county) = "sent_unchecked_M", sent
+    else:
+        from visa_types.base import china_place_from_pinyin
+
+        source = "inviter"
+        place = china_place_from_pinyin(ctx)
+        city, county = place.city, place.county
+    ctx.spouseBirthCity = city
+    ctx.spouseBirthCounty = county
     log_event(
         {
             "step": "spouse_birth_place_in_china",
-            "ignored_sent": sent,
+            "sent": sent,
+            "source": source,
             "birthCity": ctx.spouseBirthCity,
             "birthCounty": ctx.spouseBirthCounty,
         }

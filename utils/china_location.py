@@ -154,6 +154,32 @@ def _is_subsequence(short: str, long: str) -> bool:
     return all(ch in it for ch in short)
 
 
+def place_from_codes(city_code: Any, county_code: Any = "") -> dict[str, str]:
+    """Check COVA codes sent by n8n against china_locations.json.
+
+    city_code must be a city code in the table (HGH); county_code is kept
+    only when it is a county of that city (330111). Returns city_code /
+    city (+ county_code / county / postcode), or {} when the city code is
+    not in the table (an outside code, e.g. an airport code that is not
+    COVA's, is never used)."""
+    data = _load()
+    city_code = str(city_code or "").strip().upper()
+    county_code = str(county_code or "").strip()
+    if not city_code:
+        return {}
+    city = next((r for r in data["cities"] if r["code"] == city_code), None)
+    if not city:
+        return {}
+    found = {"city_code": city["code"], "city": city["name"]}
+    county = next((r for r in data["counties"]
+                   if county_code and r["code"] == county_code and r["parent_id"] == city["id"]), None)
+    if county:
+        found.update(county_code=county["code"], county=county["name"])
+        if county.get("postcode"):
+            found["postcode"] = county["postcode"]
+    return found
+
+
 def resolve_from_address(address: str, id_card: str = "") -> dict[str, str]:
     """COVA codes + pinyin names of the place written in a Chinese address.
 
