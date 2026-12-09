@@ -1312,6 +1312,17 @@
         font-size: 15px;
         font-weight: 600;
       }
+      /* foldable sections of "Quản trị": closed by default, the head (or its button) opens them */
+      .a-sec.fold > .a-head { cursor: pointer; user-select: none; }
+      .a-sec.fold.closed > .a-head { margin-bottom: 0; }
+      .a-sec.fold.closed > :not(.a-head) { display: none !important; }
+      .a-sec.fold.closed > .a-head .hint { display: none; }
+      .fold-btn {
+        margin-left: auto;
+        padding: 5px 12px;
+        font-size: 13px;
+        white-space: nowrap;
+      }
       /* sync: one block per house */
       #syncRows {
         display: grid;
@@ -3258,8 +3269,8 @@
         <!-- everyone: ADMIN sees all the records, a staff account only its own (the server decides);
              .admin-only = hidden for staff, .staff-only = hidden for ADMIN -->
         <div id="adminCard" class="hidden">
-          <div class="a-sec">
-            <h2>Đồng bộ trạng thái theo nhà</h2>
+          <div class="a-sec fold closed" id="secSync">
+            <div class="a-head" style="margin-bottom: 0"><h2>Đồng bộ trạng thái theo nhà</h2></div>
             <div class="hint" style="margin: 2px 0 14px">
               Lấy trạng thái mới nhất của hồ sơ trên web visa về (nháp, đã nộp,
               đã duyệt…) cho từng nhà, dùng token của nhà đó. Mất vài phút, có
@@ -3345,7 +3356,7 @@
             từ trước khi có ghi người làm hiện "Không rõ".
           </div>
 
-          <div class="a-sec admin-only">
+          <div class="a-sec admin-only fold closed">
             <div class="a-head">
               <h2>Theo người làm</h2>
               <span class="hint">Bấm vào một người để lọc theo người đó</span>
@@ -3353,7 +3364,7 @@
             <div class="tbl-wrap"><table class="data" id="aByStaff"></table></div>
           </div>
 
-          <div class="a-sec">
+          <div class="a-sec fold closed">
             <div class="a-head"><h2>Theo ngày<span class="staff-only"> và nhà</span></h2></div>
             <div class="tbl-wrap" style="max-height: 420px; overflow: auto">
               <table class="data" id="aByDay"></table>
@@ -3580,6 +3591,26 @@
     <script>
       var fcOn = false; // true once `picked` exists (guard of runFileCheck)
       const $ = (id) => document.getElementById(id);
+
+      // foldable sections (.a-sec.fold): closed at each page load, a button in the head (or a click on the head) toggles
+      document.querySelectorAll(".a-sec.fold").forEach((sec) => {
+        const head = sec.querySelector(":scope > .a-head");
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "secondary fold-btn";
+        const paint = () => {
+          const closed = sec.classList.contains("closed");
+          btn.textContent = closed ? "Mở rộng ▾" : "Thu gọn ▴";
+          btn.setAttribute("aria-expanded", String(!closed));
+        };
+        head.appendChild(btn);
+        head.addEventListener("click", (e) => {
+          if (e.target.closest("a, button:not(.fold-btn), input, select")) return;
+          sec.classList.toggle("closed");
+          paint();
+        });
+        paint();
+      });
 
       // Số ngày / Số tháng / SĐT người khai: digits only (letters, spaces, dots, + are dropped as typed
       // or pasted). Capture phase: runs before the summary listeners, so they read the cleaned value.
