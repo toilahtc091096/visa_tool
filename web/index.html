@@ -1312,6 +1312,16 @@
         font-size: 15px;
         font-weight: 600;
       }
+      label.pg-size {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin: 0 0 0 12px;
+        font-weight: 400;
+        font-size: 13px;
+        color: var(--muted);
+      }
+      .pg-size select { width: auto; padding: 4px 8px; }
       /* foldable sections of "Quản trị": closed by default, the head (or its button) opens them */
       .a-sec.fold > .a-head { cursor: pointer; user-select: none; }
       .a-sec.fold.closed > .a-head { margin-bottom: 0; }
@@ -3390,7 +3400,12 @@
             <div class="pager">
               <button class="secondary" id="aPrev">‹ Trước</button
               ><span id="aPage"></span
-              ><button class="secondary" id="aNext">Sau ›</button>
+              ><button class="secondary" id="aNext">Sau ›</button
+              ><label class="pg-size">Mỗi trang
+                <select id="aSize">
+                  <option>10</option><option>20</option><option>50</option><option>100</option><option>200</option>
+                </select></label
+              >
             </div>
           </div>
         </div>
@@ -5651,7 +5666,7 @@
         aOffset = 0,
         aTotal = 0,
         aSearchTimer = null;
-      const A_LIMIT = 50;
+      let A_LIMIT = 10; // rows per page of "Danh sách hồ sơ", chosen in #aSize
       const UNKNOWN = "_none";
       const STATUS_LABEL = {
         draft: "Nháp",
@@ -6508,6 +6523,11 @@
       };
       $("aNext").onclick = () => {
         aOffset += A_LIMIT;
+        reloadRecords();
+      };
+      $("aSize").onchange = () => {
+        A_LIMIT = Number($("aSize").value) || 10;
+        aOffset = 0;
         reloadRecords();
       };
 
