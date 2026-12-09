@@ -1065,7 +1065,7 @@ async def web_case_image(request: Request, house: str = Query(""), passport: str
     # (curl tab: shown as soon as the curl is read). date: the curl's old_issueDate (kind=visa).
     _web_user(request)
     try:
-        status, content, content_type, name = await asyncio.to_thread(
+        status, content, content_type, name, single = await asyncio.to_thread(
             web_portal.case_image, house, passport, kind, date)
     except WebFormError as exc:
         raise HTTPException(status_code=400, detail={"ok": False, "error": str(exc)})
@@ -1075,7 +1075,8 @@ async def web_case_image(request: Request, house: str = Query(""), passport: str
         raise HTTPException(status_code=404, detail={"ok": False, "error": "Chưa có ảnh này trên R2"})
     if status >= 400:
         raise HTTPException(status_code=502, detail={"ok": False, "error": f"R2 trả HTTP {status}"})
-    headers = {"Cache-Control": "no-store"}
+    # X-Case-Image-Single: one file on R2 -> the web can write it back (POST below); 0 = stacked pages / PDF
+    headers = {"Cache-Control": "no-store", "X-Case-Image-Single": "1" if single else "0"}
     if download:
         headers["Content-Disposition"] = f'attachment; filename="{name}"'
     return Response(content=content, media_type=content_type, headers=headers)
@@ -1083,12 +1084,14 @@ async def web_case_image(request: Request, house: str = Query(""), passport: str
 
 @app.post("/web/case-image")
 async def web_case_image_replace(request: Request, house: str = Form(""), passport: str = Form(""),
-                                 kind: str = Form("passport"), file: UploadFile = File(...)):
-    # Overwrite a wrong passport image on R2 (curl tab, "Thay ảnh"); the next Chạy reads the new one.
+                                 kind: str = Form("passport"), date: str = Form(""),
+                                 file: UploadFile = File(...)):
+    # Overwrite a case image on R2 (curl tab: "Thay ảnh" for the passport, "Cập nhật" in the image
+    # viewer for any one-file image, e.g. rotated); the next Chạy reads the new one. date: as GET (kind=visa).
     _web_user(request)
     content = await file.read()
     try:
-        return await asyncio.to_thread(web_portal.replace_case_image, house, passport, kind, content)
+        return await asyncio.to_thread(web_portal.replace_case_image, house, passport, kind, content, date)
     except WebFormError as exc:
         raise HTTPException(status_code=400, detail={"ok": False, "error": str(exc)})
     except Exception as exc:

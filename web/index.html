@@ -3555,7 +3555,7 @@
             class="hidden"
             id="ivSave"
             type="button"
-            title="Ghi đè ảnh hộ chiếu trên R2 bằng ảnh đang xem (đã xoay)"
+            title="Ghi đè file này trên R2 bằng ảnh đang xem (đã xoay)"
           >
             💾 Cập nhật
           </button>
@@ -7149,7 +7149,16 @@
                   url,
                   `${card.querySelector("figcaption span").textContent} · ${passport}`,
                   undefined,
-                  kind === "passport" ? { house, passport } : null,
+                  // one file on R2 (not stacked pages / PDF): "Cập nhật" can write it back
+                  res.headers.get("X-Case-Image-Single") === "1"
+                    ? {
+                        house,
+                        passport,
+                        kind,
+                        date: kind === "visa" ? date : "",
+                        label: card.querySelector("figcaption span").textContent,
+                      }
+                    : null,
                 );
               box.innerHTML = "";
               box.appendChild(img);
@@ -7271,7 +7280,7 @@
         body.scrollTop = cy * body.scrollHeight - body.clientHeight / 2;
       }
       // side 'left': the request image (its column is on the left); default right half (case images)
-      // save: { house, passport } when the image is the case's passport image -> "Cập nhật" writes it back to R2
+      // save: { house, passport, kind, date, label } when the image is one file on R2 -> "Cập nhật" writes it back
       function openImgView(url, title, side, save) {
         Object.assign(iv, { scale: 1, rot: 0, fit: true, save: save || null });
         $("ivSave").classList.toggle("hidden", !save);
@@ -7299,23 +7308,27 @@
         ivLayout();
       };
       $("ivClose").onclick = closeImgView;
-      // "Cập nhật": the image as shown (with its rotation) overwrites the passport image on R2,
-      // through the same /web/case-image as "Thay ảnh" (server re-encodes it to the key's format).
+      // "Cập nhật": the image as shown (with its rotation) overwrites its file on R2 (any case image
+      // that is one file), through the same /web/case-image as "Thay ảnh" (server re-encodes it to the key's format).
       $("ivSave").onclick = async () => {
         const save = iv.save,
           img = $("ivImg");
         if (!save || !img.naturalWidth) return;
-        const { house, passport } = save;
+        const { house, passport, kind, date, label } = save;
         const ok = await ask({
           tone: "warn",
-          title: "Cập nhật ảnh hộ chiếu trên R2?",
+          title: `Cập nhật ${label} trên R2?`,
           message:
-            "Ảnh hộ chiếu trên R2 sẽ bị ghi đè bằng ảnh đang xem" +
+            `File ${label} trên R2 sẽ bị ghi đè bằng ảnh đang xem` +
             (iv.rot ? ` (xoay ${iv.rot}°)` : "") +
-            " (không lấy lại được ảnh cũ). Lần bấm Chạy tiếp theo, hệ thống đọc lại hộ chiếu từ ảnh này.",
+            " (không lấy lại được ảnh cũ)." +
+            (kind === "passport"
+              ? " Lần bấm Chạy tiếp theo, hệ thống đọc lại hộ chiếu từ ảnh này."
+              : ""),
           details: [
             ["Nhà", house],
             ["Hộ chiếu", passport],
+            ["Ảnh", label],
           ],
           okText: "Ghi đè",
           cancelText: "Huỷ",
@@ -7344,14 +7357,15 @@
           const fd = new FormData();
           fd.append("house", house);
           fd.append("passport", passport);
-          fd.append("kind", "passport");
+          fd.append("kind", kind);
+          fd.append("date", date || "");
           fd.append(
             "file",
             blob,
             `${passport}.${blob.type === "image/png" ? "png" : "jpg"}`,
           );
           const r = await api("/web/case-image", fd, true);
-          toast(`Đã cập nhật ảnh hộ chiếu ${passport} trên R2 (${r.key})`);
+          toast(`Đã cập nhật ${label} · ${passport} trên R2 (${r.key})`);
           if (caseImgCur && caseImgCur.passport === passport)
             await showCaseImages(
               house,

@@ -63,7 +63,7 @@ class CaseImageTest(unittest.TestCase):
         found = {"passport": "E01234567/file_a.jpg", "portrait": ""}
         with mock.patch.object(wp.requests, "get", side_effect=self._get(found)) as get:
             self.assertEqual(wp.case_image("tai", " e01234567 ", "passport"),
-                             (200, b"IMG", "image/jpeg", "E01234567_passport.jpg"))
+                             (200, b"IMG", "image/jpeg", "E01234567_passport.jpg", True))
         urls = [c.args[0] for c in get.call_args_list]
         self.assertEqual(urls, ["http://127.0.0.1:30000/r2/case-images", "http://127.0.0.1:30000/r2/images/get"])
         self.assertEqual(get.call_args_list[1].kwargs["params"], {"key": "E01234567/file_a.jpg"})
@@ -165,8 +165,8 @@ class StackedCaseImageTest(unittest.TestCase):
         from io import BytesIO
         found = {"passport": "", "portrait": "", "ct07": ["P/ct.pdf"], "old_visas": []}
         with mock.patch.object(wp.requests, "get", side_effect=self._get(found, {"P/ct.pdf": self._pdf(2)})):
-            status, content, ctype, name = wp.case_image("TAI", "E01234567", "ct07")
-        self.assertEqual((status, ctype, name), (200, "image/jpeg", "E01234567_ct07.jpg"))
+            status, content, ctype, name, single = wp.case_image("TAI", "E01234567", "ct07")
+        self.assertEqual((status, ctype, name, single), (200, "image/jpeg", "E01234567_ct07.jpg", False))
         img = Image.open(BytesIO(content))
         self.assertEqual(img.width, wp._STACK_WIDTH)
         self.assertGreater(img.height, 2 * wp._STACK_WIDTH)   # two portrait pages, one above the other
@@ -175,8 +175,8 @@ class StackedCaseImageTest(unittest.TestCase):
         one = {"passport": "", "portrait": "", "ct07": [], "old_visas": ["P/visa_cu_2019-03-07_1.png", "P/file_2.png"]}
         files = {"P/visa_cu_2019-03-07_1.png": _jpeg_bytes(), "P/file_2.png": _jpeg_bytes()}
         with mock.patch.object(wp.requests, "get", side_effect=self._get(one, files)) as get:
-            status, content, _, name = wp.case_image("TAI", "E01234567", "visa", "2019-03-07")
-        self.assertEqual((status, content, name), (200, files["P/visa_cu_2019-03-07_1.png"], "E01234567_visa.png"))
+            status, content, _, name, single = wp.case_image("TAI", "E01234567", "visa", "2019-03-07")
+        self.assertEqual((status, content, name, single), (200, files["P/visa_cu_2019-03-07_1.png"], "E01234567_visa.png", True))
         self.assertEqual(get.call_args.kwargs["params"], {"key": "P/visa_cu_2019-03-07_1.png"})
         two = {**one, "old_visas": ["P/file_2.png", "P/file_3.png"]}
         files["P/file_3.png"] = _jpeg_bytes()
@@ -213,12 +213,35 @@ class ReplaceCaseImageTest(unittest.TestCase):
         self.assertEqual((result["key"], result["replaced"]), ("E01234567/passport.png", False))
 
     def test_rejects_bad_input(self):
-        for passport, kind, content in [("../x", "passport", b"x"), ("E01234567", "portrait", b"x"),
+        for passport, kind, content in [("../x", "passport", b"x"), ("E01234567", "other", b"x"),
                                         ("E01234567", "passport", b"")]:
             with self.assertRaises(wp.FormError, msg=(passport, kind)):
                 wp.replace_case_image("HAI", passport, kind, content)
         with self.assertRaises(wp.FormError):   # not an image
             self._run("E01234567/passport.png", b"not an image")
+
+    def _found(self, found):
+        get = mock.Mock(return_value=mock.Mock(status_code=200, json=mock.Mock(return_value={"ok": True, **found})))
+        post = mock.Mock(return_value=mock.Mock(status_code=200, json=mock.Mock(return_value={"ok": True})))
+        return get, post
+
+    def test_other_kinds_one_file_only(self):
+        # "Cập nhật" in the viewer: any image shown from one file is written back to that file
+        get, post = self._found({"thumoi": "", "invitations": ["P1/doanh-nghiep/thu-moi/thumoi.jpg"]})
+        with mock.patch.object(wp.requests, "get", get), mock.patch.object(wp.requests, "post", post):
+            r = wp.replace_case_image("HAI", "P123", "thumoi", _jpeg_bytes())
+        self.assertEqual((r["key"], r["replaced"]), ("P1/doanh-nghiep/thu-moi/thumoi.jpg", True))
+        get, post = self._found({"old_visas": ["P/visa_cu_2019-03-07_1.png", "P/file_2.png"]})
+        with mock.patch.object(wp.requests, "get", get), mock.patch.object(wp.requests, "post", post):
+            r = wp.replace_case_image("HAI", "P123", "visa", _jpeg_bytes(), "2019-03-07")
+        self.assertEqual(r["key"], "P/visa_cu_2019-03-07_1.png")
+        for found, kind in [({"ct07": ["P/ct.pdf"]}, "ct07"), ({"invitations": ["P/a.jpg", "P/b.jpg"]}, "thumoi"),
+                            ({"portrait": ""}, "portrait")]:
+            get, post = self._found(found)
+            with mock.patch.object(wp.requests, "get", get), mock.patch.object(wp.requests, "post", post):
+                with self.assertRaises(wp.FormError, msg=kind):
+                    wp.replace_case_image("HAI", "P123", kind, _jpeg_bytes())
+            post.assert_not_called()
 
 
 class CaseImageEndpointTest(unittest.TestCase):
@@ -241,19 +264,20 @@ class CaseImageEndpointTest(unittest.TestCase):
     def test_image_and_download(self):
         url = "/web/case-image?house=HAI&passport=E01234567&kind=passport"
         self.assertEqual(self.client.get(url).status_code, 401)
-        with mock.patch.object(self.server.web_portal, "case_image", return_value=(200, b"PNG", "image/png", "E01234567_passport.png")):
+        with mock.patch.object(self.server.web_portal, "case_image", return_value=(200, b"PNG", "image/png", "E01234567_passport.png", True)):
             r = self.client.get(url, headers={"X-Api-Key": "bao-key"})
             self.assertEqual((r.status_code, r.content, r.headers["content-type"]), (200, b"PNG", "image/png"))
             self.assertNotIn("content-disposition", r.headers)
+            self.assertEqual(r.headers["x-case-image-single"], "1")
             r = self.client.get(url + "&download=1", headers={"X-Api-Key": "bao-key"})
             self.assertIn('filename="E01234567_passport.png"', r.headers["content-disposition"])
-        with mock.patch.object(self.server.web_portal, "case_image", return_value=(200, b"J", "image/jpeg", "x.jpg")) as ci:
+        with mock.patch.object(self.server.web_portal, "case_image", return_value=(200, b"J", "image/jpeg", "x.jpg", False)) as ci:
             self.client.get("/web/case-image?house=HAI&passport=E01234567&kind=visa&date=2019-03-07",
                             headers={"X-Api-Key": "bao-key"})
         self.assertEqual(ci.call_args.args, ("HAI", "E01234567", "visa", "2019-03-07"))
 
     def test_missing_and_bad_input(self):
-        with mock.patch.object(self.server.web_portal, "case_image", return_value=(404, b"", "", "")):
+        with mock.patch.object(self.server.web_portal, "case_image", return_value=(404, b"", "", "", False)):
             r = self.client.get("/web/case-image?house=HAI&passport=E1234567&kind=portrait", headers={"X-Api-Key": "bao-key"})
         self.assertEqual(r.status_code, 404)
         self.assertIn("Chưa có ảnh", r.json()["detail"]["error"])
@@ -268,7 +292,7 @@ class CaseImageEndpointTest(unittest.TestCase):
                                return_value={"ok": True, "key": "E01234567/passport.png", "size": 3, "replaced": True}) as rep:
             r = self.client.post("/web/case-image", data=data, files=files, headers={"X-Api-Key": "bao-key"})
         self.assertEqual((r.status_code, r.json()["key"]), (200, "E01234567/passport.png"))
-        self.assertEqual(rep.call_args.args, ("HAI", "E01234567", "passport", b"JPG"))
+        self.assertEqual(rep.call_args.args, ("HAI", "E01234567", "passport", b"JPG", ""))
         with mock.patch.object(self.server.web_portal, "replace_case_image", side_effect=wp.FormError("Chưa chọn ảnh")):
             r = self.client.post("/web/case-image", data=data, files=files, headers={"X-Api-Key": "bao-key"})
         self.assertEqual((r.status_code, r.json()["detail"]["error"]), (400, "Chưa chọn ảnh"))

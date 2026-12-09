@@ -392,12 +392,9 @@ def _stack_pages(files: list[tuple[str, bytes]]) -> bytes:
     return buf.getvalue()
 
 
-def case_image(house_name: str, passport_number: str, kind: str,
-               issue_date: str = "") -> tuple[int, bytes, str, str]:
-    """(status, content, content_type, file name) of one case image from the house's bucket.
-
-    ``issue_date``: the curl's old_issueDate, to pick the old visa (kind "visa")."""
-    house = house_config(house_name)
+def _case_image_keys(house: dict, passport_number: str, kind: str,
+                     issue_date: str = "") -> tuple[str, list[str]]:
+    """(folder, R2 keys) behind one case image, as case_image shows it."""
     folder = str(passport_number or "").strip().upper()
     if not _PASSPORT_FOLDER_RE.match(folder):
         raise FormError(f"Số hộ chiếu không hợp lệ: {passport_number or '(trống)'}")
@@ -418,21 +415,37 @@ def case_image(house_name: str, passport_number: str, kind: str,
         keys = pick_letter_files(list(found.get("decisions") or []))
     else:
         keys = [str(found.get(kind) or "")] if found.get(kind) else []
+    return folder, keys
+
+
+def case_image_single(keys: list[str]) -> bool:
+    """One image file (not stacked pages, not a PDF): the web can write it back."""
+    return len(keys) == 1 and not keys[0].lower().endswith(".pdf")
+
+
+def case_image(house_name: str, passport_number: str, kind: str,
+               issue_date: str = "") -> tuple[int, bytes, str, str, bool]:
+    """(status, content, content_type, file name, single) of one case image from the house's bucket.
+
+    ``issue_date``: the curl's old_issueDate, to pick the old visa (kind "visa").
+    ``single``: the image is one file on R2, so replace_case_image can overwrite it."""
+    house = house_config(house_name)
+    folder, keys = _case_image_keys(house, passport_number, kind, issue_date)
     if not keys:
-        return 404, b"", "", ""
-    if len(keys) == 1 and not keys[0].lower().endswith(".pdf"):
+        return 404, b"", "", "", False
+    if case_image_single(keys):
         key = keys[0]
         resp = requests.get(_local(house, "/r2/images/get"), params={"key": key}, timeout=60)
         ext = key.rsplit(".", 1)[-1].lower() if "." in key.rsplit("/", 1)[-1] else "png"
         name = f"{folder}_{kind}.{ext}"
-        return resp.status_code, resp.content, resp.headers.get("content-type", "application/octet-stream"), name
+        return resp.status_code, resp.content, resp.headers.get("content-type", "application/octet-stream"), name, True
     files = []
     for key in keys[:_STACK_MAX_PAGES]:
         resp = requests.get(_local(house, "/r2/images/get"), params={"key": key}, timeout=60)
         if resp.status_code >= 400:
-            return resp.status_code, b"", "", ""
+            return resp.status_code, b"", "", "", False
         files.append((key, resp.content))
-    return 200, _stack_pages(files), "image/jpeg", f"{folder}_{kind}.jpg"
+    return 200, _stack_pages(files), "image/jpeg", f"{folder}_{kind}.jpg", False
 
 
 CASE_IMAGE_MAX_BYTES = 15 * 1024 * 1024
@@ -457,26 +470,24 @@ def _reencode_image(content: bytes, ext: str) -> bytes:
     return buf.tobytes()
 
 
-def replace_case_image(house_name: str, passport_number: str, kind: str, content: bytes) -> dict[str, Any]:
-    """Overwrite the passport image of a case (when the one on R2 is wrong).
+def replace_case_image(house_name: str, passport_number: str, kind: str, content: bytes,
+                       issue_date: str = "") -> dict[str, Any]:
+    """Overwrite a case image on R2 (wrong / badly rotated photo).
 
-    Writes over the exact key /web/case-image shows (= the image /run sends to OCR), in the same
-    format; nothing there yet -> <PASSPORT>/passport.png. The next Chạy downloads the folder again
-    and reads the new image. The old file is not kept."""
+    Writes over the exact key /web/case-image shows (for the passport: the image /run sends to
+    OCR), in the same format; no passport image yet -> <PASSPORT>/passport.png. Images stacked from
+    several files or a PDF cannot be written back. The old file is not kept."""
     house = house_config(house_name)
-    folder = str(passport_number or "").strip().upper()
-    if not _PASSPORT_FOLDER_RE.match(folder):
-        raise FormError(f"Số hộ chiếu không hợp lệ: {passport_number or '(trống)'}")
-    if kind != "passport":
-        raise FormError("Chỉ thay được ảnh hộ chiếu")
     if not content:
         raise FormError("Chưa chọn ảnh")
     if len(content) > CASE_IMAGE_MAX_BYTES:
         raise FormError(f"Ảnh lớn hơn {CASE_IMAGE_MAX_BYTES // 1048576} MB")
-    found = _json_or_error(requests.get(_local(house, "/r2/case-images"), params={"passport": folder}, timeout=60))
-    if not found.get("ok"):
-        raise RuntimeError(found.get("message") or found.get("error") or "Không liệt kê được thư mục R2")
-    key = str(found.get("passport") or "") or f"{folder}/passport.png"
+    folder, keys = _case_image_keys(house, passport_number, kind, issue_date)
+    if keys and not case_image_single(keys):
+        raise FormError("Ảnh này ghép từ nhiều file / PDF trên R2, không ghi đè được")
+    if not keys and kind != "passport":
+        raise FormError("Chưa có ảnh này trên R2")
+    key = keys[0] if keys else f"{folder}/passport.png"
     name = key.rsplit("/", 1)[-1]
     ext = name.rsplit(".", 1)[-1].lower() if "." in name else "png"
     data = _reencode_image(content, ext)
@@ -490,7 +501,7 @@ def replace_case_image(house_name: str, passport_number: str, kind: str, content
     result = _json_or_error(resp)
     if not result.get("ok"):
         raise RuntimeError(result.get("message") or result.get("error") or "Tải ảnh lên R2 không được")
-    return {"ok": True, "key": key, "size": len(data), "replaced": bool(found.get("passport"))}
+    return {"ok": True, "key": key, "size": len(data), "replaced": bool(keys)}
 
 
 def bio_credentials(house_name: str) -> dict[str, Any]:
