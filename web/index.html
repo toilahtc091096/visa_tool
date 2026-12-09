@@ -2351,6 +2351,14 @@
         position: sticky;
         top: 0;
         background: var(--card);
+        gap: 8px;
+      }
+      .bell-house {
+        width: auto;
+        max-width: 150px;
+        margin: 0 0 0 auto;
+        padding: 4px 8px;
+        font-size: 13px;
       }
       .bell-item {
         padding: 10px 14px;
@@ -3519,6 +3527,7 @@
       <div id="bellPanel" class="bell-panel hidden">
         <div class="bell-head">
           <b>Thông báo</b>
+          <select id="bellHouse" class="bell-house" title="Lọc theo nhà"></select>
           <button class="x" id="bellClose" type="button" title="Đóng">×</button>
         </div>
         <div id="bellList"></div>
@@ -3823,19 +3832,32 @@
       // 10 per page, newest first (the server sends them newest first)
       const BELL_PAGE_SIZE = 10;
       let bellPage = 0;
+      // filter by house: the houses of the notices themselves, the choice kept across reloads
+      function bellFillHouse() {
+        const sel = $("bellHouse"),
+          cur = sel.value || ls.get("visa_web_bell_house");
+        const houses = [...new Set(bellItems.map((r) => r.house).filter(Boolean))].sort();
+        sel.innerHTML =
+          '<option value="">Tất cả nhà</option>' +
+          houses.map((h) => `<option value="${esc(h)}">Nhà ${esc(h)}</option>`).join("");
+        sel.value = houses.includes(cur) ? cur : "";
+      }
       function bellRender() {
         const list = $("bellList");
-        const pages = Math.max(1, Math.ceil(bellItems.length / BELL_PAGE_SIZE));
+        bellFillHouse();
+        const house = $("bellHouse").value;
+        const items = house ? bellItems.filter((r) => r.house === house) : bellItems;
+        const pages = Math.max(1, Math.ceil(items.length / BELL_PAGE_SIZE));
         bellPage = Math.min(Math.max(bellPage, 0), pages - 1);
         $("bellPager").classList.toggle("hidden", pages < 2);
         $("bellPrev").disabled = bellPage === 0;
         $("bellNext").disabled = bellPage >= pages - 1;
-        $("bellPageInfo").textContent = `Trang ${bellPage + 1}/${pages} · ${bellItems.length} thông báo`;
-        if (!bellItems.length) {
+        $("bellPageInfo").textContent = `Trang ${bellPage + 1}/${pages} · ${items.length} thông báo`;
+        if (!items.length) {
           list.innerHTML = '<div class="bell-empty">Không có thông báo.</div>';
           return;
         }
-        list.innerHTML = bellItems
+        list.innerHTML = items
           .slice(bellPage * BELL_PAGE_SIZE, (bellPage + 1) * BELL_PAGE_SIZE)
           .map((r) => {
             const when = r.at ? new Date(r.at).toLocaleString("vi-VN") : "";
@@ -3926,6 +3948,12 @@
       };
       $("bellNext").onclick = () => {
         bellPage++;
+        bellRender();
+        $("bellPanel").scrollTop = 0;
+      };
+      $("bellHouse").onchange = () => {
+        ls.set("visa_web_bell_house", $("bellHouse").value);
+        bellPage = 0;
         bellRender();
         $("bellPanel").scrollTop = 0;
       };
