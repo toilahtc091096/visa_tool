@@ -1,0 +1,525 @@
+/* ---------- tabs "Quản trị" and "Lời lãi": one card per section, rules scoped to the two tabs ---------- */
+:is(#adminCard, #profitCard, #usersCard) .a-sec {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 20px 22px;
+  margin-bottom: 16px;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
+}
+:is(#adminCard, #profitCard, #usersCard) .a-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-bottom: 14px;
+}
+:is(#adminCard, #profitCard, #usersCard) h2 {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.35;
+}
+:is(#adminCard, #profitCard, #usersCard) button:focus-visible,
+:is(#adminCard, #profitCard, #usersCard) a:focus-visible,
+:is(#adminCard, #profitCard, #usersCard) input:focus-visible,
+:is(#adminCard, #profitCard, #usersCard) select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+:is(#adminCard, #profitCard, #usersCard) button.secondary:not(:disabled):not(.on):hover {
+  background: var(--info-bg);
+  border-color: var(--accent);
+}
+:is(#adminCard, #profitCard, #usersCard) .a-head a {
+  color: var(--accent);
+  font-size: 15px;
+  font-weight: 600;
+}
+label.pg-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 0 12px;
+  font-weight: 400;
+  font-size: 13px;
+  color: var(--muted);
+}
+.pg-size select { width: auto; padding: 4px 8px; }
+/* foldable sections of "Quản trị": closed by default, the head (or its button) opens them */
+.a-sec.fold > .a-head { cursor: pointer; user-select: none; }
+.a-sec.fold.closed > .a-head { margin-bottom: 0; }
+.a-sec.fold.closed > :not(.a-head) { display: none !important; }
+.a-sec.fold.closed > .a-head .hint { display: none; }
+.fold-btn {
+  margin-left: auto;
+  padding: 5px 12px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+/* sync: one block per house */
+#syncRows {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  gap: 14px;
+}
+.sync-house {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+}
+.sync-house.err {
+  border-color: var(--err);
+}
+.sync-house.run {
+  border-color: var(--warn);
+}
+.sync-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sync-top .h {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.sync-top .badge {
+  white-space: nowrap;
+}
+.sync-act {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.sync-act button {
+  margin: 0;
+  padding: 8px 10px;
+  font-size: 15px;
+}
+.sync-mine {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 400;
+  text-align: left;
+}
+button.sync-mine {
+  border-color: var(--accent);
+  background: var(--info-bg);
+  color: var(--info);
+  font-weight: 600;
+}
+.sync-when {
+  font-size: 14px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.sync-when b {
+  color: var(--text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.sync-nums {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--line);
+}
+.sync-nums > * {
+  margin: 0;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 0;
+  background: var(--card);
+  color: var(--text);
+  text-align: left;
+  font-weight: 400;
+}
+.sync-nums b {
+  display: block;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+.sync-nums span {
+  display: block;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+.sync-nums .zero b {
+  color: var(--muted);
+  font-weight: 600;
+}
+.sync-nums button,
+.sync-nums button span {
+  background: var(--info-bg);
+  color: var(--info);
+}
+.sync-nums button:hover span {
+  text-decoration: underline;
+}
+:is(#adminCard, #profitCard, #usersCard) .sync-nums button:focus-visible {
+  outline-offset: -2px;
+}
+.sync-note {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--warn-bg);
+  color: var(--warn);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.sync-note.err {
+  background: var(--err-bg);
+  color: var(--err);
+}
+:is(#adminCard, #profitCard, #usersCard) .sync-note button {
+  display: block;
+  margin: 8px 0 0;
+  padding: 6px 12px;
+  font-size: 14px;
+  background: var(--card);
+  color: inherit;
+  border: 1px solid currentColor;
+}
+.sync-detail {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.sync-detail .tbl-wrap {
+  margin-top: 10px;
+  max-height: 360px;
+  overflow: auto;
+}
+#adminCard.mine .admin-only,
+#adminCard:not(.mine) .staff-only {
+  display: none;
+}
+/* filters */
+:is(#adminCard, #profitCard, #usersCard) .filters {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+@media (max-width: 1100px) {
+  :is(#adminCard, #profitCard, #usersCard) .filters {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 620px) {
+  :is(#adminCard, #profitCard, #usersCard) .filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  :is(#adminCard, #profitCard, #usersCard) .a-sec {
+    padding: 16px 14px;
+  }
+}
+:is(#adminCard, #profitCard, #usersCard) .filters input,
+:is(#adminCard, #profitCard, #usersCard) .filters select {
+  height: 44px;
+  font-size: 15px;
+}
+@media (min-width: 1101px) {
+  #adminCard.mine .filters {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  #usersCard .filters {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+/* tab "Người dùng" */
+#usersCard td.acts {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+#usersCard tr.off td:not(.acts) {
+  color: var(--muted);
+}
+#usersCard tr.editing td {
+  background: var(--info-bg);
+}
+#usersCard input[readonly] {
+  background: var(--track);
+  color: var(--muted);
+}
+/* a filter that narrows the list */
+:is(#adminCard, #profitCard, #usersCard) select.set {
+  border-color: var(--accent);
+  background: var(--info-bg);
+  color: var(--info);
+  font-weight: 600;
+}
+:is(#adminCard, #profitCard, #usersCard) .quick {
+  align-items: center;
+  margin-bottom: 0;
+}
+:is(#adminCard, #profitCard, #usersCard) .quick button.on {
+  background: var(--info-bg);
+  border-color: var(--accent);
+  color: var(--info);
+}
+:is(#adminCard, #profitCard, #usersCard) .quick :is(#aLoad, #pLoad) {
+  padding: 8px 22px;
+}
+/* totals: colour = status, bar = share of the total */
+:is(#adminCard, #profitCard, #usersCard) .tiles {
+  margin: 0 0 8px;
+}
+:is(#adminCard, #profitCard, #usersCard) .tile {
+  --c: var(--muted);
+  padding: 14px 16px;
+  background: var(--card);
+}
+:is(#adminCard, #profitCard, #usersCard) .tile.total {
+  --c: var(--accent);
+}
+:is(#adminCard, #profitCard, #usersCard) .tile.in_progress {
+  --c: var(--info);
+}
+:is(#adminCard, #profitCard, #usersCard) .tile.approved {
+  --c: var(--ok);
+}
+:is(#adminCard, #profitCard, #usersCard) .tile.rejected {
+  --c: var(--err);
+}
+:is(#adminCard, #profitCard, #usersCard) .tile.has_reason {
+  --c: var(--warn);
+}
+#aTiles {
+  grid-template-columns: repeat(6, 1fr);
+}
+#aTiles .tile.has_reason {
+  cursor: pointer;
+}
+@media (max-width: 1100px) {
+  #aTiles {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+@media (max-width: 700px) {
+  #aTiles {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+:is(#adminCard, #profitCard, #usersCard) .tile .l {
+  font-weight: 600;
+}
+:is(#adminCard, #profitCard, #usersCard) .tile .n {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 32px;
+  line-height: 1.3;
+  color: var(--c);
+}
+:is(#adminCard, #profitCard, #usersCard) .tile.draft .n {
+  color: var(--text);
+}
+:is(#adminCard, #profitCard, #usersCard) .tile.zero .n {
+  color: var(--muted);
+}
+:is(#adminCard, #profitCard, #usersCard) .tile .n small {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+}
+:is(#adminCard, #profitCard, #usersCard) .tile .share {
+  height: 5px;
+  margin-top: 8px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--track);
+}
+:is(#adminCard, #profitCard, #usersCard) .tile .share i {
+  display: block;
+  height: 100%;
+  background: var(--c);
+}
+@media (max-width: 700px) {
+  :is(#adminCard, #profitCard, #usersCard) .tile.total {
+    grid-column: 1 / -1;
+  }
+}
+/* Lời lãi: money is longer than a count, the share goes next to the label */
+#profitCard .filters {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@media (max-width: 620px) {
+  #profitCard .filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+#profitCard .tiles {
+  margin-bottom: 16px;
+}
+#profitCard .tile.revenue {
+  --c: var(--info);
+}
+#profitCard .tile.cost {
+  --c: var(--warn);
+}
+#profitCard .tile.profit {
+  --c: var(--ok);
+  background: var(--ok-bg);
+  border-color: var(--ok);
+}
+#profitCard .tile.loss {
+  --c: var(--err);
+  background: var(--err-bg);
+  border-color: var(--err);
+}
+#profitCard .tile .l {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+#profitCard .tile .n {
+  font-size: 24px;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+@media (max-width: 1100px) {
+  #profitCard .tile .n {
+    font-size: 19px;
+  }
+}
+#profitCard table.data td.gain {
+  color: var(--ok);
+  font-weight: 600;
+}
+#profitCard table.data td.loss {
+  font-weight: 600;
+}
+#profitCard table.data tr.total td {
+  font-weight: 700;
+}
+.a-note {
+  margin: 0 2px 16px;
+}
+/* tables */
+table.data th button.sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0 -4px;
+  padding: 2px 4px;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+}
+table.data th button.sort::after {
+  content: "↕";
+  width: 11px;
+  font-size: 11px;
+  text-align: center;
+  opacity: 0.4;
+}
+table.data th button.sort:hover {
+  background: var(--track);
+}
+table.data th[aria-sort="ascending"] button.sort,
+table.data th[aria-sort="descending"] button.sort {
+  color: var(--accent);
+}
+table.data th[aria-sort="ascending"] button.sort::after {
+  content: "▲";
+  opacity: 1;
+}
+table.data th[aria-sort="descending"] button.sort::after {
+  content: "▼";
+  opacity: 1;
+}
+:is(#adminCard, #profitCard, #usersCard) table.data th {
+  z-index: 1;
+  color: var(--text);
+}
+:is(#adminCard, #profitCard, #usersCard) table.data td {
+  padding: 10px;
+}
+:is(#adminCard, #profitCard, #usersCard) table.data tr:last-child td {
+  border-bottom: 0;
+}
+:is(#adminCard, #profitCard, #usersCard) table.data tr:hover td {
+  background: var(--bg);
+}
+:is(#adminCard, #profitCard, #usersCard) table.data tr.click td:first-child {
+  color: var(--accent);
+  font-weight: 600;
+}
+:is(#adminCard, #profitCard, #usersCard) table.data tr.total td {
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+}
+:is(#adminCard, #profitCard, #usersCard) table.data td.name,
+:is(#adminCard, #profitCard, #usersCard) table.data td.sum {
+  font-weight: 600;
+}
+:is(#adminCard, #profitCard, #usersCard) table.data td.mono {
+  font-size: 14px;
+}
+:is(#adminCard, #profitCard, #usersCard) table.data td.reason {
+  /* fixed width, long reasons wrap (also a long word / link) */
+  width: 280px;
+  min-width: 280px;
+  max-width: 280px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+#adminCard #aRecords :is(th, td) {
+  padding-left: 8px;
+  padding-right: 8px;
+}
+.house-tag {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 1px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--card);
+  font-size: 13px;
+  font-weight: 600;
+}
+:is(#adminCard, #profitCard, #usersCard) .search label {
+  margin-top: 0;
+  font-size: 14px;
+}
+:is(#adminCard, #profitCard, #usersCard) .search input,
+:is(#adminCard, #profitCard, #usersCard) .search select {
+  height: 46px;
+  padding: 9px 12px;
+}
+:is(#adminCard, #profitCard, #usersCard) .pager {
+  justify-content: flex-end;
+  font-variant-numeric: tabular-nums;
+}
+:is(#adminCard, #profitCard, #usersCard) .pager button:disabled {
+  cursor: default;
+}
+.bar-actions {
+  display: flex;
+  gap: 8px;
+}
+#tokenInstall a {
+  color: inherit;
+  font-weight: 700;
+}

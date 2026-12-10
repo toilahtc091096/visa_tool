@@ -1,0 +1,275 @@
+/* "Hướng dẫn file" popup: 60% of the page, sections are toggles */
+.label-act {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+button.mini {
+  margin: 0;
+  padding: 3px 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+#exDlg {
+  z-index: 60;
+}
+#dlg {
+  z-index: 70;
+}
+/* bell: notices (Hồ sơ đợi sửa ...), always top right */
+.bell {
+  position: fixed;
+  top: 12px;
+  right: 16px;
+  /* under every popup (toast 20, dock 30, image viewer 40, dialogs 50+): they cover the bell */
+  z-index: 15;
+}
+.bell-btn {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 22px;
+  line-height: 44px;
+  background: var(--card);
+  color: inherit;
+  border: 1px solid var(--line);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+}
+.bell-count {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: #d92d20;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+}
+.bell-panel {
+  position: absolute;
+  top: 52px;
+  right: 0;
+  width: min(380px, calc(100vw - 32px));
+  max-height: 70vh;
+  overflow: auto;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  font-size: 15px;
+}
+.bell-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  position: sticky;
+  top: 0;
+  background: var(--card);
+  gap: 8px;
+}
+.bell-house {
+  width: auto;
+  max-width: 150px;
+  margin: 0 0 0 auto;
+  padding: 4px 8px;
+  font-size: 13px;
+}
+.bell-item {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.bell-item:last-child {
+  border-bottom: 0;
+}
+.bell-item.new {
+  /* not a colored background: the status pills carry the colors */
+  background: var(--bg);
+  box-shadow: inset 4px 0 0 var(--accent);
+}
+.bell-item small {
+  color: var(--muted);
+  display: block;
+}
+.bell-tag {
+  display: inline-block;
+  padding: 0 7px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--muted);
+  background: var(--track);
+}
+/* one color per status (bell): red = act on it, green = done, blue/amber = in progress */
+.bell-tag.st-needs_fix,
+.bell-tag.st-rejected {
+  color: var(--err);
+  background: var(--err-bg);
+}
+.bell-tag.st-approved {
+  color: var(--ok);
+  background: var(--ok-bg);
+}
+.bell-tag.st-under_review,
+.bell-tag.st-submitted {
+  color: var(--info);
+  background: var(--info-bg);
+}
+.bell-tag.st-pending_review {
+  color: var(--warn);
+  background: var(--warn-bg);
+}
+.bell-tag.st-cancelled {
+  text-decoration: line-through;
+}
+.bell-pager {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--line);
+  position: sticky;
+  bottom: 0;
+  background: var(--card);
+  font-size: 14px;
+}
+.bell-pager button {
+  margin: 0;
+  padding: 4px 10px;
+}
+.bell-empty {
+  padding: 14px;
+  color: var(--muted);
+}
+/* SĐT / Số ngày: values typed before are still offered while typing (datalist), without the ▼ button */
+#payMobile::-webkit-calendar-picker-indicator,
+#days::-webkit-calendar-picker-indicator {
+  display: none !important;
+  opacity: 0;
+}
+/* Nhắc việc: button left of the bell, panel on the right (shown on the start tab) */
+.bell {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.bell-btn.on {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.todo-panel {
+  position: fixed;
+  /* left of the 📝 / 🔔 buttons (2 x 44px + 10px gap + 16px), never over them */
+  top: 12px;
+  right: 128px;
+  width: min(330px, calc(100vw - 144px));
+  max-height: calc(100vh - 32px);
+  display: flex;
+  flex-direction: column;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  font-size: 15px;
+  z-index: 15;
+}
+.todo-add {
+  display: flex;
+  gap: 6px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.todo-add input {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+.todo-add button {
+  margin: 0;
+  padding: 6px 12px;
+}
+.todo-list {
+  overflow: auto;
+}
+.todo-who {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 14px 0;
+  font-size: 14px;
+}
+.todo-who label {
+  margin: 0;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.todo-who select {
+  flex: 1;
+  margin: 0;
+  min-width: 0;
+}
+.todo-owner {
+  display: inline-block;
+  padding: 0 6px;
+  margin-right: 4px;
+  border-radius: 6px;
+  background: var(--info-bg);
+  color: var(--info);
+  font-size: 12px;
+  font-weight: 600;
+}
+.todo-item {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.todo-item:last-child {
+  border-bottom: 0;
+}
+.todo-item input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  flex: none;
+}
+.todo-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.todo-text small {
+  display: block;
+  color: var(--muted);
+  white-space: normal;
+}
+.todo-item.done .todo-body {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.todo-del {
+  flex: none;
+  margin: 0;
+  padding: 0 4px;
+  background: none;
+  border: 0;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1;
+}
+.todo-del:hover {
+  color: var(--err);
+}

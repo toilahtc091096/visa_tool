@@ -4,7 +4,7 @@ Tài liệu này gom **mọi thứ đã biết** về phần "Hướng dẫn fil
 quy tắc đặt tên file theo từng loại visa (nghiệp vụ), code nằm ở đâu, cách sửa và kiểm tra,
 và các quyết định người dùng đã chốt. Đọc hết trước khi sửa nội dung hướng dẫn.
 
-> Nguồn sự thật của nội dung là `web/guide.js`. Tài liệu này mô tả lại; nếu lệch nhau thì
+> Nguồn sự thật của nội dung là `web/js/guide.js`. Tài liệu này mô tả lại; nếu lệch nhau thì
 > code đúng, và cập nhật lại file này.
 
 ---
@@ -30,7 +30,7 @@ và các quyết định người dùng đã chốt. Đọc hết trước khi s
 | PHONG | Bắc  | 20000         | như HAI                                                   |
 | TAI   | Nam  | 30000         | không cần trang trắng; gộp mọi file cùng loại thành 1 PDF |
 
-Trong code: `NORTH_HOUSES = ['HAI', 'PHONG']` (web/guide.js); danh sách nhà thật ở
+Trong code: `NORTH_HOUSES = ['HAI', 'PHONG']` (web/js/guide.js); danh sách nhà thật ở
 `services/web_portal.py` → `HOUSES`.
 
 ---
@@ -86,8 +86,8 @@ Sai kiểu `cv1.jpg`, `nguoi di cung.jpg` → hệ thống không nhận ra.
 
 ### Người xin visa dưới 18 tuổi `duoi18_` (L, Q1, Q2, S2 khi chọn "Dưới 18")
 
-Hai miền đặt tên khác nhau (người dùng chốt 2026-11-29). Trong `web/guide.js`: `U18_FILES` (Nam),
-`U18_FILES_NORTH` (Bắc), `u18Files(house)`. Kiểm tra thư mục: `web/file_check.js`.
+Hai miền đặt tên khác nhau (người dùng chốt 2026-11-29). Trong `web/js/guide.js`: `U18_FILES` (Nam),
+`U18_FILES_NORTH` (Bắc), `u18Files(house)`. Kiểm tra thư mục: `web/js/file_check.js`.
 
 **Miền Bắc (HAI, PHONG)**:
 
@@ -270,11 +270,11 @@ Lỗi hay gặp: dùng tiền tố Q (`qmoi_`) cho S2; `smoiruot` / `smoi_1_ruot
 
 | Thành phần                               | Vị trí                                                                                                                                                              |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Nội dung hướng dẫn + hàm vẽ (dùng chung) | `web/guide.js`                                                                                                                                                      |
-| CSS hướng dẫn (dùng chung)               | `web/guide.css`                                                                                                                                                     |
-| Popup trong form                         | `web/index.html` (markup `#guide`, `#exDlg`; JS `renderGuide`, `openGuide`, `loadExamples`)                                                                         |
+| Nội dung hướng dẫn + hàm vẽ (dùng chung) | `web/js/guide.js`                                                                                                                                                      |
+| CSS hướng dẫn (dùng chung)               | `web/css/guide.css`                                                                                                                                                     |
+| Popup trong form                         | `web/index.html` (markup `#guide`, `#exDlg`); JS `renderGuide`, `openGuide`, `loadExamples` trong `web/js/app/form.js`                                                                       |
 | Trang riêng                              | `web/guide.html` (server thay `__HOUSES__` bằng JSON danh sách nhà)                                                                                                 |
-| Route                                    | `server.py`: `GET /web/huong-dan`, `GET /web/guide.js`, `GET /web/guide.css` (no-cache), `GET /web/guide/{path}` (ảnh), `GET/POST/DELETE /web/guide-examples/{key}` |
+| Route                                    | `server.py`: `GET /web/huong-dan`, `GET /web/js/{path}`, `GET /web/css/{path}` (no-cache, xem `web/README.md`), `GET /web/guide/{path}` (ảnh), `GET/POST/DELETE /web/guide-examples/{key}` |
 | Ảnh ví dụ ADMIN tải lên                  | `web/guide/vd/<key>/` (không có trong git)                                                                                                                          |
 | Ảnh mẫu có sẵn (khi ADMIN chưa thêm)     | `web/guide/vd_default/<key>/` (trong git)                                                                                                                           |
 | Ảnh thật thay hình vẽ minh hoạ           | `web/guide/L/<tên>.jpg` (xem `web/guide/README.md`)                                                                                                                 |
@@ -282,7 +282,7 @@ Lỗi hay gặp: dùng tiền tố Q (`qmoi_`) cho S2; `smoiruot` / `smoi_1_ruot
 `/web` và mọi đường dẫn con là public trong access guard (`ACCESS_PUBLIC_PATHS` mặc định `/health,/web`);
 POST/DELETE ảnh ví dụ tự kiểm tra ADMIN (`_web_admin`).
 
-### Cấu trúc `web/guide.js`
+### Cấu trúc `web/js/guide.js`
 
 - `GUIDES[code] = { title, intro, options, sections }`.
   - `options`: `true` (dùng `guideOptions()` mặc định của L) hoặc hàm trả HTML các nút lựa chọn.
@@ -301,11 +301,11 @@ POST/DELETE ảnh ví dụ tự kiểm tra ADMIN (`_web_admin`).
 
 - `guide.js` là classic script nạp **trước** script trang và **chạy code ngay lúc tải** → nó tự định nghĩa `esc()`. Đừng xoá `esc` khỏi `guide.js`; trang không được khai báo lại `const`/`let` trùng tên với `guide.js`.
 - `const` dùng trước khi khai báo → `ReferenceError` làm **trắng cả popup lẫn trang riêng**. Hàm builder (vd `specialSteps`) phải đặt **trên** chỗ `GUIDES.M` / `typeGuide` dùng nó.
-- Sửa nội dung thì sửa ở `web/guide.js` — popup và trang riêng tự đổi theo.
+- Sửa nội dung thì sửa ở `web/js/guide.js` — popup và trang riêng tự đổi theo.
 
 ### Kiểm tra sau khi sửa
 
-1. `node --check web/guide.js`
+1. `node --check web/js/guide.js`
 2. Chạy server cục bộ không cần DB (stub weasyprint, `lifespan="off"`), ví dụ script:
    ```python
    import sys, types, uvicorn

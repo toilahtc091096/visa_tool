@@ -1,11 +1,11 @@
-// Test web/file_check.js (update.md K1 + K2). Chạy: node tests/file_check_cases.js
+// Test web/js/file_check.js (update.md K1 + K2). Chạy: node tests/file_check_cases.js
 // (tests/test_file_check.py gọi file này trong bộ unittest).
 'use strict';
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
-const FC = require('../web/file_check.js');
+const FC = require('../web/js/file_check.js');
 
 let passed = 0;
 const failures = [];

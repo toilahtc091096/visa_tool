@@ -1,0 +1,169 @@
+.filters {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 12px;
+  align-items: end;
+}
+.filters label {
+  margin: 0 0 6px;
+  font-size: 14px;
+}
+.filters input,
+.filters select {
+  padding: 9px 10px;
+}
+@media (max-width: 900px) {
+  .filters {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.quick button {
+  margin: 0;
+  padding: 7px 14px;
+  font-size: 15px;
+}
+.badge.run {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 12px;
+  margin: 18px 0 4px;
+}
+@media (max-width: 700px) {
+  .tiles {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.p-how {
+  font-size: 15px;
+}
+.p-how ul {
+  margin: 0;
+  padding-left: 20px;
+}
+.p-how li + li {
+  margin-top: 6px;
+}
+td.loss {
+  color: var(--err);
+}
+.tile {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+.tile .n {
+  font-size: 28px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.tile .l {
+  color: var(--muted);
+  font-size: 14px;
+}
+h2 {
+  font-size: 19px;
+  margin: 26px 0 8px;
+}
+.tbl-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+table.data {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+table.data th,
+table.data td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  white-space: nowrap;
+}
+table.data th {
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 13px;
+  background: var(--bg);
+  position: sticky;
+  top: 0;
+}
+table.data td.num,
+table.data th.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+table.data tr.total td {
+  font-weight: 700;
+}
+table.data tr.click {
+  cursor: pointer;
+}
+table.data tr.click:hover td {
+  background: var(--track);
+}
+table.data td.zero {
+  color: var(--muted);
+}
+.st {
+  font-size: 13px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--track);
+  color: var(--muted);
+}
+.st {
+  white-space: nowrap;
+}
+.st.approved {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+.st.rejected,
+.st.cancelled {
+  background: var(--err-bg);
+  color: var(--err);
+}
+.st.needs_fix {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+.st.under_review,
+.st.pending_review,
+.st.submitted {
+  background: var(--info-bg);
+  color: var(--info);
+}
+.st.unknown {
+  background: transparent;
+  color: var(--muted);
+  border: 1px dashed var(--line);
+}
+td.reason {
+  max-width: 260px;
+  color: var(--err);
+  font-size: 13px;
+}
+.pager {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  color: var(--muted);
+}
+.pager button {
+  margin: 0;
+  padding: 7px 14px;
+}

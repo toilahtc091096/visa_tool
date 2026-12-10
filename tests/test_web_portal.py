@@ -212,6 +212,42 @@ class EndpointTest(unittest.TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertIn("Khai hồ sơ visa", r.text)
 
+    def test_page_assets(self):
+        # Every script / style the 3 pages link is served (web/js, web/css; app.js / app.css = web/bundles.json).
+        import re
+        from pathlib import Path
+
+        web = Path(self.server.__file__).resolve().parent / "web"
+        for page in ("index.html", "stats.html", "guide.html"):
+            refs = re.findall(r'(?:src|href)="/web/((?:js|css)/[^"]+)"', (web / page).read_text(encoding="utf-8"))
+            self.assertTrue(refs, page)
+            for ref in refs:
+                r = self.client.get("/web/" + ref)
+                self.assertEqual(r.status_code, 200, ref)
+                self.assertTrue(r.text.strip(), ref)
+        r = self.client.get("/web/js/app.js")
+        self.assertIn("text/javascript", r.headers["content-type"])
+        self.assertIn("/* ===== js/app/main.js ===== */", r.text)
+        self.assertIn("text/css", self.client.get("/web/css/app.css").headers["content-type"])
+        for bad in ("/web/js/nope.js", "/web/js/../server.py", "/web/js/app.css", "/web/css/x/../../bundles.json"):
+            self.assertEqual(self.client.get(bad).status_code, 404, bad)
+
+    def test_app_bundle_is_valid_js(self):
+        # The joined app.js must parse as one script (a file that ends mid-statement breaks the whole page).
+        import shutil
+        import subprocess
+        import tempfile
+
+        if not shutil.which("node"):
+            self.skipTest("node is not installed")
+        with tempfile.TemporaryDirectory() as tmp:
+            for name in ("js/app.js", "js/stats.js", "js/guide-page.js", "js/theme.js"):
+                f = os.path.join(tmp, name.replace("/", "_"))
+                with open(f, "w", encoding="utf-8") as fh:
+                    fh.write(self.server.web_asset_text(name))
+                proc = subprocess.run(["node", "--check", f], capture_output=True, text=True, encoding="utf-8")
+                self.assertEqual(proc.returncode, 0, name + ": " + proc.stderr)
+
     def test_login(self):
         r = self.client.post("/web/login", json={"username": "bao", "password": "pw"})
         self.assertEqual(r.status_code, 200)

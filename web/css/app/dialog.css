@@ -1,0 +1,144 @@
+/* centered confirm dialog (replaces the browser's confirm()) */
+.dlg-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(15, 18, 25, 0.55);
+  animation: dlg-fade 0.15s ease-out;
+}
+.dlg-x {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+.dlg-x:hover {
+  background: var(--track);
+  color: var(--text);
+}
+.dlg {
+  position: relative;
+  width: min(480px, 100%);
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 28px 26px 22px;
+  text-align: center;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+  animation: dlg-pop 0.18s ease-out;
+}
+.dlg-icon {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 12px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 28px;
+  font-weight: 700;
+  background: var(--track);
+  color: var(--accent);
+}
+.dlg.warn .dlg-icon {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+.dlg.danger .dlg-icon {
+  background: var(--err-bg);
+  color: var(--err);
+}
+.dlg h3 {
+  margin: 0 0 8px;
+  font-size: 21px;
+}
+.dlg-body {
+  color: var(--muted);
+  white-space: pre-wrap;
+}
+.dlg-details {
+  margin: 16px 0 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--bg);
+  text-align: left;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 14px;
+  font-size: 15px;
+}
+.dlg-details dt {
+  color: var(--muted);
+}
+.dlg-details dd {
+  margin: 0;
+  font-weight: 600;
+  word-break: break-word;
+}
+.dlg-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  margin-top: 22px;
+}
+.dlg-actions button {
+  margin: 0;
+  min-width: 130px;
+}
+.dlg-actions button:focus {
+  outline: none;
+}
+.dlg-actions button:focus-visible {
+  box-shadow:
+    0 0 0 3px var(--card),
+    0 0 0 5px var(--accent);
+}
+.dlg.warn #dlgOk:focus-visible {
+  box-shadow:
+    0 0 0 3px var(--card),
+    0 0 0 5px var(--warn);
+}
+.dlg.warn #dlgOk {
+  background: var(--warn);
+  color: var(--card);
+}
+.dlg.danger #dlgOk {
+  background: var(--err);
+  color: var(--card);
+}
+@media (max-width: 420px) {
+  .dlg-actions {
+    flex-direction: column-reverse;
+  }
+  .dlg-actions button {
+    width: 100%;
+  }
+}
+@keyframes dlg-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes dlg-pop {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+}

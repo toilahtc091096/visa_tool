@@ -238,10 +238,24 @@ def web_page():
 
 
 _GUIDE_PAGE = _WEB_PAGE.parent / "guide.html"
-# Guide content + styles shared by the popup in /web and the page /web/huong-dan;
-# file_check.js = the folder check of the start form (update.md K2).
-_GUIDE_ASSETS = {"guide.js": "text/javascript; charset=utf-8", "guide.css": "text/css; charset=utf-8",
-                 "file_check.js": "text/javascript; charset=utf-8"}
+# Scripts and styles of the pages: web/js/, web/css/ (see web/README.md). A name listed in web/bundles.json
+# (js/app.js, css/app.css) is its files joined in that order: the page gets one script, as when the code
+# was inline, so every function is defined before any of it runs.
+_WEB_DIR = _WEB_PAGE.parent
+_WEB_BUNDLES = _WEB_DIR / "bundles.json"
+_WEB_ASSET_RE = re.compile(r"^(js|css)/[a-z0-9_-]+(/[a-z0-9_-]+)?\.(js|css)$")
+_WEB_ASSET_TYPES = {".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
+
+
+def web_asset_text(rel: str) -> str | None:
+    """Text of web/<rel> (rel like js/guide.js), or of the bundle rel names; None = no such file."""
+    if not _WEB_ASSET_RE.match(rel) or rel.rsplit(".", 1)[-1] != rel.split("/", 1)[0]:
+        return None
+    parts = json.loads(_WEB_BUNDLES.read_text(encoding="utf-8")).get(rel)
+    if parts is not None:
+        return "\n".join(f"/* ===== {p} ===== */\n" + (_WEB_DIR / p).read_text(encoding="utf-8") for p in parts)
+    file = _WEB_DIR / rel
+    return file.read_text(encoding="utf-8") if file.is_file() else None
 
 
 @app.get("/web/huong-dan")
@@ -252,12 +266,14 @@ def web_guide_page():
     return HTMLResponse(html)
 
 
-@app.get("/web/guide.js")
-@app.get("/web/guide.css")
-@app.get("/web/file_check.js")
-def web_guide_asset(request: Request):
-    name = request.url.path.rsplit("/", 1)[-1]
-    return Response((_WEB_PAGE.parent / name).read_bytes(), media_type=_GUIDE_ASSETS[name],
+@app.get("/web/js/{path:path}")
+@app.get("/web/css/{path:path}")
+def web_asset(request: Request, path: str):
+    rel = request.url.path.removeprefix("/web/")
+    text = web_asset_text(rel)
+    if text is None:
+        raise HTTPException(status_code=404, detail={"ok": False, "error": "Không có file"})
+    return Response(text, media_type=_WEB_ASSET_TYPES["." + rel.rsplit(".", 1)[-1]],
                     headers={"Cache-Control": "no-cache"})
 
 

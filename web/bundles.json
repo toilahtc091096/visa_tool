@@ -1,0 +1,38 @@
+{
+  "css/app.css": [
+    "css/app/base.css",
+    "css/app/progress.css",
+    "css/app/form.css",
+    "css/app/curl.css",
+    "css/app/data.css",
+    "css/app/admin.css",
+    "css/app/dialog.css",
+    "css/app/case-images.css",
+    "css/app/run-status.css",
+    "css/app/notices.css"
+  ],
+  "js/app.js": [
+    "js/app/core.js",
+    "js/app/notices.js",
+    "js/app/todos.js",
+    "js/app/form.js",
+    "js/app/upload.js",
+    "js/app/request-image.js",
+    "js/app/bio-token.js",
+    "js/app/progress.js",
+    "js/app/auth.js",
+    "js/app/table-sort.js",
+    "js/app/admin-records.js",
+    "js/app/admin-profit.js",
+    "js/app/admin-users.js",
+    "js/app/admin-sync.js",
+    "js/app/curl-run.js",
+    "js/app/curl-json.js",
+    "js/app/case-images.js",
+    "js/app/image-viewer.js",
+    "js/app/curl-history.js",
+    "js/app/curl-failed.js",
+    "js/app/rerun.js",
+    "js/app/main.js"
+  ]
+}

@@ -1,0 +1,325 @@
+.mono,
+pre.result {
+  font:
+    13px/1.4 ui-monospace,
+    SFMono-Regular,
+    Consolas,
+    monospace;
+}
+pre.result {
+  margin: 14px 0 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  max-height: 360px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+textarea.bad {
+  border-color: var(--err);
+}
+details summary {
+  cursor: pointer;
+  margin-top: 14px;
+}
+.combo {
+  position: relative;
+}
+.combo-list {
+  position: absolute;
+  z-index: 5;
+  left: 0;
+  right: 0;
+  top: 100%;
+  margin: 2px 0 0;
+  padding: 4px 0;
+  list-style: none;
+  max-height: 340px;
+  overflow-y: auto;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+}
+.combo-list li {
+  padding: 10px 14px;
+  cursor: pointer;
+}
+.combo-list li .ex {
+  color: var(--muted);
+  font-size: 13px;
+}
+.combo-list li.active,
+.combo-list li:hover {
+  background: var(--track);
+}
+.combo-list li.empty {
+  color: var(--muted);
+  cursor: default;
+}
+.drop {
+  margin-top: 4px;
+  padding: 40px 20px;
+  min-height: 210px;
+  border: 2px dashed var(--line);
+  border-radius: 10px;
+  text-align: center;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    transform 0.15s;
+}
+.drop:hover,
+.drop:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+.drop.over {
+  border-color: var(--accent);
+  border-style: solid;
+  background: var(--ok-bg);
+  transform: scale(1.01);
+}
+.drop.has {
+  border-style: solid;
+  border-color: var(--ok);
+}
+/* "×" in the corner: only when something is picked */
+.drop {
+  position: relative;
+}
+.drop-x {
+  display: none;
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--muted);
+  font-size: 20px;
+  line-height: 1;
+  align-items: center;
+  justify-content: center;
+}
+.drop-x:hover,
+.drop-x:focus-visible {
+  background: var(--err-bg);
+  color: var(--err);
+  border-color: var(--err);
+}
+.drop.has > .drop-x {
+  display: flex;
+}
+/* folder picked: small bar (icon + folder info); empty: the big drop zone */
+.drop-change {
+  display: none;
+}
+#drop.has {
+  min-height: 0;
+  padding: 12px 52px 12px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+}
+#drop.has .drop-icon {
+  font-size: 26px;
+}
+#drop.has .drop-title,
+#drop.has > .hint:not(.drop-change) {
+  display: none;
+}
+#drop.has .drop-info {
+  margin-top: 0;
+  flex: 1;
+}
+#drop.has .drop-change {
+  display: block;
+  white-space: nowrap;
+}
+#drop.has.over .drop-title {
+  display: block;
+}
+.drop-icon {
+  font-size: 46px;
+  line-height: 1;
+}
+.drop-title {
+  font-weight: 600;
+  font-size: 19px;
+  margin: 8px 0 2px;
+}
+.drop.over .drop-title::after {
+  content: " — thả ra để chọn";
+  color: var(--accent);
+}
+.drop-info {
+  margin-top: 10px;
+  font-weight: 600;
+  color: var(--ok);
+}
+/* kiểm tra thư mục trước khi tải lên (web/file_check.js, update.md K2) */
+/* start form: what is about to be sent, in one sentence (only the filled fields) */
+.start-sum {
+  margin: 14px 0 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--info-bg);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.start-sum .ss-who {
+  color: var(--info);
+  font-weight: 700;
+}
+.start-sum b {
+  font-weight: 700;
+}
+.fcheck {
+  margin-top: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: var(--card);
+}
+.fcheck .fc-head {
+  font-weight: 700;
+}
+/* compact box in the form: fixed height (head + 2 lines), details in the right panel */
+#fcheck .fc-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#fcheck .fc-top {
+  height: 30px;
+}
+#fcheck .fc-top .fc-head {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#fcheck .fc-more {
+  margin: 0;
+  flex: none;
+}
+#fcheck .fc-line {
+  margin-top: 4px;
+  font-size: 14px;
+  height: 1.6em;
+  line-height: 1.6em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#fcheck .fc-line.err {
+  color: var(--err);
+}
+#fcheck .fc-line.warn {
+  color: var(--warn);
+}
+.fc-detail {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  bottom: 12px;
+  width: min(480px, calc(100vw - 24px));
+  z-index: 35;
+  display: flex;
+  flex-direction: column;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: -12px 0 40px rgba(0, 0, 0, 0.22);
+  animation: iv-in 0.16s ease-out;
+}
+.fc-detail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.fc-detail #fcDetailBody {
+  flex: 1;
+  overflow: auto;
+  margin: 0;
+  border: 0;
+  border-radius: 0 0 14px 14px;
+}
+.fcheck .fc-head.ok {
+  color: var(--ok);
+}
+.fcheck .fc-head.warn {
+  color: var(--warn);
+}
+.fcheck .fc-head.err {
+  color: var(--err);
+}
+.fcheck ul {
+  margin: 8px 0 0;
+  padding-left: 0;
+  list-style: none;
+}
+.fcheck li {
+  padding: 5px 8px;
+  border-radius: 6px;
+  margin-top: 4px;
+}
+.fcheck li.err {
+  background: var(--err-bg);
+  color: var(--err);
+}
+.fcheck li.warn {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+.fcheck li.info {
+  background: var(--info-bg);
+  color: var(--info);
+}
+.fcheck .fc-file {
+  font-family: ui-monospace, Consolas, monospace;
+  font-weight: 700;
+  word-break: break-all;
+}
+.fcheck .fc-sum {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--bg);
+  line-height: 1.7;
+}
+.fcheck .fc-sum .fc-file {
+  font-weight: 600;
+}
+.fcheck .fc-fix {
+  margin: 0 0 0 6px;
+  padding: 1px 8px;
+  font-size: 0.9em;
+  vertical-align: baseline;
+}
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  max-width: calc(100% - 32px);
+  padding: 12px 18px;
+  border-radius: 8px;
+  background: var(--text);
+  color: var(--bg);
+  font-weight: 600;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  z-index: 20;
+}

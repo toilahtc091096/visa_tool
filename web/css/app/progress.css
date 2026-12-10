@@ -1,0 +1,110 @@
+.progress {
+  height: 8px;
+  background: var(--track);
+  border-radius: 4px;
+  overflow: hidden;
+  margin-top: 8px;
+}
+.progress > div {
+  height: 100%;
+  width: 0;
+  background: var(--accent);
+  transition: width 0.2s;
+}
+.timer {
+  font-size: 34px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.job-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+.job-title {
+  color: var(--muted);
+  font-size: 13px;
+  word-break: break-word;
+}
+.x {
+  margin: 0;
+  padding: 0 4px;
+  background: none;
+  border: 0;
+  color: var(--muted);
+  font-size: 20px;
+  line-height: 1;
+}
+.job-status {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-top: 2px;
+}
+.badge {
+  font-size: 13px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--track);
+  color: var(--muted);
+}
+.badge.done {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+.badge.error {
+  background: var(--err-bg);
+  color: var(--err);
+}
+.steps {
+  list-style: none;
+  padding: 0;
+  margin: 10px 0 0;
+}
+.steps li {
+  display: grid;
+  grid-template-columns: 20px 1fr auto;
+  gap: 6px;
+  padding: 4px 0;
+}
+.steps .t {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+.steps .msg-inline {
+  color: var(--muted);
+  font-size: 13px;
+}
+.steps .next {
+  color: var(--muted);
+}
+.errbox {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 7px;
+  background: var(--err-bg);
+  color: var(--err);
+  font-size: 14px;
+}
+.errbox b {
+  font-weight: 600;
+}
+.errbox a {
+  color: inherit;
+}
+.errbox div + div {
+  margin-top: 4px;
+}
+textarea {
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  resize: vertical;
+}

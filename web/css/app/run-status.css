@@ -1,0 +1,116 @@
+.tok-chip {
+  margin: 0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--text);
+  cursor: default;
+}
+.tok-chip.ok {
+  border-color: var(--ok);
+  color: var(--ok);
+}
+.tok-chip.bad {
+  border-color: var(--err);
+  color: var(--err);
+  background: var(--err-bg);
+  cursor: pointer;
+}
+.tok-chip.wait {
+  color: var(--muted);
+}
+.tok-warn {
+  flex-basis: 100%;
+  color: var(--err);
+  font-size: 13px;
+}
+.tok-chip.cur {
+  box-shadow: 0 0 0 2px currentColor;
+}
+.card-head button {
+  margin: 0;
+  padding: 8px 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.spin-icon {
+  display: inline-block;
+  font-size: 20px;
+  line-height: 1;
+  transition: transform 0.4s;
+}
+.card-head button:hover .spin-icon {
+  transform: rotate(180deg);
+}
+.tbar {
+  height: 8px;
+  min-width: 2px;
+  background: var(--accent);
+  border-radius: 4px;
+}
+table.data tr.fail td {
+  background: var(--err-bg);
+  color: var(--err);
+  font-weight: 600;
+}
+table.data tr.cur td {
+  background: var(--info-bg);
+  font-weight: 600;
+}
+table.data tr.wait td {
+  color: var(--muted);
+}
+table.data td.mark {
+  width: 22px;
+  text-align: center;
+  color: var(--muted);
+}
+table.data tr.cur td.mark {
+  color: var(--accent);
+}
+table.data tr.okrow td.mark {
+  color: var(--ok);
+}
+/* fixed width so a changing file name (upload_files) never resizes the table; too long -> … */
+.substep {
+  font-weight: 400;
+  color: var(--muted);
+  font-size: 12px;
+  display: inline-block;
+  vertical-align: bottom;
+  width: min(260px, 40vw);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tbar.run {
+  background: repeating-linear-gradient(
+    45deg,
+    var(--accent) 0 8px,
+    color-mix(in srgb, var(--accent) 60%, transparent) 8px 16px
+  );
+  background-size: 22px 22px;
+  animation: tbar-move 1s linear infinite;
+}
+@keyframes tbar-move {
+  to {
+    background-position: 22px 0;
+  }
+}
+table.data td.barcell {
+  width: 45%;
+}
+.search {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 12px;
+}
+@media (max-width: 560px) {
+  .search {
+    grid-template-columns: 1fr;
+  }
+}
