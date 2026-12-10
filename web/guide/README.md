@@ -13,7 +13,7 @@ Loại L (`web/guide/L/`):
 | `ho_khau_goc.jpg` | mục Hộ khẩu – ảnh cũ (trang hộ khẩu nhiều người) |
 | `tt_cha.jpg`, `tt_me.jpg`, `vo_chong.jpg`, `con_1.jpg`, `con_2.jpg` | mục Hộ khẩu – ảnh mới sau khi cắt |
 
-Nội dung chữ của hướng dẫn nằm trong `web/index.html`, hằng `GUIDES` (thêm loại khác: thêm khoá `M`, `Q1`…).
+Nội dung chữ của hướng dẫn nằm trong `web/js/guide.js`, hằng `GUIDES` (thêm loại khác: thêm khoá mới, ví dụ `GUIDES.M = …`).
 
 ## Ảnh ví dụ theo loại file (nút "🖼 Ảnh ví dụ")
 
