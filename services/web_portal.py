@@ -455,7 +455,8 @@ def case_image(house_name: str, passport_number: str, kind: str,
     for key in keys[:_STACK_MAX_PAGES]:
         resp = requests.get(_local(house, "/r2/images/get"), params={"key": key}, timeout=60)
         if resp.status_code >= 400:
-            return resp.status_code, b"", "", "", False
+            # listed but not readable: an error on the card, not 404 (the web hides an optional card on 404)
+            raise RuntimeError(f"R2 trả HTTP {resp.status_code} cho {key.rsplit('/', 1)[-1]}")
         files.append((key, resp.content))
     return 200, _stack_pages(files), "image/jpeg", f"{folder}_{kind}.jpg", False
 
