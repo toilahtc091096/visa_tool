@@ -27,11 +27,16 @@ async function showCaseImages(house, passport, date, visa) {
     `· nhà ${house} · hộ chiếu ${passport}`;
   $("curlImages").classList.remove("hidden");
   $("img-moi").classList.toggle("hidden", !invite);
+  // Q1 / Q2 / S2: when the applicant sent their own letter (gốc, the one uploaded), the letter made
+  // from the template is kept as …_backup.pdf: show both, captions say which is which
+  $("img-thumoi").querySelector("figcaption span").textContent = "Thư mời";
+  $("img-thumoi_backup").classList.add("hidden");
   const kinds = [
     "passport",
     "portrait",
     ...(invite ? ["moi"] : []),
     "thumoi",
+    ...(invite ? ["thumoi_backup"] : []),
     "qdct",
     "visa",
     "ct07",
@@ -65,6 +70,9 @@ async function showCaseImages(house, passport, date, visa) {
           return;
         }
         const blob = await res.blob();
+        if (kind === "thumoi_backup")
+          $("img-thumoi").querySelector("figcaption span").textContent =
+            "Thư mời gốc (khách đưa, đã tải lên)";
         const ext =
           {
             "image/jpeg": "jpg",

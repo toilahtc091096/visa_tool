@@ -119,6 +119,14 @@ class PickLetterFilesTest(unittest.TestCase):
         self.assertEqual(wp.pick_letter_files([s2 + "thumoi_generate.pdf", s2 + "sthumoi_1.png"]), [s2 + "sthumoi_1.png"])
         self.assertEqual(wp.pick_letter_files([]), [])
 
+    def test_pick_backup(self):
+        f = "P/tham-than/thumoi/"
+        both = [f + "qthumoi_1.jpg", f + "Q_Template_A_B_backup.pdf"]
+        self.assertEqual(wp.pick_backup_letters(both), [f + "Q_Template_A_B_backup.pdf"])
+        self.assertEqual(wp.pick_backup_letters([f + "Q_Template_A_B_backup.pdf"]), [])  # shown as "Thư mời"
+        self.assertEqual(wp.pick_backup_letters([f + "qthumoi_1.jpg"]), [])
+        self.assertEqual(wp.pick_backup_letters([]), [])
+
     def test_found_by_folder(self):
         client = mock.Mock()
         keys = ["E01234567/doanh-nghiep/thu-moi/thumoi.jpg", "E01234567/doanh-nghiep/quyet-dinh/qdct_1.jpg",

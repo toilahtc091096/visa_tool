@@ -301,7 +301,7 @@ def upload_file(house_name: str, source_prefix: str, relative_path: str, content
 # the old Chinese visas (WF-09). CT07 / visa: several files (or PDF pages) are
 # shown as one image, stacked.
 CASE_IMAGES = {"passport": "Ảnh hộ chiếu", "portrait": "Ảnh chân dung", "ct07": "CT07", "visa": "Visa cũ",
-               "moi": "qmoi_1", "thumoi": "Thư mời", "qdct": "Quyết định"}
+               "moi": "qmoi_1", "thumoi": "Thư mời", "thumoi_backup": "Thư mời backup", "qdct": "Quyết định"}
 _PASSPORT_FOLDER_RE = re.compile(r"^[A-Za-z0-9_-]{3,40}$")
 _STACK_WIDTH = 1400       # px, width of a stacked image
 _STACK_MAX_PAGES = 8
@@ -354,6 +354,16 @@ def pick_letter_files(keys: list[str]) -> list[str]:
     thumoi_generate) only when there is nothing else."""
     sent = [k for k in keys if not _GENERATED_DOC_RE.search(k.rsplit("/", 1)[-1])]
     return sorted(sent or keys, key=_natural)
+
+
+def pick_backup_letters(keys: list[str]) -> list[str]:
+    """Q1 / Q2 / S2: the letter /run made from the template (<name>_backup.pdf) when the applicant
+    also sent their own (qthumoi_ / sthumoi_, the one uploaded = "gốc"). Without a sent letter
+    pick_letter_files already shows the generated one, so nothing here."""
+    generated = [k for k in keys if _GENERATED_DOC_RE.search(k.rsplit("/", 1)[-1])]
+    if len(generated) == len(keys):
+        return []
+    return sorted(generated, key=_natural)
 
 
 def _stack_pages(files: list[tuple[str, bytes]]) -> bytes:
@@ -411,6 +421,8 @@ def _case_image_keys(house: dict, passport_number: str, kind: str,
         keys = pick_inviter_doc(list(found.get("inviter_docs") or []))
     elif kind == "thumoi":
         keys = pick_letter_files(list(found.get("invitations") or []))
+    elif kind == "thumoi_backup":
+        keys = pick_backup_letters(list(found.get("invitations") or []))
     elif kind == "qdct":
         keys = pick_letter_files(list(found.get("decisions") or []))
     else:
