@@ -221,6 +221,10 @@ $("startBtn").onclick = async () => {
     rememberPhone($("payMobile").value);
     rememberRecent("days", $("days").value);
     watchJob(r.job_id);
+    // after Gửi (files already on R2): bring the timer / steps card into view
+    requestAnimationFrame(() =>
+      $("jobCard").scrollIntoView({ behavior: "smooth", block: "start" }),
+    );
     if (reqWarn) show($("startMsg"), reqWarn, false);
   } catch (e) {
     show($("startMsg"), e.message, false);
