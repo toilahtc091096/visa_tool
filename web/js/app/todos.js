@@ -137,6 +137,7 @@ function logout() {
   key = "";
   ls.set("visa_web_key", "");
   adminReset();
+  r2DelReset();
   stopWatch();
   clearReqView();
   $("app").classList.add("hidden");

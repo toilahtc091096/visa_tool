@@ -1,0 +1,16 @@
+/* Xoá thư mục R2 (r2-delete.js): red button, history of ADMIN */
+button.danger {
+  background: var(--err);
+  color: var(--card);
+}
+button.danger:disabled {
+  opacity: 0.5;
+}
+#dHistBox {
+  margin-top: 24px;
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+#dHistBox .search {
+  grid-template-columns: 1fr;
+}

@@ -155,6 +155,30 @@ def api_stat_r2_folder(prefix: str) -> dict[str, Any]:
         return {"ok": False, "error": type(exc).__name__, "message": str(exc)}
 
 
+def api_delete_r2_folder(prefix: str) -> dict[str, Any]:
+    """Delete every file under <prefix>/ of this house's bucket (tab "Xoá thư mục R2" of /web).
+    Refused when nothing is there (not_found), for _archive/ and for a path with '..'."""
+    missing = _missing_r2_env_vars()
+    if missing:
+        return {"ok": False, "error": "missing_r2_env_vars", "missing": missing}
+    folder = _folder(prefix)
+    if not folder:
+        return {"ok": False, "error": "missing_prefix"}
+    if folder.startswith(ARCHIVE_ROOT) or ".." in folder.split("/"):
+        return {"ok": False, "error": "invalid_prefix", "prefix": folder}
+    try:
+        client, config = _build_r2_client()
+        objects = _list(client, config.bucket_name, folder)
+        if not objects:
+            return {"ok": False, "error": "not_found", "prefix": folder}
+        errors = _delete_keys(client, config.bucket_name, [o["Key"] for o in objects])
+        if errors:
+            return {"ok": False, "error": "delete_errors", "errors": errors[:20], "prefix": folder}
+        return {"ok": True, "bucket": config.bucket_name, "prefix": folder, **_summary(objects)}
+    except Exception as exc:
+        return {"ok": False, "error": type(exc).__name__, "message": str(exc)}
+
+
 def api_restore_r2_folder(
     prefix: str,
     passport_number: str,

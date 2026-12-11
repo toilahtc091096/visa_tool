@@ -133,6 +133,7 @@
         <div class="tabs">
           <button id="tabStart" class="on">Khởi chạy hồ sơ</button>
           <button id="tabRerun">Chạy lại hồ sơ</button>
+          <button id="tabDelete">Xoá thư mục R2</button>
           <button id="tabCurl">Chạy curl</button>
           <button id="tabAdmin">Quản trị</button>
           <button id="tabProfit" class="hidden">Lời lãi</button>
@@ -673,6 +674,44 @@
             <button id="doBtn" disabled>Thực hiện</button>
           </div>
           <div id="rerunMsg"></div>
+        </div>
+        <div id="deleteCard" class="card hidden">
+          <p class="hint">
+            Xoá hẳn một thư mục trên R2 của một nhà (không lưu trữ, không khôi phục được).
+            <b>Kiểm tra</b> trước: chỉ xoá được khi thư mục có file.
+          </p>
+          <div class="row">
+            <div>
+              <label for="dHouse">Nhà</label>
+              <select id="dHouse"></select>
+            </div>
+            <div>
+              <label for="dPrefix">Tên thư mục</label>
+              <input id="dPrefix" placeholder="vd: L30 - NGUYEN VAN A hoặc E02563363" />
+            </div>
+          </div>
+          <label for="dPassport"
+            >Số hộ chiếu
+            <span class="hint">không bắt buộc · tên thư mục là số hộ chiếu thì tự lấy · dùng để ghi lịch sử</span></label
+          >
+          <input id="dPassport" autocapitalize="characters" placeholder="vd: E02563363" />
+          <div style="display: flex; gap: 8px">
+            <button id="dCheck" class="secondary">Kiểm tra</button>
+            <button id="dDo" class="danger" disabled>Xoá thư mục</button>
+          </div>
+          <div id="dMsg"></div>
+          <div id="dHistBox" class="hidden">
+            <h2>Lịch sử xoá <span class="hint">3 lần gần nhất của mỗi số hộ chiếu</span></h2>
+            <div class="search">
+              <div>
+                <label for="dHistQ">Tìm <span class="hint">số hộ chiếu, thư mục, người xoá</span></label
+                ><input id="dHistQ" />
+              </div>
+            </div>
+            <div class="tbl-wrap" style="margin-top: 12px; max-height: 480px; overflow: auto">
+              <table class="data" id="dHist"></table>
+            </div>
+          </div>
         </div>
         <div id="profitCard" class="hidden">
           <div class="a-sec">

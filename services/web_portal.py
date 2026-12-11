@@ -276,6 +276,33 @@ def folder_stat(house_name: str, source_prefix: str) -> dict[str, Any]:
     return _json_or_error(resp)
 
 
+_PASSPORT_RE = re.compile(r"^[A-Z0-9]{6,12}$")
+
+
+def delete_passport(source_prefix: str, passport_number: Any = "") -> str:
+    """Passport number kept in the delete history: the one typed (checked), else the folder name
+    itself when it looks like a passport number (the output folder <PASSPORT>/), else ''."""
+    typed = str(passport_number or "").strip().upper()
+    if typed:
+        if not _PASSPORT_RE.fullmatch(typed):
+            raise FormError("Số hộ chiếu không hợp lệ (6–12 chữ hoa và số)")
+        return typed
+    name = normalize_source_prefix(source_prefix).strip("/").upper()
+    return name if _PASSPORT_RE.fullmatch(name) else ""
+
+
+def delete_folder(house_name: str, source_prefix: str) -> dict[str, Any]:
+    """Delete the folder in the house's bucket; the house instance refuses an empty / missing one."""
+    house = house_config(house_name)
+    folder = normalize_source_prefix(source_prefix)
+    resp = requests.post(_local(house, "/r2/folders/delete"), json={"prefix": folder}, timeout=300)
+    r = {**_json_or_error(resp), "house": house["house"]}
+    if not r.get("ok"):
+        r["error"] = {"not_found": f"Nhà {house['house']}: không có thư mục {folder} (hoặc thư mục trống).",
+                      "invalid_prefix": "Tên thư mục không hợp lệ."}.get(r.get("error"), r.get("error") or "Xoá không được")
+    return r
+
+
 def upload_file(house_name: str, source_prefix: str, relative_path: str, content: bytes,
                 content_type: str = "") -> dict[str, Any]:
     """Put one file of the chosen folder into the house's bucket at <folder>/<relative path>."""

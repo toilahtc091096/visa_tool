@@ -43,6 +43,7 @@ window.addEventListener("storage", (e) => {
 const TABS = {
   tabStart: "startCard",
   tabRerun: "rerunCard",
+  tabDelete: "deleteCard",
   tabCurl: "curlCard",
   tabAdmin: "adminCard",
   tabProfit: "profitCard",
@@ -68,5 +69,6 @@ Object.keys(TABS).forEach((tab) => {
     if (tab === "tabAdmin" && !adminLoaded) adminLoad();
     if (tab === "tabProfit" && !profitLoaded) profitLoad();
     if (tab === "tabUsers") usersLoad();
+    if (tab === "tabDelete" && isAdmin) r2DelHistory();
   };
 });

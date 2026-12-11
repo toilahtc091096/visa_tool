@@ -287,3 +287,18 @@ CREATE TABLE IF NOT EXISTS web_stars (
     PRIMARY KEY (username, registration_id)
 );
 CREATE INDEX IF NOT EXISTS idx_web_stars_registration ON web_stars (registration_id);
+
+-- Xoá thư mục R2 (/web, database/crud/web_r2_delete.py): who deleted which folder of which house.
+-- Only the 3 newest deletions are kept per passport number (per house + folder when there is none).
+CREATE TABLE IF NOT EXISTS web_r2_deletes (
+    id BIGSERIAL PRIMARY KEY,
+    username TEXT NOT NULL,
+    staff_code TEXT NOT NULL DEFAULT '',
+    house TEXT NOT NULL,
+    prefix TEXT NOT NULL,
+    passport_number TEXT NOT NULL DEFAULT '',
+    files INTEGER NOT NULL DEFAULT 0,
+    bytes BIGINT NOT NULL DEFAULT 0,
+    deleted_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_web_r2_deletes_passport ON web_r2_deletes (passport_number);

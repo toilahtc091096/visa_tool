@@ -224,6 +224,7 @@ function render(info) {
   $("who").textContent = `${info.username} (${info.staff})`;
   fill($("house"), info.houses);
   fill($("rHouse"), [{ value: "", label: "Tự tìm" }, ...info.houses]);
+  fill($("dHouse"), info.houses);
   fill($("tHouse"), info.houses);
   fill($("visa"), info.visa_codes);
   RELATIONS = info.relations || [];
@@ -235,6 +236,7 @@ function render(info) {
   $("adminCard").classList.toggle("mine", !isAdmin);
   $("tabProfit").classList.toggle("hidden", !isAdmin);
   $("tabUsers").classList.toggle("hidden", !isAdmin);
+  $("dHistBox").classList.toggle("hidden", !isAdmin);
   // logged in again after a logout on one of these tabs: their data was cleared
   if (["tabAdmin", "tabProfit", "tabUsers"].some((t) => $(t).classList.contains("on"))) $("tabStart").click();
   fill($("aVisa"), [{ value: "", label: "Tất cả" }, ...info.visa_codes]);

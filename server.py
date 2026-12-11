@@ -20,7 +20,7 @@ from api.convert_input_pdfs import api_cleanup_pdf_page_images, render_pdf_pages
 from api import api_download_r2_folder_zip
 from api import api_download_r2_object_bytes
 from api import api_delete_r2_objects
-from api import api_archive_r2_folder, api_restore_r2_folder, api_stat_r2_folder
+from api import api_archive_r2_folder, api_delete_r2_folder, api_restore_r2_folder, api_stat_r2_folder
 from api import api_find_case_images
 from api import api_sign_and_push_image_to_r2
 from constants import REGION, REGION_SOUTH
@@ -54,12 +54,15 @@ from database.crud import web_curl
 from database.crud import web_request_image
 from database.crud import web_notice
 from database.crud import web_star
+from database.crud import web_r2_delete
 from database.crud import web_todo
 from services import web_notice_push
 from services.web_portal import form_options as web_form_options
 from services.web_portal import HOUSES as WEB_HOUSES
 from services.web_portal import rerun_prepare as web_rerun_prepare
 from services.web_portal import folder_stat as web_folder_stat_call
+from services.web_portal import delete_folder as web_delete_folder_call
+from services.web_portal import delete_passport as web_delete_passport
 from services.web_portal import make_step as web_make_step
 from services.web_portal import step_status as web_step_status
 from services.web_portal import upload_file as web_upload_file
@@ -1211,6 +1214,61 @@ def web_folder_stat(request: Request, payload: dict[str, Any] = Body(...)):
         raise HTTPException(status_code=400, detail={"ok": False, "error": str(exc)})
 
 
+# ---------- /web Xoá thư mục R2 (any user): Kiểm tra (files of the folder in the house) -> Xoá, only when
+# the folder holds files. Each deletion goes to web_r2_deletes (3 newest per passport), ADMIN reads it. ----------
+def _r2_delete_form(payload: dict[str, Any]) -> tuple[str, str]:
+    """(source_prefix, passport for the history); WebFormError when either is not valid."""
+    prefix = str(payload.get("source_prefix") or "")
+    return prefix, web_delete_passport(prefix, payload.get("passport_number"))
+
+
+@app.post("/web/r2-delete/check")
+def web_r2_delete_check(request: Request, payload: dict[str, Any] = Body(...)):
+    _web_user(request)
+    try:
+        prefix, passport = _r2_delete_form(payload)
+        stat = web_folder_stat_call(payload.get("house"), prefix)
+    except WebFormError as exc:
+        raise HTTPException(status_code=400, detail={"ok": False, "error": str(exc)})
+    if not stat.get("ok"):
+        raise HTTPException(status_code=502, detail={"ok": False, "error": stat.get("error") or "Không kiểm tra được"})
+    house = str(payload.get("house") or "").upper()
+    if not int(stat.get("files") or 0):
+        raise HTTPException(status_code=404, detail={"ok": False, "error": f"Nhà {house}: không có thư mục "
+                                                                         f"{stat.get('prefix')} (hoặc thư mục trống)."})
+    return {"ok": True, "house": house, "prefix": stat.get("prefix"), "files": stat.get("files"),
+            "bytes": stat.get("bytes"), "passport_number": passport}
+
+
+@app.post("/web/r2-delete")
+def web_r2_delete_folder(request: Request, payload: dict[str, Any] = Body(...)):
+    user = _web_user(request)
+    try:
+        prefix, passport = _r2_delete_form(payload)
+        result = web_delete_folder_call(payload.get("house"), prefix)
+    except WebFormError as exc:
+        raise HTTPException(status_code=400, detail={"ok": False, "error": str(exc)})
+    log_event({"event": "web_r2_delete", "user": user["username"], "house": result.get("house"),
+               "prefix": result.get("prefix") or prefix, "passport": passport, "ok": bool(result.get("ok")),
+               "files": result.get("files"), "error": result.get("error") if not result.get("ok") else None})
+    if not result.get("ok"):
+        raise HTTPException(status_code=404 if "không có thư mục" in str(result.get("error")) else 502,
+                            detail={"ok": False, "error": result.get("error")})
+    try:
+        web_r2_delete.add_delete({**result, "username": user["username"], "staff_code": user["staff_code"],
+                                  "passport_number": passport})
+    except Exception as exc:  # the folder is gone already: say so, the history row is only lost
+        log_exception(exc, {"event": "web_r2_delete_history_failed", "user": user["username"]})
+    return {"ok": True, "house": result["house"], "prefix": result["prefix"], "files": result.get("files"),
+            "bytes": result.get("bytes"), "passport_number": passport}
+
+
+@app.get("/web/admin/r2-deletes")
+def web_admin_r2_deletes(request: Request, q: str = Query("")):
+    _web_admin(request)
+    return {"ok": True, "items": web_r2_delete.list_deletes(q), "keep": web_r2_delete.KEEP}
+
+
 @app.post("/web/upload")
 async def web_upload(
     request: Request,
@@ -1913,6 +1971,15 @@ def r2_images_delete(payload: dict[str, Any] = Body(...)):
     }
     if not result.get("ok"):
         raise HTTPException(status_code=400, detail=result)
+    return result
+
+
+@app.post("/r2/folders/delete")
+def r2_folders_delete(payload: dict[str, Any] = Body(...)):
+    # /web "Xoá thư mục R2" (via the /web instance): delete <prefix>/ of this house's bucket, refused when empty.
+    result = api_delete_r2_folder(str(payload.get("prefix", "") or ""))
+    if not result.get("ok"):
+        raise HTTPException(status_code=404 if result.get("error") == "not_found" else 400, detail=result)
     return result
 
 
