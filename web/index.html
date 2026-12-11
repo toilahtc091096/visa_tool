@@ -875,6 +875,13 @@
                 <label for="aStatus">Trạng thái</label
                 ><select id="aStatus"></select>
               </div>
+              <div>
+                <label for="aStar">Gắn sao</label
+                ><select id="aStar">
+                  <option value="">Tất cả</option>
+                  <option value="1">★ Chỉ hồ sơ gắn sao</option>
+                </select>
+              </div>
             </div>
             <div class="tbl-wrap" style="margin-top: 12px">
               <table class="data" id="aRecords"></table>
@@ -1034,6 +1041,9 @@
       </div>
     </div>
     <div id="bell" class="bell hidden">
+      <button id="starBtn" class="bell-btn" type="button" title="Hồ sơ gắn sao đổi trạng thái">
+        ⭐<span id="starCount" class="bell-count hidden"></span>
+      </button>
       <button id="todoBtn" class="bell-btn" type="button" title="Nhắc việc">
         📝<span id="todoCount" class="bell-count hidden"></span>
       </button>
@@ -1070,6 +1080,23 @@
       <div id="todoList" class="todo-list"></div>
     </aside>
     <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+    <div
+      id="starDlg"
+      class="dlg-backdrop hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="starTitle"
+    >
+      <div class="dlg star-dlg">
+        <button class="dlg-x" id="starX" type="button" title="Đóng (Esc)" aria-label="Đóng">×</button>
+        <h3 id="starTitle">⭐ Hồ sơ gắn sao đổi trạng thái</h3>
+        <div class="tbl-wrap"><table class="data" id="starList"></table></div>
+        <div class="dlg-actions">
+          <button class="secondary" id="starClose" type="button">Đóng</button>
+          <button id="starSeen" type="button">Đã xem hết</button>
+        </div>
+      </div>
+    </div>
     <div
       id="dlg"
       class="dlg-backdrop hidden"

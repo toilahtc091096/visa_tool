@@ -410,6 +410,7 @@ async function adminRecords() {
       adminQuery({
         q: $("aQ").value.trim(),
         status: $("aStatus").value,
+        star: $("aStar").value,
         sort: aSort.key,
         dir: aSort.dir,
         limit: A_LIMIT,
@@ -425,7 +426,7 @@ async function adminRecords() {
     return `${two(t.getDate())}/${two(t.getMonth() + 1)}/${t.getFullYear()} ${two(t.getHours())}:${two(t.getMinutes())}`;
   };
   $("aRecords").innerHTML =
-    `<tr>${A_COLS.filter(([k]) => isAdmin || k !== "staff").map(
+    `<tr><th class="star-col" title="Gắn sao: báo khi hồ sơ đổi trạng thái">★</th>${A_COLS.filter(([k]) => isAdmin || k !== "staff").map(
       ([k, l]) =>
         `<th${k === aSort.key ? ` aria-sort="${aSort.dir === "asc" ? "ascending" : "descending"}"` : ""}><button type="button" class="sort" data-sort="${k}" title="Bấm để sắp xếp">${l}</button></th>`,
     ).join("")}</tr>` +
@@ -433,12 +434,12 @@ async function adminRecords() {
       ? d.items
           .map(
             (r) =>
-              `<tr><td>${fmt(r.created_at)}</td><td>${esc(r.house)}</td>${isAdmin ? `<td>${esc(staffName(r.staff_code))}</td>` : ""}` +
+              `<tr><td class="star-col"><button type="button" class="star${r.starred ? " on" : ""}" data-star="${esc(r.id)}" aria-pressed="${!!r.starred}" title="${r.starred ? "Bỏ gắn sao" : "Gắn sao: báo khi hồ sơ đổi trạng thái"}">${r.starred ? "★" : "☆"}</button></td><td>${fmt(r.created_at)}</td><td>${esc(r.house)}</td>${isAdmin ? `<td>${esc(staffName(r.staff_code))}</td>` : ""}` +
               `<td class="name">${esc(r.full_name)}${r.is_vip ? ' <span class="st approved">VIP</span>' : ""}</td><td class="mono">${esc(r.passport_number)}</td><td>${esc(r.visa_type)}</td>` +
               `<td><span class="st ${esc(r.status)}">${esc(STATUS_LABEL[r.status] || r.status)}</span></td><td class="mono">${esc(r.application_code)}</td><td>${esc(r.agency_code)}</td><td class="reason">${esc(r.reject_reason)}</td></tr>`,
           )
           .join("")
-      : '<tr><td colspan="10" class="hint">Không có hồ sơ</td></tr>');
+      : '<tr><td colspan="11" class="hint">Không có hồ sơ</td></tr>');
   $("aPage").textContent = aTotal
     ? `${num(aOffset + 1)}–${num(aOffset + d.items.length)} / ${num(aTotal)}`
     : "0 hồ sơ";

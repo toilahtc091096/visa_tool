@@ -275,3 +275,15 @@ CREATE TABLE IF NOT EXISTS web_todos (
 CREATE INDEX IF NOT EXISTS idx_web_todos_username ON web_todos (username);
 -- who wrote the reminder: the user, or the ADMIN who pushed it to them ('' = the user)
 ALTER TABLE web_todos ADD COLUMN IF NOT EXISTS created_by TEXT NOT NULL DEFAULT '';
+
+-- Gắn sao (tab Quản trị, database/crud/web_star.py): each web user stars records for themselves.
+-- last_change_id = up to which visa_status_changes.id the popup was seen ("Đã xem"); set to the
+-- newest change when starring, so only changes after starring pop up.
+CREATE TABLE IF NOT EXISTS web_stars (
+    username TEXT NOT NULL,
+    registration_id BIGINT NOT NULL,
+    last_change_id BIGINT NOT NULL DEFAULT 0,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (username, registration_id)
+);
+CREATE INDEX IF NOT EXISTS idx_web_stars_registration ON web_stars (registration_id);

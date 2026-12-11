@@ -110,7 +110,10 @@ async function bellListen() {
       buf += dec.decode(value, { stream: true });
       const parts = buf.split("\n\n");
       buf = parts.pop();
-      if (parts.some((p) => p.startsWith("data:"))) bellLoad();
+      if (parts.some((p) => p.startsWith("data:"))) {
+        bellLoad();
+        starLoad(); // stars.js: popup of starred records whose status changed
+      }
     }
   } catch (e) {}
   // connection lost (server restart, network): connect again, unless logged out
@@ -126,6 +129,7 @@ function bellStop(keepShown) {
   if (bellAbort) bellAbort.abort();
   bellAbort = null;
   if (keepShown) return;
+  starReset();
   bellItems = [];
   bellBadge(0);
   $("bellPanel").classList.add("hidden");

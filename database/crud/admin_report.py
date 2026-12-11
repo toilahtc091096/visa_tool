@@ -158,16 +158,30 @@ def record_order(sort: str = "", direction: str = "") -> str:
     return f"{RECORD_SORTS[sort]} {way} NULLS LAST, {newest}"
 
 
-def list_records(filters: dict[str, Any], limit: int = 50, offset: int = 0,
-                 sort: str = "", direction: str = "") -> dict[str, Any]:
+_STARRED = "EXISTS (SELECT 1 FROM web_stars ws WHERE ws.username = %s AND ws.registration_id = vr.id)"
+
+
+def _record_filters(filters: dict[str, Any], username: str) -> tuple[str, list[Any]]:
+    """build_filters + "star" = "1": only the records this web user starred (web_stars)."""
     where, params = build_filters(filters)
+    if str(filters.get("star") or "").strip() == "1" and username:
+        where += f" AND {_STARRED}"
+        params = [*params, username]
+    return where, params
+
+
+def list_records(filters: dict[str, Any], limit: int = 50, offset: int = 0,
+                 sort: str = "", direction: str = "", username: str = "") -> dict[str, Any]:
+    """Records of the filters; ``username``: the web user, for the "starred" flag of each row
+    and the "star" filter."""
+    where, params = _record_filters(filters, username)
     limit = max(1, min(int(limit), 500))
     offset = max(0, int(offset))
     sql = f"""
         SELECT vr.id, vr.created_at, vr.updated_at, vr.house, vr.staff_code, vr.job_id,
                vr.full_name, vr.passport_number, vr.visa_type, vr.status,
                vr.application_code, vr.first_applyid, vr.is_vip, a.code AS agency_code,
-               {_REJECT_REASON} AS reject_reason,
+               {_REJECT_REASON} AS reject_reason, {_STARRED} AS starred,
                COUNT(*) OVER () AS total_count
         FROM visa_registrations vr
         LEFT JOIN agencies a ON a.id = vr.agency_id
@@ -175,23 +189,24 @@ def list_records(filters: dict[str, Any], limit: int = 50, offset: int = 0,
         ORDER BY {record_order(sort, direction)}
         LIMIT %s OFFSET %s
     """
-    rows = _fetch_all(sql, [*params, limit, offset])
+    rows = _fetch_all(sql, [username, *params, limit, offset])
     total = int(rows[0]["total_count"]) if rows else 0
     if not rows and offset:
-        total = count_records(filters)
+        total = count_records(filters, username)
     items = []
     for row in rows:
         row.pop("total_count", None)
         for key in ("created_at", "updated_at"):
             row[key] = row[key].isoformat() if row.get(key) else ""
         row["is_vip"] = 1 if row.get("is_vip") else 0
+        row["starred"] = 1 if row.get("starred") else 0
         row["agency_code"] = row.get("agency_code") or ""
         items.append(row)
     return {"total": total, "items": items, "limit": limit, "offset": offset}
 
 
-def count_records(filters: dict[str, Any]) -> int:
-    where, params = build_filters(filters)
+def count_records(filters: dict[str, Any], username: str = "") -> int:
+    where, params = _record_filters(filters, username)
     rows = _fetch_all(f"SELECT COUNT(*) AS n FROM visa_registrations vr {where}", params)
     return int(rows[0]["n"]) if rows else 0
 

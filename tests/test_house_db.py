@@ -301,7 +301,7 @@ class AdminEndpointTest(unittest.TestCase):
         self.assertEqual(r.status_code, 400)
         self.client.get("/web/admin/records?q=E1&limit=20&offset=40", headers={"X-Api-Key": "admin-key"})
         self.assertEqual(admin_report.list_records.call_args.kwargs,
-                         {"limit": 20, "offset": 40, "sort": "", "direction": ""})
+                         {"limit": 20, "offset": 40, "sort": "", "direction": "", "username": "chu"})
 
 
 if __name__ == "__main__":

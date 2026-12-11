@@ -53,6 +53,7 @@ from services.web_portal import history_entry as web_history_entry
 from database.crud import web_curl
 from database.crud import web_request_image
 from database.crud import web_notice
+from database.crud import web_star
 from database.crud import web_todo
 from services import web_notice_push
 from services.web_portal import form_options as web_form_options
@@ -657,7 +658,7 @@ def web_todo_delete(request: Request, todo_id: int):
 # ---------- /web admin: records of all houses. ADMIN sees everyone; a staff account sees only its own
 # records (options, stats, records) and may start the sync of a house, with only its own records in the
 # result. Charts, profit and the not-found list / delete are ADMIN only. ----------
-_ADMIN_FILTER_KEYS = ("date_from", "date_to", "staff", "house", "visa_code", "status", "q", "agency", "vip")
+_ADMIN_FILTER_KEYS = ("date_from", "date_to", "staff", "house", "visa_code", "status", "q", "agency", "vip", "star")
 
 
 def _web_admin(request: Request) -> dict[str, Any]:
@@ -736,8 +737,33 @@ def web_stats_page():
 @app.get("/web/admin/records")
 def web_admin_records(request: Request, limit: int = Query(50), offset: int = Query(0),
                       sort: str = Query(""), dir: str = Query("")):
-    return {"ok": True, **admin_report.list_records(_report_filters(request), limit=limit, offset=offset,
-                                                   sort=sort, direction=dir)}
+    filters = _report_filters(request)
+    return {"ok": True, **admin_report.list_records(filters, limit=limit, offset=offset, sort=sort, direction=dir,
+                                                   username=_web_user(request)["username"])}
+
+
+# ---------- /web Gắn sao (tab Quản trị): each user's own stars; a starred record's status change pops up ----------
+@app.post("/web/stars/{registration_id}")
+def web_star_set(request: Request, registration_id: int, payload: dict[str, Any] = Body(...)):
+    user = _web_user(request)
+    on = bool(payload.get("on"))
+    if not web_star.set_star(user["username"], user["staff_code"], registration_id, on):
+        raise HTTPException(status_code=404, detail={"ok": False, "error": "Không tìm thấy hồ sơ này"})
+    return {"ok": True, "starred": on}
+
+
+@app.get("/web/stars/changes")
+def web_star_changes(request: Request):
+    # Popup: status changes of the user's starred records not seen yet (reloaded on /web/notices/stream events).
+    user = _web_user(request)
+    return {"ok": True, **web_star.list_changes(user["username"])}
+
+
+@app.post("/web/stars/seen")
+def web_star_seen(request: Request, payload: dict[str, Any] = Body(...)):
+    # "Đã xem": changes up to last_change_id (visa_status_changes.id) are not shown again.
+    user = _web_user(request)
+    return {"ok": True, "marked": web_star.mark_seen(user["username"], payload.get("last_change_id") or 0)}
 
 
 def _sync_states_for_staff(states: list[dict[str, Any]], staff: str) -> list[dict[str, Any]]:

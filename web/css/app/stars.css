@@ -1,0 +1,47 @@
+/* Gắn sao: ☆/★ in "Danh sách hồ sơ", popup of starred records whose status changed (stars.js) */
+#aRecords button.star {
+  margin: 0;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+#aRecords button.star.on {
+  color: #f5a524;
+}
+#aRecords button.star:hover {
+  color: #f5a524;
+}
+#aRecords th.star-col,
+#aRecords td.star-col {
+  width: 1%;
+  text-align: center;
+}
+#adminCard .search {
+  grid-template-columns: 2fr 1fr 1fr;
+}
+@media (max-width: 560px) {
+  #adminCard .search {
+    grid-template-columns: 1fr;
+  }
+}
+#starDlg {
+  z-index: 55; /* over the other popups, under the confirm dialog (#dlg 70) */
+}
+.star-dlg {
+  width: min(640px, 100%);
+  text-align: left;
+}
+.star-dlg h3 {
+  margin: 0 36px 14px 0;
+}
+.star-dlg .tbl-wrap {
+  max-height: 55vh;
+  overflow: auto;
+}
+.star-dlg td.star-move {
+  white-space: nowrap;
+}

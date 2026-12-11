@@ -9,7 +9,8 @@
     "css/app/dialog.css",
     "css/app/case-images.css",
     "css/app/run-status.css",
-    "css/app/notices.css"
+    "css/app/notices.css",
+    "css/app/stars.css"
   ],
   "js/app.js": [
     "js/app/core.js",
@@ -26,6 +27,7 @@
     "js/app/admin-profit.js",
     "js/app/admin-users.js",
     "js/app/admin-sync.js",
+    "js/app/stars.js",
     "js/app/curl-run.js",
     "js/app/curl-json.js",
     "js/app/case-images.js",

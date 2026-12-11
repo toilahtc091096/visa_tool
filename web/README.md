@@ -42,6 +42,7 @@ web/
 | `auth.js` | Đăng nhập, đăng xuất, chuyển tab |
 | `table-sort.js` | Sắp xếp bảng trên trình duyệt |
 | `admin-records.js`, `admin-profit.js`, `admin-users.js`, `admin-sync.js` | Tab Quản trị, Lời lãi, Người dùng, đồng bộ trạng thái |
+| `stars.js` | Gắn sao hồ sơ (tab Quản trị), popup khi hồ sơ gắn sao đổi trạng thái |
 | `curl-run.js`, `curl-json.js` | Tab Chạy curl: dán, sửa JSON theo nhóm, chạy |
 | `case-images.js`, `image-viewer.js` | Ảnh hồ sơ từ R2, khung xem ảnh lớn |
 | `curl-history.js`, `curl-failed.js` | Lịch sử curl, curl lỗi (ADMIN) |
@@ -51,7 +52,7 @@ web/
 ### `css/app/`
 
 `base` (biến màu, khung, ô nhập, tab) · `progress` · `form` · `curl` · `data` (bộ lọc, ô số liệu, bảng, phân trang dùng chung) ·
-`admin` · `dialog` · `case-images` · `run-status` (chip token, thanh chạy curl) · `notices` (chuông, nhắc việc, nút hướng dẫn).
+`admin` · `dialog` · `case-images` · `run-status` (chip token, thanh chạy curl) · `notices` (chuông, nhắc việc, nút hướng dẫn) · `stars` (gắn sao, popup).
 
 ## Quy tắc
 

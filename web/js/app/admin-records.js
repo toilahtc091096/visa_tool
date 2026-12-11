@@ -78,7 +78,8 @@ function adminReset() {
   ["mBox", "nfBox"].forEach((id) => $(id).classList.add("hidden"));
   usersReset();
   ["syncMsg", "nfMsg", "adminMsg", "profitMsg"].forEach((id) => clear($(id)));
-  ["aStaff", "aHouse", "aVisa", "aAgency", "aStatus", "aQ", "pHouse"].forEach((id) => ($(id).value = ""));
+  ["aStaff", "aHouse", "aVisa", "aAgency", "aStatus", "aStar", "aQ", "pHouse"].forEach((id) => ($(id).value = ""));
+  $("aStar").classList.remove("set");
 }
 
 function adminInit() {
