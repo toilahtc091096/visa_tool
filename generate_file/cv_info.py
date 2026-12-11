@@ -50,6 +50,12 @@ def visa_validity_label(apply_visa_validity: Any, entries_type: str) -> str:
     return period + entries
 
 
+def entry_type_show(entries_type: str) -> str:
+    """入境次数 ( ) 次 in CV.docx / CV_phong.docx / CV_227.docx: S -> 1, D -> 2, M -> 多
+    (empty or unknown -> 1). cv_nam_tai.docx does not use it."""
+    return {"S": "1", "D": "2", "M": "多"}.get(str(entries_type or "").strip().upper(), "1")
+
+
 async def render_docx_template_output_pdf(
     payload: dict[str, Any],
     output_path: str = "",
@@ -111,6 +117,7 @@ async def render_docx_template_output_pdf(
             "submit_month_mm": payload.get("submit_month_mm"),
             "submit_day_dd": payload.get("submit_day_dd"),
             "visa_validity_label": validity_label,
+            "entry_type_show": entry_type_show(payload.get("entries_type", "")),
         }
     )
 
