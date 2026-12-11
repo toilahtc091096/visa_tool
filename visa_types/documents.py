@@ -14,6 +14,7 @@ from typing import Any
 
 from api import api_upload_r2_object
 from constants import (
+    APPLY_VISA_VALIDITY,
     CV_DATA,
     INVITER_RELATION_ZH_SOUTH,
     L_15_HOTEL_INFO,
@@ -289,6 +290,8 @@ class VisaCenterConfirmation(DocumentStep):
             "passengers": getattr(ctx, "passengers", []),
             "passportNumber": ctx.passportNumber,
             "entries_type": ctx.entries_type,
+            "apply_visa_validity": getattr(ctx, "apply_visa_validity", None)
+            or APPLY_VISA_VALIDITY.get(ctx.first_letter_visa_type),
         }
         await cv_info.render_docx_template_output_pdf(
             payload, self.output_folder, ctx.input_passportNumber
