@@ -123,6 +123,21 @@ async function syncLoad() {
 // ---------- records the last sync did not find with the house's account (wrong house) ----------
 let nfHouse = "",
   nfIds = [];
+// ADMIN ticks the records to delete (none ticked at first); the header box ticks / unticks all.
+const nfPicked = () =>
+  [...$("nfTable").querySelectorAll("input.nf-pick:checked")].map((c) => Number(c.value));
+function nfMark() {
+  const boxes = [...$("nfTable").querySelectorAll("input.nf-pick")];
+  const n = boxes.filter((c) => c.checked).length;
+  const all = $("nfAll");
+  if (all) {
+    all.checked = !!boxes.length && n === boxes.length;
+    all.indeterminate = n > 0 && n < boxes.length;
+  }
+  boxes.forEach((c) => c.closest("tr").classList.toggle("picked", c.checked));
+  $("nfDelete").textContent = n ? `Xoá ${n} hồ sơ đã chọn khỏi DB` : "Chọn hồ sơ để xoá";
+  $("nfDelete").disabled = !n;
+}
 async function nfOpen(house) {
   clear($("nfMsg"));
   $("mBox").classList.add("hidden");
@@ -138,49 +153,77 @@ async function nfOpen(house) {
     nfIds = d.items.map((r) => r.id);
     $("nfHint").textContent =
       `Lần đồng bộ ${d.finished_at}: tài khoản nhà ${house} không thấy các hồ sơ này trên web visa ` +
-      `(lý do "api need new token"), thường là hồ sơ ghi sai nhà. Cột "Có ở nhà khác": cùng số hộ chiếu đã có bản ghi ở nhà đó.`;
+      `(lý do "api need new token"), thường là hồ sơ ghi sai nhà. Cột "Có ở nhà khác": cùng số hộ chiếu đã có bản ghi ở nhà đó. ` +
+      `Tích chọn hồ sơ cần xoá rồi bấm Xoá.`;
     $("nfTable").innerHTML =
-      "<tr><th>#</th><th>Họ tên</th><th>Hộ chiếu</th><th>Visa</th><th>Trạng thái</th><th>Nhân viên</th><th data-desc>Tạo lúc</th><th>Có ở nhà khác</th></tr>" +
+      '<tr><th>#</th><th data-nosort class="nf-col"><input type="checkbox" id="nfAll" title="Chọn / bỏ chọn tất cả" aria-label="Chọn tất cả" /></th>' +
+      "<th>Họ tên</th><th>Hộ chiếu</th><th>Visa</th><th>Trạng thái</th><th>Nhân viên</th><th data-desc>Tạo lúc</th><th>Có ở nhà khác</th></tr>" +
       d.items
         .map(
-          (r, i) => `<tr><td>${i + 1}</td><td>${esc(r.full_name)}</td><td>${esc(r.passport_number)}</td>
+          (r, i) => `<tr><td>${i + 1}</td><td class="nf-col"><input type="checkbox" class="nf-pick" value="${esc(r.id)}" aria-label="Chọn ${esc(r.full_name)}" /></td>
+                  <td>${esc(r.full_name)}</td><td>${esc(r.passport_number)}</td>
                   <td>${esc(r.visa_type)}</td><td>${esc(STATUS_LABEL[r.status] || r.status)}</td>
                   <td>${esc(staffName(r.staff_code))}</td><td data-v="${esc(r.created_at)}">${esc(r.created_at ? new Date(r.created_at).toLocaleString("vi-VN") : "")}</td>
                   <td>${esc(r.other_houses)}</td></tr>`,
         )
         .join("");
     sortTable("nfTable");
-    $("nfDelete").textContent = `Xoá ${nfIds.length} hồ sơ này khỏi DB`;
-    $("nfDelete").disabled = !nfIds.length;
+    nfMark();
     $("nfBox").scrollIntoView({ block: "nearest" });
     if (!nfIds.length) show($("nfMsg"), "Không còn hồ sơ nào (đã xoá hoặc đã chuyển nhà).", true);
   } catch (e) {
     show($("nfMsg"), e.message, false);
   }
 }
+$("nfTable").addEventListener("change", (e) => {
+  if (e.target.id === "nfAll")
+    $("nfTable").querySelectorAll("input.nf-pick").forEach((c) => (c.checked = e.target.checked));
+  nfMark();
+});
+// a click anywhere on the row ticks it (not on the box itself, not on the sort buttons)
+$("nfTable").addEventListener("click", (e) => {
+  const tr = e.target.closest("tr");
+  if (!tr || e.target.closest("input, button") || !tr.querySelector("input.nf-pick")) return;
+  const c = tr.querySelector("input.nf-pick");
+  c.checked = !c.checked;
+  nfMark();
+});
 $("nfClose").onclick = () => $("nfBox").classList.add("hidden");
 $("nfDelete").onclick = async () => {
-  if (!nfIds.length) return;
+  const ids = nfPicked();
+  if (!ids.length) return;
+  const names = [...$("nfTable").querySelectorAll("input.nf-pick:checked")].map((c) => {
+    const cells = c.closest("tr").cells;
+    return `${cells[2].textContent.trim()} · ${cells[3].textContent.trim()}`;
+  });
   const go = await ask({
     tone: "danger",
-    title: `Xoá ${nfIds.length} hồ sơ của nhà ${nfHouse}?`,
+    title: `Xoá ${ids.length} hồ sơ đã chọn của nhà ${nfHouse}?`,
     message:
       "Xoá hẳn các bản ghi này khỏi DB (không đụng tới web visa và thư mục R2). " +
       "Trước khi xoá, server lưu bản sao các dòng vào thư mục backups/ trên VPS.",
+    details: names.slice(0, 8).map((t, i) => [String(i + 1), t]).concat(
+      names.length > 8 ? [["…", `và ${names.length - 8} hồ sơ nữa`]] : [],
+    ),
     okText: "Xoá",
     cancelText: "Huỷ",
   });
   if (!go) return;
   $("nfDelete").disabled = true;
   try {
-    const r = await api(`/web/admin/sync/${encodeURIComponent(nfHouse)}/not-found/delete`, { ids: nfIds });
+    const r = await api(`/web/admin/sync/${encodeURIComponent(nfHouse)}/not-found/delete`, { ids });
+    // the deleted rows leave the table; the others stay, unticked
+    $("nfTable").querySelectorAll("input.nf-pick:checked").forEach((c) => c.closest("tr").remove());
+    nfIds = nfIds.filter((id) => !ids.includes(id));
+    $("nfTable").querySelectorAll("tr").forEach((tr, i) => {
+      if (i && tr.cells[0].tagName === "TD") tr.cells[0].textContent = i;
+    });
+    if (!nfIds.length) $("nfTable").innerHTML = "";
+    nfMark();
     show($("nfMsg"), `Đã xoá ${r.deleted} hồ sơ. Bản sao: backups/${r.backup}`, true);
-    $("nfTable").innerHTML = "";
-    nfIds = [];
-    $("nfDelete").textContent = "Xoá";
   } catch (e) {
     show($("nfMsg"), e.message, false);
-    $("nfDelete").disabled = false;
+    nfMark();
   }
 };
 

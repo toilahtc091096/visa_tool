@@ -523,3 +523,24 @@ table.data th[aria-sort="descending"] button.sort::after {
   color: inherit;
   font-weight: 700;
 }
+/* Hồ sơ không tìm thấy khi đồng bộ: ADMIN ticks the rows to delete */
+#nfTable .nf-col {
+  width: 1%;
+  text-align: center;
+}
+#nfTable input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  cursor: pointer;
+}
+#nfTable tr:has(input.nf-pick) {
+  cursor: pointer;
+}
+#nfTable tr.picked td {
+  background: var(--err-bg);
+}
+#nfDelete:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
