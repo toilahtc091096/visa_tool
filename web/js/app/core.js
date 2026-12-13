@@ -243,6 +243,7 @@ function render(info) {
   adminInit();
   const last = ls.get("visa_web_job");
   if (last) watchJob(last);
+  if ($("tabCommit").classList.contains("on")) commitLoad(); // logged in again on this tab
   checkAllTokens();
   bellStart();
   todoShow($("tabStart").classList.contains("on"));

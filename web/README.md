@@ -48,12 +48,13 @@ web/
 | `curl-history.js`, `curl-failed.js` | Lịch sử curl, curl lỗi (ADMIN) |
 | `rerun.js` | Chạy lại hồ sơ |
 | `r2-delete.js` | Tab Xoá thư mục R2 (kiểm tra → xoá), lịch sử xoá (ADMIN) |
+| `commitment.js` | Tab Cam kết: chọn mẫu, điền biến, ảnh chữ ký → PDF. Mẫu và các ô khai báo ở `generate_file/commitment.py` |
 | `main.js` | Khởi động trang — luôn là file cuối |
 
 ### `css/app/`
 
 `base` (biến màu, khung, ô nhập, tab) · `progress` · `form` · `curl` · `data` (bộ lọc, ô số liệu, bảng, phân trang dùng chung) ·
-`admin` · `dialog` · `case-images` · `run-status` (chip token, thanh chạy curl) · `notices` (chuông, nhắc việc, nút hướng dẫn) · `stars` (gắn sao, popup) · `r2-delete` (nút xoá đỏ, lịch sử xoá).
+`admin` · `dialog` · `case-images` · `run-status` (chip token, thanh chạy curl) · `notices` (chuông, nhắc việc, nút hướng dẫn) · `stars` (gắn sao, popup) · `r2-delete` (nút xoá đỏ, lịch sử xoá) · `commitment` (tab Cam kết).
 
 ## Quy tắc
 

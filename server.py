@@ -25,6 +25,7 @@ from api import api_find_case_images
 from api import api_sign_and_push_image_to_r2
 from constants import REGION, REGION_SOUTH
 from database.connection import init_database
+from generate_file import commitment
 from database.crud import set_visa_registration_owner, set_visa_registration_vip
 from main import build_case, main
 from services.han_approval import (
@@ -463,6 +464,36 @@ def web_run(request: Request, payload: dict[str, Any] = Body(...)):
     log_event({"event": "web_run", "user": user["username"], "house": result["house"], "status": result["status_code"],
                "passport": body.get("passportNumber", ""), "seconds": seconds})
     return result
+
+
+@app.get("/web/commitment/templates")
+def web_commitment_templates(request: Request):
+    """Tab "Cam kết": the templates and the fields to fill (generate_file/commitment.py)."""
+    _web_user(request)
+    return {"ok": True, "templates": commitment.form_spec()}
+
+
+@app.post("/web/commitment/pdf")
+def web_commitment_pdf(request: Request, template: str = Form(...), values: str = Form("{}"),
+                       signature: UploadFile | None = File(None)):
+    """Fill the chosen template and return the PDF. Nothing is stored."""
+    _web_user(request)
+    try:
+        fields = json.loads(values)
+        if not isinstance(fields, dict):
+            raise ValueError
+    except ValueError:
+        raise HTTPException(status_code=400, detail={"ok": False, "error": "Dữ liệu không hợp lệ"})
+    image = signature.file.read(commitment.MAX_SIGNATURE_BYTES + 1) if signature else None
+    try:
+        name, pdf = commitment.create_pdf(template, fields, image or None)
+    except commitment.CommitmentError as exc:
+        raise HTTPException(status_code=400, detail={"ok": False, "error": str(exc)})
+    except Exception as exc:  # Word failed
+        log_event({"step": "web_commitment_pdf", "template": template, "error": f"{type(exc).__name__}: {exc}"})
+        raise HTTPException(status_code=500, detail={"ok": False, "error": "Không tạo được PDF, hãy thử lại"})
+    return Response(pdf, media_type="application/pdf",
+                    headers={"Content-Disposition": f'inline; filename="{name}"', "Cache-Control": "no-store"})
 
 
 @app.get("/web/run-progress")

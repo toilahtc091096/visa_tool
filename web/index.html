@@ -135,6 +135,7 @@
           <button id="tabRerun">Chạy lại hồ sơ</button>
           <button id="tabDelete">Xoá thư mục R2</button>
           <button id="tabCurl">Chạy curl</button>
+          <button id="tabCommit">Cam kết</button>
           <button id="tabAdmin">Quản trị</button>
           <button id="tabProfit" class="hidden">Lời lãi</button>
           <button id="tabUsers" class="hidden">Người dùng</button>
@@ -711,6 +712,37 @@
             <div class="tbl-wrap" style="margin-top: 12px; max-height: 480px; overflow: auto">
               <table class="data" id="dHist"></table>
             </div>
+          </div>
+        </div>
+        <div id="commitCard" class="card hidden">
+          <p class="hint">
+            Chọn mẫu, điền thông tin, thêm ảnh chữ ký rồi bấm <b>Tạo PDF</b>. Thông tin và file không lưu trên
+            server: tải PDF về máy khi tạo xong.
+          </p>
+          <label for="cmTemplate">Mẫu</label>
+          <select id="cmTemplate"></select>
+          <div id="cmFields"></div>
+          <label for="cmSigDrop"
+            >Ảnh chữ ký
+            <span class="hint">không bắt buộc · để trống thì chừa chỗ ký tay</span></label
+          >
+          <button id="cmSigDrop" type="button">
+            <span id="cmSigEmpty">Bấm để chọn, kéo thả hoặc Ctrl+V ảnh chữ ký (JPG, PNG)</span>
+            <img id="cmSigImg" class="hidden" alt="Chữ ký" />
+          </button>
+          <input id="cmSigFile" type="file" accept="image/jpeg,image/png,image/webp" class="hidden" />
+          <button id="cmSigRemove" type="button" class="secondary hidden">Bỏ ảnh chữ ký</button>
+          <div class="cm-actions">
+            <button id="cmCreate">Tạo PDF</button>
+            <button id="cmClear" class="secondary">Làm mới</button>
+          </div>
+          <div id="cmMsg"></div>
+          <div id="cmResult" class="hidden">
+            <div class="cm-actions">
+              <a id="cmDownload">Tải PDF</a>
+              <a id="cmOpen" target="_blank" rel="noopener">Mở tab mới</a>
+            </div>
+            <iframe id="cmPdf" title="Xem trước PDF"></iframe>
           </div>
         </div>
         <div id="profitCard" class="hidden">

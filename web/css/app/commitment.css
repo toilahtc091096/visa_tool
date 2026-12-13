@@ -1,0 +1,87 @@
+/* Tab Cam kết (commitment.js): fields of the template, signature image, PDF preview */
+#cmFields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 18px;
+}
+#cmFields .cm-wide {
+  grid-column: 1 / -1;
+}
+#cmFields textarea {
+  width: 100%;
+  padding: 13px 14px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  resize: vertical;
+}
+.cm-upper {
+  text-transform: uppercase;
+}
+.cm-upper::placeholder {
+  text-transform: none;
+}
+#cmSigDrop {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 120px;
+  margin: 0;
+  padding: 12px;
+  background: transparent;
+  color: var(--muted);
+  border: 2px dashed var(--line);
+  border-radius: 10px;
+  font-weight: 400;
+}
+#cmSigDrop:hover,
+#cmSigDrop.over {
+  border-color: var(--accent);
+}
+#cmSigImg {
+  max-width: 100%;
+  max-height: 180px;
+  background: #fff;
+  border-radius: 6px;
+}
+#cmSigRemove {
+  margin-top: 8px;
+  padding: 6px 12px;
+}
+.cm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#cmResult {
+  margin-top: 22px;
+  scroll-margin-top: 12px;
+}
+#cmResult .cm-actions a {
+  padding: 12px 20px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+#cmResult .cm-actions a#cmDownload {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+#cmPdf {
+  width: 100%;
+  height: 80vh;
+  margin-top: 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+@media (max-width: 560px) {
+  #cmFields {
+    grid-template-columns: 1fr;
+  }
+}

@@ -45,6 +45,7 @@ const TABS = {
   tabRerun: "rerunCard",
   tabDelete: "deleteCard",
   tabCurl: "curlCard",
+  tabCommit: "commitCard",
   tabAdmin: "adminCard",
   tabProfit: "profitCard",
   tabUsers: "usersCard",
@@ -69,6 +70,7 @@ Object.keys(TABS).forEach((tab) => {
     if (tab === "tabAdmin" && !adminLoaded) adminLoad();
     if (tab === "tabProfit" && !profitLoaded) profitLoad();
     if (tab === "tabUsers") usersLoad();
+    if (tab === "tabCommit") commitLoad();
     if (tab === "tabDelete" && isAdmin) r2DelHistory();
   };
 });

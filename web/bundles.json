@@ -11,7 +11,8 @@
     "css/app/run-status.css",
     "css/app/notices.css",
     "css/app/stars.css",
-    "css/app/r2-delete.css"
+    "css/app/r2-delete.css",
+    "css/app/commitment.css"
   ],
   "js/app.js": [
     "js/app/core.js",
@@ -37,6 +38,7 @@
     "js/app/curl-failed.js",
     "js/app/rerun.js",
     "js/app/r2-delete.js",
+    "js/app/commitment.js",
     "js/app/main.js"
   ]
 }
