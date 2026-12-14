@@ -39,7 +39,7 @@ class CommitmentTest(unittest.TestCase):
         for key, t in cm.TEMPLATES.items():
             xml = zipfile.ZipFile(cm.RESOURCES / t["file"]).read("word/document.xml").decode("utf-8")
             used = set(re.findall(r"\{\{ (\w+) \}\}", xml))
-            self.assertEqual(used, set(cm.build_context(key, VALUES, region="south")) | {"chu_ky"}, key)
+            self.assertEqual(used, set(cm.build_context(key, VALUES)) | {"chu_ky"}, key)
 
     def test_render(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -56,7 +56,7 @@ class CommitmentTest(unittest.TestCase):
                 self.assertEqual(len(d.inline_shapes), 1)
 
     def test_render_south(self):
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(cm, "REGION", "south"):
+        with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "south.docx"
             cm.render_docx("camketmiennam", SOUTH, None, out)
             text = "\n".join(p.text for p in docx.Document(str(out)).paragraphs)
@@ -65,14 +65,8 @@ class CommitmentTest(unittest.TestCase):
                          "Tôi tên NGUYỄN THỊ ĐÀO và con tôi là NGUYỄN THÀNH ĐẠT đang xin visa loại L,"):
                 self.assertIn(want, text)
             self.assertNotIn("{{", text)
-        ctx = cm.build_context("camketmiennam", {**SOUTH, "ngay_lam": "13/12/2026"}, region="south")
+        ctx = cm.build_context("camketmiennam", {**SOUTH, "ngay_lam": "13/12/2026"})
         self.assertEqual(ctx["thu_ky"], "Chủ nhật")
-
-    def test_south_template_only_in_the_south(self):
-        self.assertEqual([t["key"] for t in cm.form_spec(region="north")], ["camketcon", "donhuyvisa"])
-        self.assertEqual([t["key"] for t in cm.form_spec(region="south")], ["camketcon", "donhuyvisa", "camketmiennam"])
-        with self.assertRaisesRegex(cm.CommitmentError, "Mẫu không hợp lệ"):
-            cm.build_context("camketmiennam", SOUTH, region="north")
 
     def test_wrong_values(self):
         for change, word in (({"ho_ten": " "}, "Họ tên"), ({"ngay_cap": "31/02/2024"}, "Ngày cấp"),
@@ -92,8 +86,9 @@ class CommitmentTest(unittest.TestCase):
             cm.clean_signature(b"not an image")
 
     def test_spec_and_name(self):
-        spec = cm.form_spec(date(2026, 12, 13), region="north")
-        self.assertEqual([t["key"] for t in spec], ["camketcon", "donhuyvisa"])
+        spec = cm.form_spec(date(2026, 12, 13))
+        self.assertEqual([t["key"] for t in spec], ["camketcon", "donhuyvisa", "camketmiennam"])
+        self.assertTrue(spec[2]["label"].endswith("(miền Nam)"))
         self.assertEqual(next(f for f in spec[0]["fields"] if f["key"] == "ngay_lam")["default"], "13/12/2026")
         self.assertEqual(cm.pdf_name("camketcon", "NGUYỄN THỊ ĐÀO"), "camketcon_NGUYEN-THI-DAO.pdf")
 
@@ -117,9 +112,8 @@ class EndpointTest(unittest.TestCase):
     def test_endpoints(self):
         self.assertEqual(self.client.get("/web/commitment/templates").status_code, 401)
         self.assertEqual(self.post(VALUES, key="x").status_code, 401)
-        with mock.patch.object(cm, "REGION", "north"):
-            r = self.client.get("/web/commitment/templates", headers={"X-Api-Key": "k"})
-        self.assertEqual(len(r.json()["templates"]), 2)
+        r = self.client.get("/web/commitment/templates", headers={"X-Api-Key": "k"})
+        self.assertEqual(len(r.json()["templates"]), 3)
         with mock.patch.object(cm, "convert_docx_to_pdf", side_effect=lambda s, t: Path(t).write_bytes(b"%PDF-x")):
             r = self.post(VALUES, files={"signature": ("ky.jpg", photo(), "image/jpeg")})
             self.assertEqual((r.status_code, r.content), (200, b"%PDF-x"))

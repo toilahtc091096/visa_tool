@@ -3,7 +3,7 @@
 TEMPLATES lists, for each template, the fields the web form shows; a field's ``key`` is the
 {{ variable }} in the .docx. A new template = the .docx in resources/ + one entry here
 (the web page draws the form from this list). {{ chu_ky }} is the signature image.
-"region": shown only on the server of that region (REGION in .env); without it, on both.
+Every template is shown on every server (north and south); a regional one says so in its label.
 "weekday": the .docx also has {{ thu_ky }} ("Thứ 3", "Chủ nhật") of the signing date.
 """
 
@@ -21,8 +21,6 @@ import numpy as np
 from docx.shared import Cm
 from docxtpl import DocxTemplate, InlineImage
 from PIL import Image, ImageFilter, ImageOps
-
-from constants import REGION, REGION_SOUTH
 from generate_file.docx_to_pdf import convert_docx_to_pdf
 from generate_file.signature_fit import fit_signature_to_frame
 
@@ -83,7 +81,6 @@ TEMPLATES: dict[str, dict[str, Any]] = {
     "camketmiennam": {
         "label": "Cam kết dẫn con đi du lịch (miền Nam)",
         "file": "camketmiennam.docx",
-        "region": REGION_SOUTH,
         "weekday": True,
         "fields": [
             {"key": "ho_ten", "label": "Họ tên bố / mẹ", "type": "text", "upper": True, "placeholder": "vd: NGUYỄN THỊ A"},
@@ -102,18 +99,13 @@ TEMPLATES: dict[str, dict[str, Any]] = {
 _WEEKDAYS = ["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ nhật"]
 
 
-def _available(template: str, region: str | None = None) -> bool:
-    t = TEMPLATES.get(template)
-    return bool(t) and t.get("region", region or REGION) == (region or REGION)
-
-
-def form_spec(today: date | None = None, region: str | None = None) -> list[dict[str, Any]]:
-    """The templates of this region and their fields for the web form (default "today" -> today's date)."""
+def form_spec(today: date | None = None) -> list[dict[str, Any]]:
+    """The templates and their fields for the web form (default "today" -> today's date)."""
     now = (today or date.today()).strftime("%d/%m/%Y")
     return [
         {"key": key, "label": t["label"],
          "fields": [{**f, "default": now if f.get("default") == "today" else f.get("default", "")} for f in t["fields"]]}
-        for key, t in TEMPLATES.items() if _available(key, region)
+        for key, t in TEMPLATES.items()
     ]
 
 
@@ -127,9 +119,9 @@ def _parse_date(label: str, value: str) -> date:
     raise CommitmentError(f"{label}: ngày không hợp lệ ({value}), nhập dạng dd/mm/yyyy")
 
 
-def build_context(template: str, values: dict[str, Any], region: str | None = None) -> dict[str, str]:
+def build_context(template: str, values: dict[str, Any]) -> dict[str, str]:
     """Checked values for the .docx (without the signature). CommitmentError when something is wrong."""
-    if not _available(template, region):
+    if template not in TEMPLATES:
         raise CommitmentError("Mẫu không hợp lệ")
     ctx: dict[str, str] = {}
     missing = []
