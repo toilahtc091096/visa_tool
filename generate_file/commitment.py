@@ -3,6 +3,8 @@
 TEMPLATES lists, for each template, the fields the web form shows; a field's ``key`` is the
 {{ variable }} in the .docx. A new template = the .docx in resources/ + one entry here
 (the web page draws the form from this list). {{ chu_ky }} is the signature image.
+"region": shown only on the server of that region (REGION in .env); without it, on both.
+"weekday": the .docx also has {{ thu_ky }} ("Thứ 3", "Chủ nhật") of the signing date.
 """
 
 from __future__ import annotations
@@ -20,6 +22,7 @@ from docx.shared import Cm
 from docxtpl import DocxTemplate, InlineImage
 from PIL import Image, ImageFilter, ImageOps
 
+from constants import REGION, REGION_SOUTH
 from generate_file.docx_to_pdf import convert_docx_to_pdf
 from generate_file.signature_fit import fit_signature_to_frame
 
@@ -77,16 +80,40 @@ TEMPLATES: dict[str, dict[str, Any]] = {
             *_END,
         ],
     },
+    "camketmiennam": {
+        "label": "Cam kết dẫn con đi du lịch (miền Nam)",
+        "file": "camketmiennam.docx",
+        "region": REGION_SOUTH,
+        "weekday": True,
+        "fields": [
+            {"key": "ho_ten", "label": "Họ tên bố / mẹ", "type": "text", "upper": True, "placeholder": "vd: NGUYỄN THỊ A"},
+            {"key": "ngay_sinh", "label": "Ngày sinh của bố / mẹ", "type": "date"},
+            {"key": "so_ho_chieu", "label": "Số hộ chiếu của bố / mẹ", "type": "text", "upper": True, "placeholder": "vd: P01234567"},
+            {"key": "quan_he", "label": "Là … của cháu", "type": "select", "options": ["mẹ", "bố"], "default": "mẹ"},
+            {"key": "ten_con", "label": "Họ tên con", "type": "text", "upper": True, "placeholder": "vd: NGUYỄN VĂN B"},
+            {"key": "ngay_sinh_con", "label": "Ngày sinh của con", "type": "date"},
+            {"key": "so_ho_chieu_con", "label": "Số hộ chiếu của con", "type": "text", "upper": True},
+            {"key": "visa_xin", "label": "Loại visa đang xin", "type": "text", "upper": True, "default": "L"},
+            {"key": "ngay_lam", "label": "Ngày ký", "type": "date", "default": "today"},
+        ],
+    },
 }
 
+_WEEKDAYS = ["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ nhật"]
 
-def form_spec(today: date | None = None) -> list[dict[str, Any]]:
-    """The templates and their fields for the web form (default "today" -> today's date)."""
+
+def _available(template: str, region: str | None = None) -> bool:
+    t = TEMPLATES.get(template)
+    return bool(t) and t.get("region", region or REGION) == (region or REGION)
+
+
+def form_spec(today: date | None = None, region: str | None = None) -> list[dict[str, Any]]:
+    """The templates of this region and their fields for the web form (default "today" -> today's date)."""
     now = (today or date.today()).strftime("%d/%m/%Y")
     return [
         {"key": key, "label": t["label"],
          "fields": [{**f, "default": now if f.get("default") == "today" else f.get("default", "")} for f in t["fields"]]}
-        for key, t in TEMPLATES.items()
+        for key, t in TEMPLATES.items() if _available(key, region)
     ]
 
 
@@ -100,9 +127,9 @@ def _parse_date(label: str, value: str) -> date:
     raise CommitmentError(f"{label}: ngày không hợp lệ ({value}), nhập dạng dd/mm/yyyy")
 
 
-def build_context(template: str, values: dict[str, Any]) -> dict[str, str]:
+def build_context(template: str, values: dict[str, Any], region: str | None = None) -> dict[str, str]:
     """Checked values for the .docx (without the signature). CommitmentError when something is wrong."""
-    if template not in TEMPLATES:
+    if not _available(template, region):
         raise CommitmentError("Mẫu không hợp lệ")
     ctx: dict[str, str] = {}
     missing = []
@@ -122,8 +149,12 @@ def build_context(template: str, values: dict[str, Any]) -> dict[str, str]:
         ctx[f["key"]] = value
     if missing:
         raise CommitmentError("Chưa điền: " + ", ".join(missing))
-    ctx["ngay_ky"], ctx["thang_ky"], ctx["nam_ky"] = ctx.pop("ngay_lam").split("/")
-    ctx["noi_ky"] = ctx["noi_ky"] or "………….."
+    signed = ctx.pop("ngay_lam")
+    ctx["ngay_ky"], ctx["thang_ky"], ctx["nam_ky"] = signed.split("/")
+    if TEMPLATES[template].get("weekday"):
+        ctx["thu_ky"] = _WEEKDAYS[datetime.strptime(signed, "%d/%m/%Y").weekday()]
+    if "noi_ky" in ctx:
+        ctx["noi_ky"] = ctx["noi_ky"] or "………….."
     return ctx
 
 
