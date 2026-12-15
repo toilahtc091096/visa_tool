@@ -105,6 +105,83 @@ $('btnCancel').addEventListener('click', () => closeSession(current).catch((e) =
 $('btnClose').addEventListener('click', () => closeSession(current).catch((e) => message(esc(e.message))));
 $('btnCopySid').addEventListener('click', () => { navigator.clipboard?.writeText($('readySid').textContent).then(() => message('Đã chép session_id')).catch(() => {}); });
 
+// ---- preview (POST /web/hk/preview: same body as /run-hk, always a dry run) ----
+let pvBody = null;
+
+async function readBody() {
+  const text = $('pvText').value.trim() || (($('pvFile').files[0] && await $('pvFile').files[0].text()) || '').trim();
+  if (!text) throw new Error('Chọn file JSON hoặc dán body /run-hk');
+  try { return JSON.parse(text); } catch (e) { throw new Error('JSON không đọc được: ' + e.message); }
+}
+
+function kb(n) { return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.round(n / 1024) + ' KB'; }
+
+function renderPreview(d, body) {
+  const nWarn = (d.warnings || []).length;
+  const empty = (d.preview || []).reduce((n, s) => n + s.rows.filter((r) => r.warn).length, 0);
+  $('pvHead').innerHTML = (nWarn || empty)
+    ? `<span class="err">Cần soát: ${nWarn} cảnh báo, ${empty} ô trống</span>`
+    : '<span class="good">✓ Hồ sơ đủ, form dựng được</span>';
+  $('pvWarnings').innerHTML = (d.warnings || []).map((w) => `<li>${esc(w)}</li>`).join('');
+
+  const it = d.itinerary || {};
+  const passport = body.case?.applicant?.passport_no || '';
+  $('pvItin').innerHTML = `<h3>Lịch trình</h3><ol class="days">${(it.days || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ol>`
+    + (it.pdf && it.pdf.endsWith('.pdf') ? `<button class="btn ghost" type="button" data-pdf="${esc(passport)}">Mở PDF lịch trình</button>` : `<span class="pill">${esc(it.pdf || '')}</span>`);
+
+  $('pvUploads').innerHTML = `<table><thead><tr><th>#</th><th>File</th><th>Loại</th><th>Mục trên ImmD</th><th>Cỡ</th></tr></thead><tbody>${
+    (d.uploads || []).map((u, i) => `<tr><td>${i + 1}</td><td>${esc(u.name)}</td><td>${esc(u.kind)}</td><td>${esc(u.file_type)}</td><td>${kb(u.bytes)}</td></tr>`).join('')
+  }</tbody></table>`;
+
+  $('pvSections').innerHTML = (d.preview || []).map((s) => `<div class="card"><h2>${esc(s.title)}</h2>
+    <table class="form-table"><tbody>${s.rows.map((r) => `<tr class="${r.warn ? 'warn' : ''}">
+      <td class="lbl">${esc(r.label)}${r.immd ? `<small>${esc(r.immd)}</small>` : ''}</td>
+      <td class="val">${esc(r.value)}</td><td class="key">${esc(r.key)}</td></tr>`).join('')}</tbody></table></div>`).join('');
+
+  const real = { ...body, session_id: current || '<session_id trên trang này>', dry_run: false };
+  $('pvCurl').textContent = '# body chạy thật: lưu đoạn JSON dưới thành run_hk_real.json trên server rồi gọi\n'
+    + 'curl -sS -X POST "http://127.0.0.1:10000/run-hk" -H "X-Api-Key: $VISA_API_KEY" \\\n'
+    + '     -H "Content-Type: application/json" --data @run_hk_real.json\n\n'
+    + JSON.stringify(real, null, 2);
+  show('pvResult', true);
+}
+
+$('btnPreview').addEventListener('click', async () => {
+  const btn = $('btnPreview');
+  busy(btn, true); $('pvErr').textContent = ''; show('pvErr', false);
+  try {
+    const body = await readBody();
+    pvBody = { ...body };
+    if ($('pvUseSession').checked && current) pvBody.session_id = current; else delete pvBody.session_id;
+    const res = await fetch('/web/hk/preview', { method: 'POST', headers: { 'X-Api-Key': key, 'Content-Type': 'application/json' }, body: JSON.stringify(pvBody) });
+    const data = await res.json().catch(() => ({}));
+    const d = data.detail || data;
+    if (!res.ok) {
+      show('pvResult', false);
+      $('pvErr').innerHTML = esc(d.error || `Lỗi ${res.status}`) + (d.errors ? `<ul>${d.errors.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '');
+      show('pvErr', true);
+      return;
+    }
+    renderPreview(d, pvBody);
+    $('pvResult').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (e) { $('pvErr').textContent = e.message; show('pvErr', true); }
+  finally { busy(btn, false); }
+});
+
+$('pvFile').addEventListener('change', () => { if ($('pvFile').files[0]) $('pvText').value = ''; });
+
+$('pvItin').addEventListener('click', async (ev) => {
+  const b = ev.target.closest('[data-pdf]');
+  if (!b) return;
+  try {
+    const res = await fetch(`/web/hk/itinerary/${encodeURIComponent(b.dataset.pdf)}`, { headers: { 'X-Api-Key': key } });
+    if (!res.ok) throw new Error(((await res.json().catch(() => ({}))).detail || {}).error || `Lỗi ${res.status}`);
+    window.open(URL.createObjectURL(await res.blob()), '_blank');
+  } catch (e) { message(esc(e.message)); }
+});
+
+$('btnCopyCurl').addEventListener('click', () => { navigator.clipboard?.writeText($('pvCurl').textContent).then(() => message('Đã chép lệnh chạy thật')).catch(() => {}); });
+
 $('sessions').addEventListener('click', (ev) => {
   const open = ev.target.closest('[data-open]');
   const close = ev.target.closest('[data-close]');

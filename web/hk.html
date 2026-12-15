@@ -53,6 +53,37 @@
     </div>
 
     <div class="card">
+      <h2>Xem trước hồ sơ (không gửi ImmD)</h2>
+      <p class="sub">Chọn file body của <code>/run-hk</code> (vd. <code>resources/hongkong/mock_case/run_hk_local_dry.json</code>) hoặc dán JSON.
+        Server kiểm tra file, tạo lịch trình, dựng form ImmD và hiện từng ô như trên trang ImmD để soát trước khi chạy thật.</p>
+      <div class="preview-input">
+        <input id="pvFile" type="file" accept=".json,application/json">
+        <textarea id="pvText" rows="4" spellcheck="false" placeholder='{"local_folder": "resources/hongkong/...", "case": {...}}'></textarea>
+        <label class="check"><input id="pvUseSession" type="checkbox" checked> Dùng phiên đang mở (điền TRN thật vào form xem trước)</label>
+        <button id="btnPreview" class="btn primary" type="button">Xem trước</button>
+      </div>
+      <div id="pvErr" class="err hidden" role="alert"></div>
+    </div>
+
+    <div id="pvResult" class="hidden">
+      <div class="card">
+        <h2 id="pvHead"></h2>
+        <ul id="pvWarnings" class="warn-list"></ul>
+        <div id="pvItin"></div>
+        <h3>File sẽ tải lên ImmD</h3>
+        <div id="pvUploads"></div>
+      </div>
+      <div id="pvSections"></div>
+      <div class="card">
+        <h2>Lệnh chạy thật</h2>
+        <p class="sub">Soát xong, chạy trên server bằng lệnh dưới (body như file vừa xem, thêm <code>session_id</code> và <code>"dry_run": false</code>).
+          Mỗi phiên chạy thật được 1 lần; kết quả là <code>ref_no</code> và dòng mới trong <code>hk_applications</code>.</p>
+        <pre id="pvCurl" class="code"></pre>
+        <button id="btnCopyCurl" class="btn ghost" type="button">Chép lệnh</button>
+      </div>
+    </div>
+
+    <div class="card">
       <h2>Phiên đang mở</h2>
       <div id="sessions" class="sub">Chưa có phiên nào.</div>
     </div>

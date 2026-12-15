@@ -46,6 +46,30 @@ class HkWebTest(unittest.TestCase):
         for ref in re.findall(r'(?:src|href)="/web/((?:js|css)/[^"]+)"', page):
             self.assertEqual(self.client.get("/web/" + ref).status_code, 200, ref)
 
+    def test_preview_with_user_key_is_always_a_dry_run(self):
+        import json
+        from hk import run as hk_run
+        tmp = Path(self.server.__file__).resolve().parent / "resources" / "hongkong" / "mock_case" / "run_hk_local_dry.json"
+        body = json.loads(tmp.read_text(encoding="utf-8"))
+        import tempfile
+        out = tempfile.TemporaryDirectory()
+        self.addCleanup(out.cleanup)
+        for x in (mock.patch.object(hk_run.itinerary, "render_pdf", return_value=b"%PDF-1.4 x"),
+                  mock.patch.object(hk_run.hk_application, "add_application"),
+                  mock.patch.object(hk_run, "OUTPUT_ROOT", Path(out.name))):
+            x.start()
+            self.addCleanup(x.stop)
+        self.assertEqual(self.post("/web/hk/preview", body, key="shared").status_code, 401)
+        r = self.post("/web/hk/preview", {**body, "dry_run": False})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertTrue(r.json()["dry_run"])
+        self.assertTrue(r.json()["preview"])
+        pdf = self.client.get("/web/hk/itinerary/C0000000", headers={"X-Api-Key": "user-key"})
+        self.assertEqual((pdf.status_code, pdf.headers["content-type"]), (200, "application/pdf"))
+        self.assertEqual(self.client.get("/web/hk/itinerary/X1", headers={"X-Api-Key": "user-key"}).status_code, 404)
+        sid = self.post("/web/hk/session/start", key="long-key").json()["session_id"]
+        self.assertEqual(self.post("/web/hk/preview", {**body, "session_id": sid}).status_code, 404)   # not his session
+
     def test_endpoints_need_user_key(self):
         self.assertEqual(self.client.get("/web/hk/sessions").status_code, 401)
         self.assertEqual(self.post("/web/hk/session/start", key="shared").status_code, 401)

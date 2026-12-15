@@ -355,6 +355,7 @@ hk/
   form_builder.py              JSON hồ sơ → form1003A + tính toán + cảnh báo + lịch trình ngắn (HK-B1)
   images.py                    ảnh thẻ → JPG 1200×1600, chữ ký → PNG 500×300 (HK-B3)
   templates/form1003A_blank.json
+  preview.py                   form1003A → bảng đọc được (mục 9.4): nhãn tiếng Việt, nhãn ImmD, giá trị đã đổi mã ra chữ
   itinerary.py                 lịch trình theo ngày → PDF (templates/itinerary.docx) + bản ≤ 300 ký tự (HK-B2)
   templates/itinerary.docx     mẫu docxtpl, tạo từ resources/hongkong/init_5N4D.docx bằng scripts/hk_make_itinerary_template.py
   run.py                       các bước /run-hk (HK-C2)
@@ -374,6 +375,8 @@ Không import gì từ `flows/`, `visa_types/`, `api/` của TQ. Được dùng 
 | `GET /web/hk/session/{id}` | Trạng thái phiên |
 | `POST /web/hk/session/{id}/close` | Đóng phiên, `releaseTicket` |
 | `POST /run-hk` | Khoá chung `X-Api-Key` (như `/run`). Body ở mục 9.5. `dry_run` (mặc định `true`): kiểm tra + dựng body, **không gửi ImmD**. `dry_run:false` + `session_id` đã qua captcha: upload → drawFormA → signingFormA → saveCase → `ref_no`, rồi đóng phiên |
+| `POST /web/hk/preview` | Khoá người dùng `/web`. Cùng body `/run-hk`, luôn dry run; `session_id` (nếu có) phải là phiên của người đó. Trả thêm `preview` cho bảng xem trước |
+| `GET /web/hk/itinerary/{số hộ chiếu}` | PDF lịch trình của lần xem trước / chạy gần nhất (`resources/hongkong/output/`) |
 | `GET /web/hk/applications` | Danh sách hồ sơ HK đã lưu (refNo, hạn, trạng thái). Chưa làm (cùng HK-C3b); CRUD `list_applications` đã có |
 
 Phiên giữ trong bộ nhớ của instance (`hk/session.py`, `store`): mỗi người tối đa 3 phiên; luồng nền `hk-session-keeper`
@@ -420,6 +423,15 @@ Tạo bằng `database/schema.sql` khi server khởi động (`CREATE TABLE IF N
 `house` = `case.house` hoặc `HOUSE` của instance; `created_by` = người mở phiên. Ghi DB lỗi thì vẫn trả `ref_no`, kèm cảnh báo.
 
 ### 9.4 Trang `/web/hk`
+**Đã có (15/12):** mở phiên (captcha → TRN, `session_id` + nút Chép) và **Xem trước hồ sơ**: chọn file body `/run-hk`
+(hoặc dán JSON), tick "Dùng phiên đang mở" → `POST /web/hk/preview` → hiện:
+cảnh báo + số ô trống bắt buộc; lịch trình theo ngày + nút mở PDF; bảng file → mục ImmD; 6 bảng theo thứ tự form ImmD
+(1 Thông tin người xin, 2 Đi lại trước đây, 3 Chuyến đi này, 4 Du lịch / người đi cùng, 5 Bảo lãnh / cam đoan,
+6 File + TRN), mỗi dòng: nhãn tiếng Việt, nhãn trên ImmD, giá trị (mã đổi ra chữ, vd. `VIETNAM (VNM)`, `Single (S)`),
+khoá trường ImmD; ô trống bắt buộc tô đỏ. Cuối trang: lệnh curl chạy thật với body đã thêm `session_id` + `dry_run:false` (nút Chép lệnh).
+Chạy thật vẫn bằng curl. `resources/hongkong/mock_case/curl.txt` chú thích từng phần lệnh, body và mã lỗi.
+
+**Còn lại:**
 Gồm thả thư mục, form hỏi khách (mục 4), xem kết quả n8n (đủ/thiếu + cảnh báo), nút **Bắt đầu khai** (ảnh captcha + ô gõ),
 tiến độ, kết quả `refNo` + hạn, và danh sách hồ sơ HK.
 
@@ -437,7 +449,7 @@ tiến độ, kết quả `refNo` + hạn, và danh sách hồ sơ HK.
 | HK-C2a | `hk/session.py` + `hk/web_routes.py`: phiên ImmD (ticket, captcha, gia hạn nền, đóng) + endpoint `/web/hk/session/*` | A2 | Test giả lập (`tests/test_hk_session.py`, `tests/test_hk_web.py`) | **Xong** 15/12 |
 | HK-C2b | `hk/run.py` + `POST /run-hk`: từ phiên `ready` → upload theo `files` → drawFormA → signingFormA → saveCase → `refNo`. Chặn khi thiếu vé/phòng/chữ ký | C2a, B1–B3, C1 | Test giả lập cả luồng; lỗi ImmD trả rõ bước nào | **Xong** 15/12 (dry run + chạy thật giả lập, ghi `hk_applications`). Chưa chạy thật với ImmD |
 | HK-C3a | Trang `/web/hk` phần mở phiên: Bắt đầu khai → ảnh captcha → gõ mã → TRN; danh sách phiên; link 🇭🇰 Visa HK trên `/web` (`web/hk.html`, `web/js/hk.js`, `web/css/hk.css`) | C2a | Test endpoint + `node --check`; người dùng thử tay | **Xong** 15/12 (chờ người dùng thử với captcha thật) |
-| HK-C3b | Trang `/web/hk` phần còn lại (mục 9.4): thả thư mục, form hỏi khách, kết quả n8n, chạy `/run-hk`, `refNo`, danh sách hồ sơ HK | C2b, D3 | Chạy tay trên máy dev | Chưa làm |
+| HK-C3b | Trang `/web/hk` phần còn lại (mục 9.4): thả thư mục, form hỏi khách, kết quả n8n, chạy `/run-hk`, `refNo`, danh sách hồ sơ HK | C2b, D3 | Chạy tay trên máy dev | **Một phần** 15/12: bảng xem trước (`hk/preview.py`, `POST /web/hk/preview`) + lệnh curl chạy thật; còn thả thư mục, form hỏi khách, nút chạy, danh sách hồ sơ |
 | HK-D1 | n8n WF-HK-01: phân loại + đọc (mục 5.1) | — | Chạy với 2 thư mục mẫu | Chưa làm |
 | HK-D2 | n8n WF-HK-02: luật đủ/thiếu (mục 3) | D1 | Thiếu CCCD / CMTC < 50tr báo đúng | Chưa làm |
 | HK-D3 | n8n WF-HK-00 + WF-HK-03, server nhận JSON theo job | D2, C1 | Job từ `/web/hk` ra JSON lưu ở server | Chưa làm |
@@ -456,3 +468,4 @@ tiến độ, kết quả `refNo` + hạn, và danh sách hồ sơ HK.
 | 2026-12-15 | HK-A2 + HK-C2a + HK-C3a xong: `hk/immd_client.py`, `hk/session.py`, `hk/web_routes.py` (gắn vào `server.py` bằng `include_router`), trang `web/hk.html` + `js/hk.js` + `css/hk.css`, link 🇭🇰 trên `/web`; `scripts/hk_probe.py` (HK-A3). Test HK 31/31. Chạy thật máy dev: ticket → captcha → trả ticket OK. Còn chờ: người dùng gõ captcha thật lấy `trn` (web hoặc probe), chạy trên VPS. Bộ test cả repo: 2 lỗi có sẵn của TQ (`test_visa_profiles` L15, `test_flow_snapshots`), không liên quan HK |
 | 2026-12-15 | Người dùng mở phiên thật trên `/web/hk` → TRN. HK-B1 (`hk/models.py`, `hk/form_builder.py`), HK-B3 (`hk/images.py`), HK-C2b (`hk/run.py`, `POST /run-hk` với dry run) xong; hồ sơ mẫu `scripts/hk_make_mock_case.py` → `resources/hongkong/mock_case/` + curl. Email gửi chữ thường như HAR. Test HK 44/44. Chưa: DB (C1), PDF lịch trình, chạy thật với ImmD |
 | 2026-12-15 | HK-C1 + HK-B2 xong: bảng `hk_applications` + `database/crud/hk_application.py`, `/run-hk` ghi `saved` / `error`; mẫu `hk/templates/itinerary.docx` (từ `init_5N4D.docx`, có biến), `hk/itinerary.py` tạo lịch trình theo số ngày → `lich_trinh.pdf` (OTHER) + tóm tắt ≤ 300 ký tự cho `leisureItineraryInfo`. Hồ sơ mẫu thêm giờ bay. Test HK 50/50. Gọi bằng curl; R2 chưa thử |
+| 2026-12-15 | HK-C3b một phần: `hk/preview.py` + `POST /web/hk/preview` + `GET /web/hk/itinerary/{hộ chiếu}`; `/web/hk` có thẻ "Xem trước hồ sơ" (6 bảng theo form ImmD, ô trống tô đỏ, file → mục ImmD, lịch trình + PDF, lệnh curl chạy thật). `curl.txt` viết lại có chú thích. Dry run trả thêm `preview`. Test HK 53/53 |

@@ -18,7 +18,7 @@ from pathlib import Path
 
 from database.crud import hk_application
 from database.house import current_house
-from hk import images, itinerary
+from hk import images, itinerary, preview
 from hk.form_builder import FormError, build_draw_body, full_name, warnings_for
 from hk.immd_client import ImmdError
 from hk.models import DEPOSIT_KINDS, INCOME_KINDS, VISIT_KINDS, CaseFile, HkCase, RunHkRequest
@@ -245,7 +245,7 @@ def run(req: RunHkRequest, store: HkSessionStore) -> dict:
         body = _build(case, trn, alt_trn, docs)
         body["form1003A"]["signature"] = signature
         return {"dry_run": True, "warnings": warnings, "uploads": summary, "itinerary": itin,
-                "body": _strip_thumbs(body)}
+                "preview": preview.build(body), "body": _strip_thumbs(body)}
 
     s = store.claim_for_run(req.session_id)
     uploaded = False

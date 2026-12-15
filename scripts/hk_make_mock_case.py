@@ -127,20 +127,85 @@ def bodies(r2_folder: str) -> dict:
     }
 
 
-CURL = """# /run-hk with the sample case (dry run: checks + builds the form, sends nothing to ImmD)
-# HOST: http://127.0.0.1:10000 on the VPS (or the instance of the house); KEY: VISA_API_KEY of .env
+CURL = """# ======================================================================
+# Gọi POST /run-hk (visa Hồng Kông, docs/hk_spec.md mục 9.5) bằng curl
+# ======================================================================
+# /run-hk nhận 1 hồ sơ (JSON) + thư mục file, rồi:
+#   dry_run = true  (mặc định): kiểm tra file, tạo PDF lịch trình, dựng form ImmD -> trả về để soát.
+#                               KHÔNG gửi gì sang ImmD, không ghi DB.
+#   dry_run = false (chạy thật): cần session_id đã qua captcha trên /web/hk. Tải file lên ImmD -> điền form
+#                               -> ký -> lưu -> trả ref_no (giữ 14 ngày, ImmD gửi email cho khách), ghi hk_applications.
+#
+# Muốn xem trực quan thay vì đọc JSON: mở /web/hk -> "Xem trước hồ sơ" -> chọn file body -> Xem trước.
+#
+# Biến dùng trong lệnh:
+#   HOST = http://127.0.0.1:10000      (chạy trên VPS; hoặc cổng instance của nhà)
+#   KEY  = VISA_API_KEY trong .env      (khoá chung, như /run; KHÔNG phải khoá đăng nhập /web)
+# Ví dụ:  HOST=http://127.0.0.1:10000 ; KEY=$(grep ^VISA_API_KEY= .env | cut -d= -f2-)
+#
+# Các phần của lệnh curl:
+#   -sS                             im lặng, nhưng vẫn in lỗi mạng
+#   -X POST "$HOST/run-hk"          endpoint riêng của HK (không dùng chung /run của TQ)
+#   -H "X-Api-Key: $KEY"            khoá chung; thiếu / sai -> 401
+#   -H "Content-Type: application/json"
+#   --data @<file>.json             body đọc từ file (đường dẫn tính từ thư mục đang đứng, thường là gốc repo)
+#   -o ket_qua.json                 (tuỳ chọn) lưu kết quả ra file để đọc
 
-# 1) files from this repo folder
+# ---------------------------------------------------------------
+# 1) Dry run, file lấy từ thư mục trong repo (local_folder)
+# ---------------------------------------------------------------
 curl -sS -X POST "$HOST/run-hk" -H "X-Api-Key: $KEY" -H "Content-Type: application/json" \\
-     --data @resources/hongkong/mock_case/run_hk_local_dry.json
+     --data @resources/hongkong/mock_case/run_hk_local_dry.json -o ket_qua.json
 
-# 2) files from R2 (after: python scripts/hk_make_mock_case.py --upload-r2 {r2})
+# ---------------------------------------------------------------
+# 2) Dry run, file lấy từ R2 (r2_folder, bucket của instance)
+#    trước đó: python scripts/hk_make_mock_case.py --upload-r2 {r2}
+# ---------------------------------------------------------------
 curl -sS -X POST "$HOST/run-hk" -H "X-Api-Key: $KEY" -H "Content-Type: application/json" \\
-     --data @resources/hongkong/mock_case/run_hk_r2_dry.json
+     --data @resources/hongkong/mock_case/run_hk_r2_dry.json -o ket_qua.json
 
-# Real run (ONLY with a real customer case): open a session on /web/hk, type the captcha, then add
-#   "session_id": "<session_id shown on /web/hk>", "dry_run": false
-# to the body. Answer: ref_no (ImmD reference), save_expired_on, trn, ern.
+# ---------------------------------------------------------------
+# 3) Chạy thật (CHỈ với hồ sơ khách thật; hồ sơ mẫu này sẽ tạo đơn giả trên ImmD)
+#    a. /web/hk -> Bắt đầu khai -> gõ captcha -> chép session_id
+#    b. /web/hk -> Xem trước hồ sơ -> soát hết các bảng
+#    c. chép body, sửa 2 khoá:  "session_id": "<session_id vừa chép>",  "dry_run": false
+#       (trang Xem trước có sẵn nút "Chép lệnh" với body đã sửa)
+# ---------------------------------------------------------------
+curl -sS -X POST "$HOST/run-hk" -H "X-Api-Key: $KEY" -H "Content-Type: application/json" \\
+     --data @run_hk_real.json -o ket_qua_that.json
+
+# ======================================================================
+# Body (run_hk_*.json) gồm những gì
+# ======================================================================
+#   session_id     ""  khi dry run; id phiên trên /web/hk khi chạy thật
+#   dry_run        true / false
+#   local_folder   thư mục chứa file, phải nằm trong resources/hongkong/   <- chọn ĐÚNG MỘT trong 2 khoá này
+#   r2_folder      thư mục trên R2 của instance                             <-
+#   case.applicant khách: họ (surname), tên (given_names), giới tính M/F, ngày sinh DD/MM/YYYY, nơi sinh,
+#                  hộ chiếu (số, ngày cấp, hạn, nơi cấp), email (ImmD gửi thư về đây), điện thoại,
+#                  hôn nhân B=độc thân M=kết hôn D=ly hôn W=goá S=ly thân O=khác, địa chỉ (1-3 dòng)
+#   case.job       nhóm khách, nghề, nơi làm việc + địa chỉ, lương TB (VND), số dư (VND)
+#                  -> server đổi sang HK$ (tỷ giá env HKD_VND, mặc định 3370)
+#   case.trip      ngày đến, số ngày, số lần nhập cảnh S/D/T/M, khách sạn + địa chỉ,
+#                  chuyến bay "VN592 01/03/2027 10:25 HAN-HKG 13:30" (tối đa 50 ký tự),
+#                  itinerary "" = server tự viết tóm tắt, previous_hk / previous_visits (tối đa 3), companions
+#   case.files     [ tên file trong thư mục, kind ] ; kind quyết định mục trên ImmD:
+#                  passport -> TRAVEL_DOC, photo -> PHOTO, ve -> TRANSPORT_ARRANGE,
+#                  xn_cong_viec / hdld / ... -> INCOME, xn_so_du / so_tiet_kiem -> DEPOSIT,
+#                  visa_cu / dau_xnc (+ visit_index) -> VISIT_DOC_PROOF_n, còn lại -> OTHER
+#                  không có kind "lich_trinh" -> server tự tạo lich_trinh.pdf
+#   case.signature file ảnh chữ ký của khách (server cắt nền, đưa về PNG 500x300)
+
+# ======================================================================
+# Kết quả
+# ======================================================================
+#   200 dry run : ok, warnings (cảnh báo, không chặn), uploads (file -> mục ImmD), itinerary (ngày, pdf, summary),
+#                 preview (bảng các ô form bằng chữ), body (form gửi ImmD; ảnh / chữ ký rút gọn)
+#   200 thật    : ref_no, save_expired_on, trn, ern, email, db_id (dòng trong hk_applications)
+#   400         : thiếu file / sai dữ liệu -> "errors" liệt kê từng lỗi
+#   401         : sai X-Api-Key
+#   409 / 404   : phiên chưa qua captcha / đã đóng -> mở phiên mới trên /web/hk
+#   502         : ImmD báo lỗi ở bước "step" (upload / drawFormA / signingFormA / saveCase)
 """
 
 

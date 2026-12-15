@@ -281,6 +281,39 @@ class RunTest(unittest.TestCase):
             RunHkRequest.model_validate(mock_body(r2_folder="x"))           # two sources
 
 
+class PreviewTest(unittest.TestCase):
+    def setUp(self):
+        self.store = hs.HkSessionStore(client_factory=ImmdFake, clock=Clock())
+        for x in (mock.patch.object(hs, "log_event"), mock.patch.object(self.store, "_ensure_keeper")):
+            x.start()
+            self.addCleanup(x.stop)
+        patch_side_effects(self)
+
+    def rows(self, r):
+        return {row["key"]: row for s in r["preview"] for row in s["rows"]}
+
+    def test_codes_become_words(self):
+        r = run.run(RunHkRequest.model_validate(mock_body()), self.store)
+        self.assertEqual([s["title"][:2] for s in r["preview"]], ["1.", "2.", "3.", "4.", "5.", "6."])
+        rows = self.rows(r)
+        self.assertEqual(rows["engGivenName"]["value"], "NGUYEN, VAN A")
+        self.assertEqual(rows["nationality"]["value"], "VIETNAM (VNM)")
+        self.assertEqual(rows["proposedNoVisit"]["value"], "Single (S)")
+        self.assertEqual(rows["dobDay/Month/Year"]["value"], "01/02/1990")
+        self.assertEqual(rows["contactNo"]["value"], "+84 912345678")
+        self.assertIn("JAPAN", rows["visit*1"]["value"])
+        self.assertEqual(rows["leisureItineraryInfo"]["value"], r["itinerary"]["summary"])
+        self.assertEqual(rows["trn"]["value"], "(dry run, chưa có phiên)")
+        self.assertFalse([k for k, row in rows.items() if row["warn"]])
+
+    def test_empty_required_value_is_flagged(self):
+        from hk import preview
+        body = {"form1003A": {"engGivenName": ""}, "applicationInfo": {}}
+        rows = {row["key"]: row for s in preview.build(body) for row in s["rows"]}
+        self.assertTrue(rows["engGivenName"]["warn"])
+        self.assertFalse(rows["employerName"]["warn"])
+
+
 class RunHkEndpointTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

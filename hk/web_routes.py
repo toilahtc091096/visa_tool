@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Body, HTTPException, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, Response
 
 from pydantic import ValidationError
 
@@ -77,15 +77,47 @@ def hk_captcha_submit(request: Request, session_id: str, payload: dict[str, Any]
     return {"ok": True, **result}
 
 
+def _request(payload: dict[str, Any]) -> RunHkRequest:
+    try:
+        return RunHkRequest.model_validate(payload)
+    except ValidationError as exc:
+        errors = [f"{'.'.join(str(p) for p in e['loc'])}: {e['msg']}" for e in exc.errors()]
+        raise HTTPException(status_code=400, detail={"ok": False, "error": "Body /run-hk không hợp lệ", "errors": errors})
+
+
+@router.post("/web/hk/preview")
+def hk_preview(request: Request, payload: dict[str, Any] = Body(...)):
+    """Same body as /run-hk, always a dry run, with the user's own key: the preview table of /web/hk."""
+    user = _user(request)
+    payload = {**payload, "dry_run": True}
+    req = _request(payload)
+    if req.session_id:
+        _call(hk_session.store.get, req.session_id, user["username"], _is_admin(user))
+    try:
+        return {"ok": True, **hk_run.run(req, hk_session.store)}
+    except hk_run.RunHkError as exc:
+        raise HTTPException(status_code=exc.status, detail={"ok": False, "error": exc.message, "errors": exc.errors,
+                                                            "step": exc.step})
+
+
+@router.get("/web/hk/itinerary/{passport_no}")
+def hk_itinerary_pdf(request: Request, passport_no: str):
+    """The itinerary PDF made by the last /run-hk of this passport (resources/hongkong/output/)."""
+    _user(request)
+    if not passport_no.isalnum():
+        raise HTTPException(status_code=400, detail={"ok": False, "error": "Số hộ chiếu không hợp lệ"})
+    pdf = hk_run.OUTPUT_ROOT / passport_no.upper() / "lich_trinh.pdf"
+    if not pdf.is_file():
+        raise HTTPException(status_code=404, detail={"ok": False, "error": "Chưa có PDF lịch trình, bấm Xem trước"})
+    return Response(pdf.read_bytes(), media_type="application/pdf",
+                    headers={"Content-Disposition": f'inline; filename="lich_trinh_{passport_no.upper()}.pdf"'})
+
+
 @router.post("/run-hk")
 def run_hk(payload: dict[str, Any] = Body(...)):
     """Outside /web: the access guard asks for the shared X-Api-Key, as for /run.
     dry_run (default true) only checks and builds the form; dry_run=false saves the application on ImmD."""
-    try:
-        req = RunHkRequest.model_validate(payload)
-    except ValidationError as exc:
-        errors = [f"{'.'.join(str(p) for p in e['loc'])}: {e['msg']}" for e in exc.errors()]
-        raise HTTPException(status_code=400, detail={"ok": False, "error": "Body /run-hk không hợp lệ", "errors": errors})
+    req = _request(payload)
     try:
         return {"ok": True, **hk_run.run(req, hk_session.store)}
     except hk_run.RunHkError as exc:
