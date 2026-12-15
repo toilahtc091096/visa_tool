@@ -94,3 +94,38 @@ table.apps tr.done td { color: var(--muted); }
 table.apps td.acts { white-space: nowrap; }
 .bad { color: var(--bad); font-weight: 600; }
 .btn.mini { height: 26px; padding: 0 6px; font-size: 12px; }
+
+/* new case: folder + customer form (HK-F2) */
+.name-guide { margin: 0 0 10px; font-size: 13px; }
+.name-guide summary { cursor: pointer; color: var(--accent); }
+.name-guide table { margin: 6px 0; }
+.drop { border: 2px dashed var(--axis); border-radius: 10px; padding: 18px; text-align: center; cursor: pointer; margin-bottom: 8px; }
+.drop:hover, .drop:focus, .drop.over { border-color: var(--accent); outline: none; }
+.drop .sub { margin: 0; }
+.issue-list { list-style: none; margin: 4px 0; padding: 0; font-size: 13px; }
+.issue-list:empty { display: none; }
+.issue-list li::before { margin-right: 6px; }
+.issue-list li.error { color: var(--bad); }
+.issue-list li.error::before { content: "✕"; }
+.issue-list li.warn { color: #b26b00; }
+.issue-list li.warn::before { content: "!"; font-weight: 700; }
+.issue-list li.info { color: var(--text-2); }
+.issue-list li.info::before { content: "i"; font-style: italic; }
+table.hk-files td { vertical-align: top; }
+table.hk-files td small { color: var(--muted); font-size: 11px; }
+table.hk-files tr.bad-row td:first-child { color: var(--bad); font-weight: 600; }
+table.hk-files tr.src-skip td { color: var(--muted); }
+.hk-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px 14px; margin: 6px 0 8px; }
+.hk-form label { display: grid; gap: 4px; font-size: 13px; color: var(--text-2); font-weight: 600; }
+.hk-form label.check { display: flex; align-self: end; font-weight: 400; height: 36px; }
+.hk-form .wide, .hk-form .rows { grid-column: 1 / -1; }
+.hk-form input:not([type="checkbox"]), .hk-form select, .hk-form textarea {
+  height: 36px; padding: 0 10px; border: 1px solid var(--axis); border-radius: 7px; background: var(--surface); color: var(--text); font: inherit; font-weight: 400; }
+.hk-form textarea { height: auto; padding: 8px 10px; resize: vertical; }
+.hk-form .invalid { border-color: var(--bad); }
+.hk-form .rows:empty { display: none; }
+.hk-form .row { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; flex-wrap: wrap; }
+.hk-form .row .n { width: 18px; color: var(--muted); font-size: 12px; }
+.hk-form .row select, .hk-form .row input { flex: 1 1 180px; }
+.send-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
+table.hk-files td:nth-child(2), table.hk-files td:nth-child(4) { white-space: nowrap; }

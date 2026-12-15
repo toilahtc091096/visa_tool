@@ -26,6 +26,8 @@ web/
     guide-page.js       chỉ trang /web/huong-dan
     stats.js            chỉ trang /web/stats
     hk.js               chỉ trang /web/hk (css/hk.css)
+    hk_file_check.js    /web/hk: luật tên file + form hỏi khách HK (cũng chạy trong test Node, tests/hk_file_check_cases.js)
+    hk_new.js           /web/hk: thẻ "Hồ sơ mới" (thả thư mục + hỏi khách)
     app/*.js            trang /web, theo chức năng (xem bundles.json)
 ```
 

@@ -19,6 +19,64 @@
   <div id="msg" class="msg hidden" role="alert"></div>
 
   <section id="app" class="hidden">
+    <div class="card" id="newCard">
+      <h2>Hồ sơ mới: thả thư mục + hỏi khách</h2>
+      <p class="sub">Bỏ mọi file của <b>1 khách</b> vào <b>1 thư mục</b> (không thư mục con). Trang chỉ đọc tên và cỡ file để kiểm tra trước;
+        file có tiền tố đúng thì biết loại ngay, file chưa đặt tên thì AI (n8n) phân loại sau.</p>
+      <details class="name-guide">
+        <summary>Cách đặt tên file</summary>
+        <table>
+          <thead><tr><th>Bắt buộc đặt tên</th><th>File</th></tr></thead>
+          <tbody>
+            <tr><td><code>anh_the</code></td><td>Ảnh thẻ 4×6 nền trắng, đúng 1 file. JPEG; png/webp thì n8n tự đổi sang JPEG</td></tr>
+            <tr><td><code>chu_ky</code></td><td>Ảnh chữ ký của khách (jpg / png), đúng 1 file</td></tr>
+            <tr><td><code>cv_&lt;tên&gt;</code></td><td>Hộ chiếu người đi cùng, mỗi người 1 file</td></tr>
+            <tr><td><code>lich_trinh</code></td><td>Lịch trình tự làm (không bắt buộc; không có thì tool tự sinh)</td></tr>
+          </tbody>
+        </table>
+        <p class="sub">AI tự phân loại (đặt tên thì nhanh và chắc hơn): <code>passport</code>, <code>cccd_truoc</code>, <code>cccd_sau</code> (hoặc <code>cccd</code> 2 mặt),
+          chứng minh công việc (<code>hdld</code>, <code>xn_cong_viec</code>, <code>gpkd</code>, <code>qd_huu</code>, <code>the_hs_sv</code>, <code>luong</code>…),
+          tài chính (<code>so_tiet_kiem</code>, <code>xn_so_du</code>), <code>ve</code>, <code>dat_phong</code>, <code>visa_cu</code>, <code>dau_xnc</code>,
+          <code>ket_hon</code>, <code>khai_sinh</code>, <code>khac</code>. Sau tiền tố thêm gì cũng được: <code>ve_khu_hoi.pdf</code>, <code>cv_tran_thi_b.jpg</code>.
+          ImmD nhận jpg, png, pdf, gif, tif; mỗi file ≤ 5MB.</p>
+      </details>
+      <div id="hkDrop" class="drop" tabindex="0" role="button" aria-label="Chọn thư mục hồ sơ">
+        <input id="hkDir" type="file" webkitdirectory multiple hidden>
+        <b>Kéo thả thư mục hồ sơ vào đây</b> hoặc bấm để chọn
+        <span id="hkDirInfo" class="sub"></span>
+      </div>
+      <ul id="hkFolderIssues" class="issue-list"></ul>
+      <div id="hkFiles"></div>
+
+      <h3>Hỏi khách</h3>
+      <form id="hkForm" class="hk-form" autocomplete="off" novalidate>
+        <label>Số điện thoại<input name="phone" inputmode="tel" placeholder="0912 345 678"></label>
+        <label>Email khách<input name="email" type="email" placeholder="khach@example.com"></label>
+        <label>Nhóm khách<select name="customer_group"></select></label>
+        <label>Hôn nhân<select name="marital"></select></label>
+        <label>Ngày đến HK<input name="entry_date" type="date"></label>
+        <label>Số ngày ở<input name="days" type="number" min="1" max="99" value="5"></label>
+        <label>Số lần nhập cảnh<select name="journeys"></select></label>
+        <label class="check"><input name="tour" type="checkbox"> Đi tour</label>
+        <label>Số người đi cùng<select name="companions_n"></select></label>
+        <div id="hkCompanions" class="rows"></div>
+        <label>Số lần đã vào HK<select name="previous_hk_n"></select></label>
+        <div id="hkPrevHk" class="rows"></div>
+        <label>Số nước đã đi (36 tháng)<select name="previous_visits_n"></select></label>
+        <div id="hkPrevVisits" class="rows"></div>
+        <p class="sub wide">Nước đã đi: để 0 nếu muốn AI gợi ý từ <code>visa_cu</code> / <code>dau_xnc</code> (bước sau).</p>
+        <label class="wide">Lịch trình (không bắt buộc, ≤ 300 ký tự; trống thì tool tự sinh)
+          <textarea name="itinerary" rows="2" maxlength="300"></textarea></label>
+      </form>
+      <datalist id="hkRelations"></datalist>
+      <ul id="hkFormIssues" class="issue-list"></ul>
+      <div class="send-row">
+        <button id="btnHkSend" class="btn primary" type="button" disabled title="Bước HK-F3 (n8n) chưa làm">Gửi phân loại (n8n)</button>
+        <span id="hkReady" class="sub"></span>
+      </div>
+      <details><summary class="sub">Dữ liệu sẽ gửi n8n</summary><pre id="hkDraft" class="code"></pre></details>
+    </div>
+
     <div class="card">
       <h2>Mở phiên khai ImmD</h2>
       <p class="sub">Server lấy phiên trên trang ImmD và hiện ảnh captcha. Bạn gõ mã, server mở hồ sơ khai (đơn ID 1003A).
@@ -103,6 +161,8 @@
     </div>
   </section>
 </main>
+<script src="/web/js/hk_file_check.js"></script>
 <script src="/web/js/hk.js"></script>
+<script src="/web/js/hk_new.js"></script>
 </body>
 </html>

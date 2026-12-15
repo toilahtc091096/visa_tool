@@ -8,10 +8,13 @@
 > 15/12: xong HK-A1, HK-A2, HK-C2a, HK-C3a, HK-B1, HK-B2, HK-B3, HK-C1, HK-C2b. Người dùng đã mở phiên thật trên `/web/hk` → có TRN.
 > `/run-hk` chạy được với hồ sơ mẫu ở chế độ dry run (mục 9.5), tự tạo PDF lịch trình và ghi `hk_applications` khi chạy thật.
 > Gọi bằng curl (chưa cần nút trên web), chưa thử R2. `/web/hk` có bảng **Xem trước hồ sơ** (HK-C3b một phần).
-> **Đang dừng ở (15/12):** xong **HK-C3c** (danh sách hồ sơ đã lưu trên `/web/hk`, mục 9.4), chờ người dùng thử trên server có DB.
-> Việc tiếp: **HK-C4** (server tự `retrieveApp` để đối chiếu, mục 6.7, cần HAR bước Retrieve), rồi HK-E1 (chạy thật 1 hồ sơ khách thật), rồi n8n (HK-D*).
+> 15/12: xong **HK-C3c**. Người dùng chạy thật `/run-hk` với hồ sơ mẫu → ImmD lưu đúng (`ref_no` có, mở lại trên ImmD khớp).
+> **Đang dừng ở (15/12):** người dùng chốt luồng: thả thư mục lên web → phân loại + đọc → đẩy R2 → dựng curl → báo thiếu, chia thành **HK-F1…F5** (mục 10).
+> **HK-F1** (bộ file ban đầu, **mục 3.1**) đã duyệt: ảnh thẻ không JPEG thì n8n tự đổi; AI chạy ở n8n, mỗi loại giấy một WF.
+> **HK-F2** xong 15/12 (thẻ "Hồ sơ mới" trên `/web/hk`, mục 9.4), chờ người dùng thử. Việc tiếp: **HK-F3** (n8n; cần người dùng export bản mới nhất các WF TQ liên quan vào `n8n-flow/workflows/`).
+> **Lỗi đang mở (15/12):** mở lại đơn `/run-hk` trên ImmD, bấm Edit → ô "Number of travel companions" trống, báo E-2930 (mục 6.7). HK-C4 vẫn chờ HAR bước Retrieve.
 > Chờ người dùng bảo code.
-> HAR cũ (`hk_step1_form.har`, `hk_session_captcha.har`) **không còn trong `resources/`** (kiểm tra 15/12); HK-A1 đã trích xong nên không cần lại.
+> HAR khai tay (Step 1 tới saveCase) nằm ở `resources/hongkong/webapp.es2.immd.gov.hk.har`, HAR mở phiên (có đủ JS) ở `2_webapp.es2.immd.gov.hk.har` (gitignore). Chưa có HAR bước Retrieve.
 > HK-C4 cần HAR mới đặt vào `resources/hongkong/` (gitignore).
 >
 > File HAR (`*.har`) và ghi chú có dữ liệu khách **không commit** (`.gitignore` đã chặn). Dữ liệu mẫu trong file này là **bịa**.
@@ -75,6 +78,49 @@ Loại file → mục tải lên ImmD (`fileType`):
 | `visa_cu`, `dau_xnc` của chuyến thứ n | `VISIT_DOC_PROOF_<n>` |
 | `ve` | `TRANSPORT_ARRANGE` |
 | `dat_phong`, lịch trình, CCCD, `ket_hon`, `khai_sinh`, `khac` | `OTHER` (tối đa 5) |
+
+### 3.1 Bộ file ban đầu: file nào đặt tên, file nào AI tự phân loại (người dùng duyệt 15/12)
+
+Nhân viên bỏ mọi file của **1 khách** vào **1 thư mục phẳng** (không thư mục con) rồi thả lên `/web/hk`.
+**Tiền tố** = phần đầu tên file, không phân biệt hoa thường; có thể thêm `_1`, `_2` hoặc chữ tuỳ ý phía sau
+(`anh_the.jpg`, `cv_tran_thi_b.jpg`, `ve_khu_hoi.pdf`). File có tiền tố đúng thì **không qua AI phân loại**, chỉ qua AI đọc thông tin
+(nếu loại đó cần đọc). File không có tiền tố thì AI phân loại.
+
+**A. Bắt buộc đặt tên** (AI không phân biệt chắc được, hoặc file không phải giấy tờ)
+
+| Tiền tố | File | Định dạng | Vì sao phải đặt tên |
+|---|---|---|---|
+| `anh_the` | Ảnh thẻ 4×6 nền trắng (avatar trên ImmD, mục `PHOTO`) | **JPEG** (`.jpg` / `.jpeg`), đúng 1 file | Ảnh chân dung dễ lẫn với ảnh trang hộ chiếu. ImmD chỉ nhận JPEG. File không phải JPEG thì **luồng n8n tự đổi sang JPEG** (chốt 15/12); server cắt về 1200×1600 |
+| `chu_ky` | Ảnh chữ ký của khách | jpg / png, đúng 1 file | Không phải giấy tờ, không tải lên mục nào; server chỉnh về PNG 500×300 đưa vào `signature` |
+| `cv_<tên>` | Hộ chiếu **người đi cùng** (mỗi người 1 file) | jpg / png / pdf | AI không biết hộ chiếu nào là của khách chính. Hộ chiếu không có tiền tố = khách chính (chỉ được 1) |
+| `lich_trinh` | Lịch trình nhân viên tự làm (không bắt buộc) | pdf | Có file này thì server **không tự sinh** lịch trình. Để AI đoán nhầm thì mất lịch trình tự sinh |
+
+**B. AI tự phân loại** (đặt tiền tố thì nhanh và chắc hơn, nhưng không bắt buộc)
+
+| Tiền tố gợi ý | Loại (`kind`) | AI đọc gì (mục 5.1) | Bắt buộc có? |
+|---|---|---|---|
+| `passport` | Hộ chiếu khách chính, trang 2+3 | họ tên, giới tính, ngày sinh, nơi sinh, số, ngày cấp / hết hạn, nơi cấp | **Có** |
+| `cccd_truoc`, `cccd_sau` (hoặc `cccd` = 2 mặt trong 1 file) | Căn cước | mặt sau: địa chỉ thường trú → 3 dòng tiếng Anh | **Có** (cả 2 mặt) |
+| `hdld`, `qd_bo_nhiem`, `xn_cong_viec`, `gpkd`, `qd_huu`, `the_huu`, `so_luong_huu`, `the_hs_sv`, `xn_dang_hoc`, `xn_nhan_than`, `so_yeu_ly_lich`, `luong` | Chứng minh công việc | nghề, nơi làm, địa chỉ nơi làm, lương | **Có** ≥ 1 file đúng nhóm khách |
+| `so_tiet_kiem`, `xn_so_du` | Chứng minh tài chính | tổng số dư VND | **Có** ≥ 1 file |
+| `ve` | Vé / giữ chỗ máy bay (file thật) | số hiệu + ngày giờ chuyến đến / về HKG | **Có** |
+| `dat_phong` | Xác nhận đặt phòng (file thật) | tên + địa chỉ khách sạn, ngày nhận / trả | **Có** |
+| `visa_cu`, `dau_xnc` | Visa cũ, dấu xuất nhập cảnh | nước + ngày nhập cảnh (tối đa 3 chuyến trong 36 tháng) | Không |
+| `ket_hon`, `khai_sinh` | Đăng ký kết hôn, khai sinh | — | Khi đi cùng vợ/chồng, bố mẹ / anh chị em |
+| `khac` | Cà vẹt, sổ đỏ, giấy khác | — | Không. AI không xếp được loại nào thì cũng vào đây |
+
+**C. Kiểm tra ngay trên trình duyệt khi thả thư mục** (trước khi gửi, không tốn AI):
+- Định dạng ImmD nhận: jpg, jpeg, png, pdf, gif, tif; mỗi file ≤ **5MB**. Khác thì báo lỗi theo tên file.
+- Có đúng 1 `anh_the` (không phải JPEG thì chỉ ghi chú "n8n sẽ đổi sang JPEG"); có đúng 1 `chu_ky`; không có 2 hộ chiếu khách chính đặt tên `passport`.
+- Số file `cv_*` khớp số người đi cùng khai trên form.
+
+**D. Sau khi phân loại**, server đổi tên file theo loại (`passport.jpg`, `cccd_sau.jpg`, `xn_so_du_1.pdf`, `visa_cu_1.jpg`…) rồi mới đẩy lên R2,
+để body `/run-hk` và curl đọc được ngay file nào là gì. Thư mục mẫu `resources/hongkong/mock_case/` đổi theo bảng này (ảnh thẻ thành `anh_the.jpg`).
+
+**Luồng người dùng chốt (15/12):** thả thư mục lên web → phân loại file + AI đọc thông tin → đẩy R2 (tên đã chuẩn hoá) →
+dựng body `/run-hk` + curl từ thông tin đọc được + form hỏi khách → báo thiếu (giấy tờ theo mục 3, ô trống bắt buộc của form ImmD).
+Khác mục 2 ở chỗ **phân loại trước, đẩy R2 sau**.
+**AI chạy ở n8n** như luồng TQ (chốt 15/12): workflow phân loại riêng, rồi **mỗi loại giấy một workflow đọc** (giống WF-04 → WF-04B…H của TQ).
 
 ## 4. Form hỏi khách trên `/web/hk`
 
@@ -281,6 +327,12 @@ ImmD đổi giao diện (đổi tên `main.*.js` hoặc `appVer`) thì bắt HAR
   header nào cần, và mã nào dùng cho các bước sau.
 - Lưu lại trên ImmD (Save and Exit lần nữa) thì dùng mã của **lần lưu cuối** (ImmD: "provided to you after the last Save and Exit"),
   khả năng là mã mới → `ref_no` trong DB thành cũ: sửa bằng nút **Sửa mã** trên `/web/hk` (HK-C3c), hạn lưu tính lại hôm nay + 14 ngày.
+- **Lỗi E-2930 khi Edit đơn mở lại (15/12):** đơn `/run-hk` (0 người đi cùng) mở lại, bấm Edit → "Number of travel companions"
+  hiện "-Please Select-" và báo E-2930. Đã so: `form1003A` của `/run-hk` **trùng khoá và kiểu** với lần khai tay trong HAR
+  (`selectedvalueCompansion` = `"0"` ở drawFormA/signingFormA, `0` ở saveCase, như HAR). JS ImmD: ô lấy `visitorForm.selectedvalueCompansion`,
+  null thì về -1 → E-2930 (`showCompansion('0')`). Nghĩa là dữ liệu ImmD trả khi Retrieve **thiếu giá trị này** khi bằng 0, nghi do phía ImmD.
+  Kiểm tra: mở lại đơn khai tay `241104226` (cũng 0 người đi cùng, hạn 29/12); cũng lỗi thì là ImmD, nhân viên chọn lại 0 khi Edit.
+  Muốn chắc: HAR bước Retrieve (HK-C4) cho thấy ImmD trả gì.
 
 ## 7. JSON hồ sơ HK (n8n → server)
 
@@ -447,6 +499,12 @@ cảnh báo + số ô trống bắt buộc; lịch trình theo ngày + nút mở
 khoá trường ImmD; ô trống bắt buộc tô đỏ. Cuối trang: lệnh curl chạy thật với body đã thêm `session_id` + `dry_run:false` (nút Chép lệnh).
 Chạy thật vẫn bằng curl. `resources/hongkong/mock_case/curl.txt` chú thích từng phần lệnh, body và mã lỗi.
 
+**Hồ sơ mới (HK-F2, 15/12):** thẻ đầu trang. Thả / chọn thư mục → bảng file (Loại, Nguồn: Theo tên / Chờ AI / Bỏ qua, Ghi chú)
+theo luật mục 3.1 C; form hỏi khách mục 4 (người đi cùng: chọn file `cv_*` + quan hệ; số người tự gợi ý theo số file `cv_*`).
+Lỗi tô đỏ; "Dữ liệu sẽ gửi n8n" hiện JSON nháp `{folder, files[{name, bytes, kind, by}], applicant, job, trip}` (khoá như mục 7).
+Nút "Gửi phân loại (n8n)" còn tắt, mở ở HK-F3. Luật ở `web/js/hk_file_check.js` (`HkFileCheck.checkFolder` / `checkForm`), giao diện `web/js/hk_new.js`.
+Chưa có: lưu nháp form khi tải lại trang.
+
 **Hồ sơ đã lưu trên ImmD (HK-C3c, 15/12):** thẻ trên `/web/hk`, đọc `GET /web/hk/applications?q=` (mới nhất trước, tối đa 300;
 tìm theo hộ chiếu / tên / `ref_no` / email / người chạy). Mọi nhân viên thấy hết (để người khác tiếp hồ sơ); chỉ người chạy hoặc admin được sửa.
 Mỗi dòng: tên + hộ chiếu + email; `ref_no` và ngày sinh, mỗi cái có nút Chép (đủ để bấm Retrieve trên ImmD);
@@ -477,9 +535,14 @@ tiến độ, kết quả `refNo` + hạn, và danh sách hồ sơ HK.
 | HK-C3b | Trang `/web/hk` phần còn lại (mục 9.4): thả thư mục, form hỏi khách, kết quả n8n, chạy `/run-hk`, `refNo`, danh sách hồ sơ HK | C2b, D3 | Chạy tay trên máy dev | **Một phần** 15/12: bảng xem trước (`hk/preview.py`, `POST /web/hk/preview`) + lệnh curl chạy thật; còn thả thư mục, form hỏi khách, nút chạy, danh sách hồ sơ |
 | HK-C3c | `/web/hk`: danh sách hồ sơ đã lưu (`GET /web/hk/applications`, CRUD `list_applications` có sẵn): tên, hộ chiếu, `ref_no`, ngày sinh, hạn lưu (còn N ngày, sắp hết tô đỏ), người chạy, trạng thái, lỗi; nút Chép `ref_no` / ngày sinh; sửa `ref_no` khi lưu lại trên ImmD; đánh dấu Đã nộp (`submitted`) | C1 | Test endpoint + `node --check`; người dùng thử | **Xong** 15/12 (`tests/test_hk_web.py`; chờ người dùng thử trên server có DB) |
 | HK-C4 | Server tự mở lại đơn: từ phiên đã qua captcha gọi `retrieveApp` (`ref_no` + ngày sinh) → bảng "đang lưu trên ImmD" như bảng xem trước, để đối chiếu | C2a, C3c | Cần người dùng ghi HAR bước "Retrieve Saved Application" (mục 6.7) | Chưa làm (đề xuất, chờ HAR) |
-| HK-D1 | n8n WF-HK-01: phân loại + đọc (mục 5.1) | — | Chạy với 2 thư mục mẫu | Chưa làm |
-| HK-D2 | n8n WF-HK-02: luật đủ/thiếu (mục 3) | D1 | Thiếu CCCD / CMTC < 50tr báo đúng | Chưa làm |
-| HK-D3 | n8n WF-HK-00 + WF-HK-03, server nhận JSON theo job | D2, C1 | Job từ `/web/hk` ra JSON lưu ở server | Chưa làm |
+| **HK-F1** | Chốt bộ file ban đầu: tiền tố bắt buộc / AI tự phân loại / kiểm tra trên trình duyệt / đổi tên sau phân loại (mục 3.1) | — | Người dùng duyệt mục 3.1 | **Xong** 15/12 (đã duyệt) |
+| HK-F2 | `/web/hk` thả thư mục: đọc tên file theo mục 3.1, kiểm tra C (định dạng, ≤ 5MB, 1 `anh_the` JPEG, 1 `chu_ky`, số `cv_*`), bảng "file → loại (tiền tố / chờ AI)" + form hỏi khách (mục 4). Chưa gửi đi đâu | F1 | Test + `node --check`; người dùng thả thư mục mẫu | **Xong** 15/12 (`web/js/hk_file_check.js` + `hk_new.js`, `tests/hk_file_check_cases.js` 15/15; chờ người dùng thử) |
+| HK-F3 | Phân loại + đọc thông tin bằng AI ở **n8n** (chốt 15/12): WF phân loại + mỗi loại giấy một WF đọc (hộ chiếu, CCCD, CMCV, CMTC, vé, phòng, visa cũ), câu lệnh mục 5.1; đổi ảnh thẻ sang JPEG. Làm theo quy ước n8n (`docs/n8n-improvement-tracker.md` mục 0) | F2 | Thư mục mẫu ra đúng loại + đúng thông tin | Chưa làm |
+| HK-F4 | Đổi tên theo loại → đẩy R2 (`hk/<SỐ HỘ CHIẾU>_<giờ>/`) → dựng body `/run-hk` (`case` mục 7, `r2_folder`) từ thông tin AI + form hỏi khách → hiện bảng Xem trước + curl | F3, C3b | Body dry run qua; bảng xem trước đủ ô | Chưa làm |
+| HK-F5 | Báo thiếu: luật mục 3 (thiếu giấy, CMTC < 50tr…) + ô bắt buộc trống của form ImmD + cảnh báo mục 7, trên web (và Telegram nếu dùng n8n). Nút "Chạy thật" thay cho curl | F4 | Thiếu CCCD / thiếu vé báo đúng tên giấy | Chưa làm |
+| HK-D1 | n8n WF-HK-01: phân loại + đọc (mục 5.1) | — | Chạy với 2 thư mục mẫu | Chưa làm (gộp vào HK-F3 nếu chọn n8n) |
+| HK-D2 | n8n WF-HK-02: luật đủ/thiếu (mục 3) | D1 | Thiếu CCCD / CMTC < 50tr báo đúng | Chưa làm (gộp vào HK-F5) |
+| HK-D3 | n8n WF-HK-00 + WF-HK-03, server nhận JSON theo job | D2, C1 | Job từ `/web/hk` ra JSON lưu ở server | Chưa làm (gộp vào HK-F3/F4 nếu chọn n8n) |
 | HK-E1 | Chạy thật 1 hồ sơ từ đầu đến `refNo`, mở trên ImmD để đối chiếu | C3, D3 | Mọi trường trên ImmD đúng; nhân viên Submit được | Chưa làm |
 | HK-E2 | `docs/hk_dat_ve_phong.md`: hướng dẫn đặt giữ chỗ vé + phòng thật từng bước | — | Người dùng duyệt | Chưa làm |
 | HK-E3 | Cập nhật `HUONGDAN.md` / README (cách dùng `/web/hk`), triển khai lên 3 instance | E1 | | Chưa làm |
@@ -498,3 +561,6 @@ tiến độ, kết quả `refNo` + hạn, và danh sách hồ sơ HK.
 | 2026-12-15 | HK-C3b một phần: `hk/preview.py` + `POST /web/hk/preview` + `GET /web/hk/itinerary/{hộ chiếu}`; `/web/hk` có thẻ "Xem trước hồ sơ" (6 bảng theo form ImmD, ô trống tô đỏ, file → mục ImmD, lịch trình + PDF, lệnh curl chạy thật). `curl.txt` viết lại có chú thích. Dry run trả thêm `preview`. Test HK 53/53 |
 | 2026-12-15 | Phân tích cách mở lại đơn đã lưu chưa Submit (mục 6.7): `ref_no` + ngày sinh → "Retrieve Saved Application" (API `pnv/visit/retrieveApp`). Thêm HK-C3c (danh sách hồ sơ đã lưu) và HK-C4 (server tự retrieve, chờ HAR). Dừng ở đây, chờ người dùng chọn |
 | 2026-12-15 | HK-C3c xong: thẻ "Hồ sơ đã lưu trên ImmD" trên `/web/hk` (tìm, Chép `ref_no` / ngày sinh, còn N ngày tô đỏ ≤ 3, Sửa mã, Đã nộp), `GET /web/hk/applications`, `POST /web/hk/applications/{id}`, CRUD `update_application`. Test HK 56/56, `node --check` OK. Máy dev không có DB nên chưa xem trang với dữ liệu thật. HAR cũ không còn trong `resources/` |
+| 2026-12-15 | Chạy thật `/run-hk` với hồ sơ mẫu: ImmD lưu, `ref_no` + `db_id` 1, người dùng mở lại trên ImmD thấy đúng (đơn bịa, không Submit, để tự hết hạn 29/12). Người dùng chốt luồng web → phân loại → R2 → curl → báo thiếu; chia HK-F1…F5. Viết mục 3.1 (bộ file ban đầu), chờ duyệt |
+| 2026-12-15 | Duyệt mục 3.1: ảnh thẻ không JPEG thì n8n tự đổi; AI ở n8n, mỗi loại giấy một WF. Người dùng báo E-2930 (số người đi cùng trống khi Edit đơn mở lại): body `/run-hk` trùng HAR khai tay, nghi ImmD không trả giá trị 0 khi Retrieve; chờ thử đơn khai tay `241104226` (mục 6.7) |
+| 2026-12-15 | 2 HAR trong `resources/hongkong/` là HAR thực tế (người dùng đổi tên). HK-F2 xong: thẻ "Hồ sơ mới" trên `/web/hk` (thả thư mục, bảng file theo tiền tố / chờ AI, kiểm tra định dạng, ≤ 5MB, 1 `anh_the`, 1 `chu_ky`, số `cv_*`, mục Other ≤ 5; form hỏi khách). `web/js/hk_file_check.js` + `hk_new.js`, test Node 15/15, chụp trang headless OK |
