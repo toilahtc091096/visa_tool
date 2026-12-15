@@ -1,0 +1,80 @@
+"""/web/hk: Hong Kong page and its ImmD session endpoints (docs/hk_spec.md section 9).
+
+Under /web, so the access guard lets it through; every endpoint checks the user's own key
+(X-Api-Key of the /web login), like the other /web endpoints.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+from fastapi import APIRouter, Body, HTTPException, Request
+from fastapi.responses import HTMLResponse
+
+from database.crud.web_user import get_web_user_by_api_key
+from hk import session as hk_session
+
+router = APIRouter()
+_PAGE = Path(__file__).resolve().parent.parent / "web" / "hk.html"
+
+
+def _user(request: Request) -> dict[str, Any]:
+    user = get_web_user_by_api_key(request.headers.get("x-api-key", ""))
+    if not user:
+        raise HTTPException(status_code=401, detail={"ok": False, "error": "Phiên đăng nhập không hợp lệ, hãy đăng nhập lại ở /web"})
+    return user
+
+
+def _is_admin(user: dict) -> bool:
+    return user.get("staff_code") == "ADMIN"
+
+
+def _call(fn, *args):
+    try:
+        return fn(*args)
+    except hk_session.HkSessionError as exc:
+        raise HTTPException(status_code=exc.status, detail={"ok": False, "error": exc.message})
+
+
+@router.get("/web/hk")
+def hk_page():
+    return HTMLResponse(_PAGE.read_text(encoding="utf-8"))
+
+
+@router.get("/web/hk/sessions")
+def hk_sessions(request: Request):
+    user = _user(request)
+    return {"ok": True, "user": user["username"], "sessions": hk_session.store.list_for(user["username"], _is_admin(user))}
+
+
+@router.post("/web/hk/session/start")
+def hk_session_start(request: Request):
+    user = _user(request)
+    return {"ok": True, **_call(hk_session.store.start, user["username"])}
+
+
+@router.get("/web/hk/session/{session_id}")
+def hk_session_status(request: Request, session_id: str):
+    user = _user(request)
+    s = _call(hk_session.store.get, session_id, user["username"], _is_admin(user))
+    return {"ok": True, **s.public()}
+
+
+@router.post("/web/hk/session/{session_id}/captcha/refresh")
+def hk_captcha_refresh(request: Request, session_id: str):
+    user = _user(request)
+    return {"ok": True, **_call(hk_session.store.refresh_captcha, session_id, user["username"])}
+
+
+@router.post("/web/hk/session/{session_id}/captcha")
+def hk_captcha_submit(request: Request, session_id: str, payload: dict[str, Any] = Body(...)):
+    user = _user(request)
+    result = _call(hk_session.store.submit_captcha, session_id, user["username"], str(payload.get("code", "")))
+    return {"ok": True, **result}
+
+
+@router.post("/web/hk/session/{session_id}/close")
+def hk_session_close(request: Request, session_id: str):
+    user = _user(request)
+    _call(hk_session.store.close, session_id, user["username"], _is_admin(user))
+    return {"ok": True}

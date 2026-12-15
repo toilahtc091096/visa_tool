@@ -1,0 +1,61 @@
+/* /web/hk — Hong Kong page. Same palette as stats.css (light / dark via theme.js). */
+:root {
+  color-scheme: light;
+  --page: #f9f9f7; --surface: #fcfcfb; --text: #0b0b0b; --text-2: #52514e; --muted: #898781;
+  --grid: #e1e0d9; --axis: #c3c2b7; --ring: rgba(11,11,11,0.10);
+  --good: #006300; --bad: #d03b3b; --accent: #2a78d6;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    color-scheme: dark;
+    --page: #0d0d0d; --surface: #1a1a19; --text: #f0efec; --text-2: #c3c2b7; --muted: #898781;
+    --grid: #2c2c2a; --axis: #383835; --ring: rgba(255,255,255,0.10);
+    --good: #0ca30c; --bad: #e66767; --accent: #3987e5;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0d0d0d; --surface: #1a1a19; --text: #f0efec; --text-2: #c3c2b7; --muted: #898781;
+  --grid: #2c2c2a; --axis: #383835; --ring: rgba(255,255,255,0.10);
+  --good: #0ca30c; --bad: #e66767; --accent: #3987e5;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--text); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 760px; margin: 0 auto; padding: 24px 16px 56px; }
+header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+h1 { font-size: 24px; margin: 0; }
+.brand { display: flex; align-items: center; gap: 12px; text-decoration: none; color: inherit; }
+.brand img { width: 34px; height: 34px; flex: none; display: block; }
+a { color: var(--accent); }
+.hint { color: var(--text-2); font-size: 13px; }
+.hidden { display: none !important; }
+
+.msg { padding: 12px 14px; border-radius: 10px; background: var(--surface); border: 1px solid var(--ring); margin-bottom: 14px; }
+.card { background: var(--surface); border: 1px solid var(--ring); border-radius: 12px; padding: 16px 18px; margin-bottom: 16px; }
+.card h2 { font-size: 16px; margin: 0 0 6px; }
+.card .sub, .sub { font-size: 13px; color: var(--text-2); margin: 0 0 12px; }
+.good { color: var(--good); }
+.err { color: var(--bad); font-size: 14px; margin-top: 10px; }
+
+.btn { height: 38px; padding: 0 14px; border: 1px solid var(--axis); border-radius: 7px; background: var(--surface);
+       color: var(--text); font: inherit; cursor: pointer; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.btn.ghost { border-color: transparent; color: var(--accent); }
+.btn:disabled { opacity: .55; cursor: progress; }
+
+.captcha-row { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.captcha-row img { border: 1px solid var(--axis); border-radius: 6px; background: #fff; min-width: 200px; min-height: 50px; }
+.captcha-form { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.captcha-form label { font-size: 13px; color: var(--text-2); font-weight: 600; }
+.captcha-form input { width: 140px; height: 38px; padding: 0 10px; border: 1px solid var(--axis); border-radius: 7px;
+                      background: var(--surface); color: var(--text); font: 18px/1 ui-monospace, Consolas, monospace;
+                      letter-spacing: 3px; text-transform: uppercase; }
+.captcha-form input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 6px 0 12px; }
+.kv dt { color: var(--text-2); font-size: 13px; }
+.kv dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--grid); }
+th { font-size: 12px; color: var(--text-2); font-weight: 600; }

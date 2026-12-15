@@ -12,6 +12,7 @@ web/
   index.html            markup trang /web (form, tab, popup)
   stats.html            markup trang /web/stats
   guide.html            markup trang /web/huong-dan (server thay __HOUSES__)
+  hk.html               markup trang /web/hk (visa Hồng Kông; route ở hk/web_routes.py, xem docs/hk_spec.md)
   bundles.json          thứ tự ghép js/app.js và css/app.css
   css/
     guide.css           hướng dẫn file (popup + trang riêng)
@@ -24,6 +25,7 @@ web/
     file_check.js       kiểm tra thư mục trước khi tải lên (cũng chạy trong test Node)
     guide-page.js       chỉ trang /web/huong-dan
     stats.js            chỉ trang /web/stats
+    hk.js               chỉ trang /web/hk (css/hk.css)
     app/*.js            trang /web, theo chức năng (xem bundles.json)
 ```
 

@@ -47,6 +47,7 @@ from utils.app_logging import log_event
 from utils.access_guard import GuardConfig, decide
 from database.crud import web_user as web_users_db
 from database.crud.web_user import authenticate_web_user, get_web_user_by_api_key
+from hk.web_routes import router as hk_web_router
 from services.web_portal import FormError as WebFormError
 from services.web_portal import build_start_payload, start_case
 from services.web_portal import curl_overrides as web_curl_overrides
@@ -197,6 +198,8 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(lifespan=lifespan)
+# Hong Kong visa: own package and routes, apart from the China flow (docs/hk_spec.md).
+app.include_router(hk_web_router)
 
 
 @app.middleware("http")

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Visa Hồng Kông</title>
+<link rel="icon" href="/web/brand/favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="/web/brand/favicon.svg">
+<meta name="theme-color" content="#102A43">
+<link rel="stylesheet" href="/web/css/hk.css" />
+<script src="/web/js/theme.js"></script>
+</head>
+<body>
+<main id="root">
+  <header>
+    <a class="brand" href="/web" aria-label="Về trang khai hồ sơ"><img src="/web/brand/favicon.svg" alt=""><h1>Visa Hồng Kông</h1></a>
+    <span class="hint"><span id="who"></span> · <a href="/web">← Về trang khai hồ sơ</a></span>
+  </header>
+  <div id="msg" class="msg hidden" role="alert"></div>
+
+  <section id="app" class="hidden">
+    <div class="card">
+      <h2>Mở phiên khai ImmD</h2>
+      <p class="sub">Server lấy phiên trên trang ImmD và hiện ảnh captcha. Bạn gõ mã, server mở hồ sơ khai (đơn ID 1003A).
+        Phiên tự giữ khi đang dùng; bỏ không 30 phút thì tự đóng.</p>
+      <button id="btnStart" class="btn primary" type="button">Bắt đầu khai</button>
+    </div>
+
+    <div id="captchaCard" class="card hidden">
+      <h2>Gõ mã captcha</h2>
+      <div class="captcha-row">
+        <img id="captchaImg" alt="Ảnh captcha ImmD" width="200" height="50">
+        <button id="btnReload" class="btn ghost" type="button" title="Lấy ảnh khác">↻ Đổi ảnh</button>
+      </div>
+      <form id="captchaForm" class="captcha-form" autocomplete="off">
+        <label for="captchaCode">Mã trong ảnh</label>
+        <input id="captchaCode" maxlength="8" spellcheck="false" autocapitalize="characters" required>
+        <button id="btnSubmit" class="btn primary" type="submit">Xác nhận</button>
+        <button id="btnCancel" class="btn ghost" type="button">Huỷ phiên</button>
+      </form>
+      <div id="captchaErr" class="err hidden" role="alert"></div>
+    </div>
+
+    <div id="readyCard" class="card hidden">
+      <h2 class="good">✓ Đã mở phiên khai</h2>
+      <dl class="kv">
+        <dt>Số hồ sơ tạm (TRN)</dt><dd id="readyTrn"></dd>
+        <dt>Phiên tự đóng sau</dt><dd id="readyExpire"></dd>
+      </dl>
+      <p class="sub">Bước tiếp theo (chưa làm): chọn hồ sơ đã đọc từ n8n và điền form tới khi lưu (ra số tham chiếu).</p>
+      <button id="btnClose" class="btn ghost" type="button">Đóng phiên</button>
+    </div>
+
+    <div class="card">
+      <h2>Phiên đang mở</h2>
+      <div id="sessions" class="sub">Chưa có phiên nào.</div>
+    </div>
+  </section>
+</main>
+<script src="/web/js/hk.js"></script>
+</body>
+</html>

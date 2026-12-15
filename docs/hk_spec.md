@@ -1,208 +1,417 @@
-# Visa Hồng Kông (visit) — đặc tả luồng tự động
+# Visa Hồng Kông (visit, đơn ID 1003A): đặc tả + kế hoạch làm
 
-> **Đọc trước khi làm tiếp (ghi 29/11/2026).** Trạng thái: HK2 (file này) — người dùng đã góp ý, **chưa code gì**.
-> Góp ý đã ghi vào file: (1) `hk_ve`, `hk_cho` không có file ban đầu → tool tự tạo như vé + khách sạn L30 TQ (mục 2b);
-> (2) HK3 là **trang / link riêng**, không chung luồng TQ (mục 6). Người dùng dặn: dừng ở đây, hôm sau đọc file này + `update.md` (mục HK) rồi làm tiếp.
-> Việc kế tiếp: hỏi người dùng còn chỗ nào trong đặc tả cần sửa (tên khoá `hk_thongtin.txt`, mẫu DOCX vé / khách sạn HK,
-> danh sách khách sạn HK) → duyệt → làm **HK3**. HK6 vẫn chờ `hk_khai_2_popup.html`.
-> Liên quan: hồ sơ thật đầu tiên (số tạm, hạn 13/12/2026, **còn lỗi tên ở ô Alias** phải sửa trước Submit) — ghi ở
-> `huongdan-hongkong.md` mục 6.4 (file gitignore, có dữ liệu khách).
+## 0. Bàn giao: đọc mục này trước khi làm tiếp
 
-Phạm vi: từ lúc nhận thư mục hồ sơ → phân loại file → n8n đọc thông tin → JSON hồ sơ HK → userscript điền **form 1 (Step 1)** trên popup ImmD đến trước nút **Sign**.
-Nhân viên làm: captcha, vẽ chữ ký (Sign), Save and Continue, xem lại Step 2, Submit. Email khai = **email admin**.
-Nguồn: HAR khai thật 29/11/2026 (`update.md` → HK1). Dữ liệu mẫu trong file này là **bịa**.
+> **Cập nhật 15/12/2026.** Đã chốt nghiệp vụ và phân tích xong API ImmD từ 2 file HAR (mục 6). **Chưa code gì.**
+> Người dùng dặn: **chỉ code khi được yêu cầu**. Làm theo bảng bước ở mục 10, mỗi bước xong thì cập nhật cột Trạng thái
+> và ghi một dòng vào Nhật ký (mục 11).
+> 15/12: xong HK-A1, HK-A2, HK-C2a, HK-C3a. Trang `/web/hk` đã mở được phiên ImmD (captcha → TRN).
+> Việc kế tiếp: **HK-A3** (người dùng gõ captcha thật trên máy dev + VPS), rồi HK-B1 → HK-C2b. Chờ người dùng bảo code.
+> HAR nằm ở `resources/hongkong/hk_step1_form.har` (khai Step 1) và `hk_session_captcha.har` (mở phiên, có đủ JS), bị gitignore.
+>
+> File HAR (`*.har`) và ghi chú có dữ liệu khách **không commit** (`.gitignore` đã chặn). Dữ liệu mẫu trong file này là **bịa**.
+
+Thay đổi lớn so với bản 29/11:
+- **Bỏ userscript.** Server gọi thẳng API ImmD qua endpoint riêng **`/run-hk`**, không dùng chung `/run` của TQ.
+- **Bỏ `hk_thongtin.txt`.** Thông tin hỏi khách nhập trên trang **`/web/hk`**.
+- n8n **tự phân loại file** bằng AI. Tiền tố tên file chỉ là gợi ý.
+- Không phân miền: HK dùng chung cho Bắc và Nam, **code tách hẳn khỏi TQ** (gói riêng `hk/`).
+
+## 1. Quyết định đã chốt (15/12/2026)
+
+| # | Vấn đề | Chốt |
+|---|---|---|
+| 1 | Email khai | **Email của khách**. Lưu `refNo`, email, ngày sinh, hạn hộ chiếu vào DB để tra lại |
+| 2 | Vé máy bay + đặt phòng | Người dùng muốn tool tự sinh trước rồi thay bằng file đặt thật sau. **Claude không làm phần tự sinh vé có mã đặt chỗ hoặc xác nhận đặt phòng (mẫu Agoda) để nộp cho ImmD**, vì đó là giấy tờ giả. Luồng chỉ **nhận file nhân viên bỏ vào thư mục**; thiếu thì dừng trước `saveCase`. Hướng dẫn đặt giữ chỗ thật: bước HK-E2. **Lịch trình** thì tool tự sinh từ `resources/hongkong/init_5N4D.docx` |
+| 3 | Người đi cùng | Mỗi người khai **đơn riêng**. Trong đơn này chỉ điền mục người đi cùng (`comp*`). Hộ chiếu người đi cùng đặt tên `cv_<tên>` trong thư mục |
+| 4 | Số điện thoại | Theo mẫu. HAR gửi `contactNo` **không có số 0 đầu**, `contactNoCtryCd` = `84` |
+| 5 | Miền | Không phân miền, tách khỏi code TQ |
+| 6 | Chữ ký | **Ảnh chữ ký của khách** (khách gửi, hoặc ký qua link trên điện thoại), chỉnh về PNG 500×300. Nhân viên không vẽ thay |
+| 7 | Mở phiên ImmD | **Phương án B**: server lấy ticket + ảnh captcha, hiện lên `/web/hk`, nhân viên gõ mã, server chạy hết tới `saveCase` |
+| 8 | Submit | Nhân viên mở hồ sơ bằng `refNo` trên ImmD, kiểm tra, rồi tự Submit. Tool không Submit |
+
+## 2. Luồng tổng
 
 ```
-Thư mục hồ sơ ──► web /web (visa HK) ──► R2 ──► n8n WF-HK ──► JSON hồ sơ HK ──► server lưu theo job
-                                                  (phân loại + AI đọc)                 │
-Nhân viên: captcha → popup ImmD → bấm "Điền hồ sơ" (userscript) ◄──────────────────────┘
-          → kiểm tra → vẽ chữ ký → Save and Continue → Step 2 → Submit
+Thư mục hồ sơ ─► /web/hk (thả thư mục + form hỏi khách) ─► R2 ─► n8n WF-HK-00..03
+   (phân loại + AI đọc + kiểm tra đủ/thiếu + JSON hồ sơ HK) ─► lưu JSON theo job, báo Telegram / web
+Nhân viên: /web/hk "Bắt đầu khai" ─► server lấy ticket + captcha ─► nhân viên gõ captcha
+   ─► /run-hk: lấy trn → upload file → drawFormA → signingFormA → saveCase ─► refNo (hạn 14 ngày)
+   ─► nhân viên mở hồ sơ trên ImmD bằng refNo → kiểm tra → Submit
 ```
 
-## 1. Tên file trong thư mục
+## 3. Giấy tờ, kiểm tra đủ/thiếu (theo `resources/hongkong/giay_to_can_nop.docx`)
 
-Không dấu, tiền tố `hk_`. Nhiều file cùng loại: thêm `_1`, `_2`… (vd `hk_sd_1.jpg`, `hk_sd_2.jpg`). Định dạng jpg / jpeg / png / pdf, mỗi file ≤ 5MB (giới hạn ImmD).
+AI gán mỗi file một **loại**. Các luật dưới đây chạy bằng code (node Code của n8n), không để AI tự kết luận.
 
-| Tên file | Là gì | AI đọc? | Tải lên mục ImmD (`fileType`) |
+| Nhóm | Loại file (AI gán) | Luật | Mức |
 |---|---|---|---|
-| *(tên gốc)* hộ chiếu | Trang thông tin hộ chiếu | Có (như TQ) | `TRAVEL_DOC` |
-| *(tên gốc)* ảnh thẻ | Ảnh chân dung | Không (chỉ cắt 1200×1600 JPG) | `PHOTO` |
-| *(tên gốc)* CCCD 2 mặt | Căn cước | Có (địa chỉ) | **Không tải** |
-| `hk_cv` | Xác nhận công việc + lương | Có | `INCOME_DOC_PROOF` |
-| `hk_np` | Thư / đơn nghỉ phép | Có (ngày nghỉ, tên công ty) | `INCOME_DOC_PROOF` |
-| `hk_sd` | Xác nhận số dư / sổ tiết kiệm | Có | `DEPOSIT_DOC_PROOF` |
-| `hk_ve` | Vé máy bay — **tool tự tạo** (không có file ban đầu), xem mục 2b | — | `TRANSPORT_ARRANGE` |
-| `hk_cho` | Xác nhận đặt khách sạn — **tool tự tạo** (không có file ban đầu), xem mục 2b | — | `OTHER` |
-| `hk_khac` | Giấy khác (thư mời, quan hệ…) | Không | `OTHER` |
-| `hk_thongtin.txt` | Thông tin chuyến đi + câu hỏi khách (mục 2) | Không — đọc theo khoá | **Không tải** |
+| Nhân thân | `passport` (trang 2+3), `photo` (4×6 nền trắng), `cccd_truoc`, `cccd_sau` | Đủ cả 4 | **Chặn** |
+| | `khai_sinh` | Bắt buộc nếu đi cùng bố mẹ / anh chị em ruột | Chặn |
+| | `ket_hon` | Bắt buộc nếu đi cùng vợ/chồng | Chặn |
+| CMCV | `hdld`, `qd_bo_nhiem`, `xn_cong_viec` (nhân viên) · `gpkd` (kinh doanh) · `qd_huu`, `the_huu`, `so_luong_huu` (hưu trí) · `the_hs_sv`, `xn_dang_hoc` (học sinh, sinh viên) · `xn_nhan_than`, `so_yeu_ly_lich` (tự do, nội trợ) | Ít nhất 1 file **đúng loại theo nhóm khách** chọn trên web | Chặn |
+| CMTC | `so_tiet_kiem`, `xn_so_du` | Có ít nhất 1 file. Tổng số dư ≥ **50.000.000 VND** | Không có file thì chặn. Dưới 50 triệu thì cảnh báo, hoặc cho qua nếu người nhà đi cùng đủ tiền (bảo lãnh tài chính cho nhau) |
+| Đi lại | `ve` (vé máy bay), `dat_phong` | Có cả hai (file thật, xem mục 1 ý 2) | Chặn trước `saveCase` |
+| Lịch sử | `visa_cu`, `dau_xnc` | Không bắt buộc. Có thì dùng cho mục các nước đã đi | — |
+| Người đi cùng | `cv_*` (hộ chiếu) | Theo số người đi cùng khai trên web | Chặn |
+| Khác | `khac` (cà vẹt, sổ đỏ…) | | — |
+| ImmD | mọi file | ≤ 5MB. Mỗi mục ≤ 5 file (mục chứng minh đi nước khác ≤ 8 file). Ảnh thẻ: JPG, tối thiểu 1200×1600 | Chặn, gợi ý gộp PDF |
 
-Mỗi mục ImmD tối đa **5 file**; quá 5 → báo lỗi ở bước kiểm tra thư mục (gộp PDF).
-Hộ chiếu / ảnh thẻ / CCCD để tên gốc: n8n nhận diện như luồng TQ (WF-04).
+Kết quả gửi về web + Telegram, ví dụ: `Thiếu: CCCD mặt sau; CMTC < 50tr (đọc được 32.000.000)`.
 
-## 2. File `hk_thongtin.txt` (nhân viên tạo, mỗi hồ sơ một file)
+Loại file → mục tải lên ImmD (`fileType`):
 
-Những thứ **không có trên giấy tờ**. Mỗi dòng `khoá: giá trị`, không dấu hay có dấu đều được; dòng bắt đầu `#` là ghi chú. Bỏ trống = dùng mặc định.
+| Loại | `fileType` |
+|---|---|
+| `passport` | `TRAVEL_DOC` |
+| `photo` (đã cắt 1200×1600 JPG) | `PHOTO` |
+| CMCV, tiền lương | `INCOME_DOC_PROOF` |
+| CMTC | `DEPOSIT_DOC_PROOF` |
+| `visa_cu`, `dau_xnc` của chuyến thứ n | `VISIT_DOC_PROOF_<n>` |
+| `ve` | `TRANSPORT_ARRANGE` |
+| `dat_phong`, lịch trình, CCCD, `ket_hon`, `khai_sinh`, `khac` | `OTHER` (tối đa 5) |
 
-```
-# --- chuyến đi ---
-ngay_den: 01/01/2027
-so_ngay: 7
-so_lan: 1                 # 1 / 2 / 3 / nhieu  (người Việt thường: 1)
-di_tour: khong            # co / khong
-nguoi_di_cung: 0
-# --- hỏi khách ---
-hon_nhan: doc than         # doc than / da ket hon / ly than / ly hon / goa / khac
-so_lan_da_vao_hk: 0
-thu_nhap_khai: luong       # luong / so du  (ô Monthly income/deposit)
-lich_trinh:                # trống = tool tự sinh theo số ngày (≤ 300 ký tự)
-```
+## 4. Form hỏi khách trên `/web/hk`
 
-Thiếu `ngay_den`, `so_ngay`, `hon_nhan` → lỗi, không chạy.
-Chỗ ở và chuyến bay **không** nhập ở đây: tool tự chọn + tự tạo file (mục 2b).
+| Trường | Ghi chú |
+|---|---|
+| Số điện thoại | Bắt buộc |
+| Email khách | Bắt buộc (mục 1 ý 1) |
+| Nhóm khách | nhân viên / kinh doanh / hưu trí / học sinh-sinh viên / tự do-nội trợ (dùng cho luật CMCV) |
+| Tình trạng hôn nhân | `B` độc thân, `M` đã kết hôn, ly thân, ly hôn, goá, khác (mã chính xác lấy ở HK-A1) |
+| Ngày đến, số ngày | Bắt buộc |
+| Số lần đi (`proposedNoVisit`) | Mặc định `S` (Single) |
+| Đi tour | Mặc định không |
+| Các lần vào HK trước (tối đa 3): ngày + mục đích | Mặc định 0 |
+| Các nước đã đi trong 36 tháng (tối đa 3): ngày + nước | Mặc định 0. AI gợi ý từ `visa_cu` / `dau_xnc` |
+| Người đi cùng: quan hệ (mỗi người) | Thông tin còn lại đọc từ hộ chiếu `cv_*` |
+| Lịch trình | Trống thì tool tự sinh |
 
-## 2b. Vé máy bay `hk_ve` + khách sạn `hk_cho`: tool tự tạo (giống L30 TQ)
+## 5. n8n: bộ workflow riêng (không đụng WF01-GENERAL)
 
-Làm như luồng TQ đang tạo vé + khách sạn:
-- TQ: `generate_file/flight_info.py` (`render_flight_ticket_output_pdf`) và `generate_file/hotel_info.py` (`render_L30_hotel`):
-  mẫu DOCX (docxtpl) → PDF; khách sạn chọn ngẫu nhiên từ danh sách của loại visa (`visa_types/tourism.py` `choose_hotel`,
-  `self.hotels`), chuyến bay theo `flight_templates` (vd `SOUTH_FLIGHT_TEMPLATE`), bỏ qua ngày theo `WEEK_SKIP_BY_TYPE`.
-- HK cần thêm:
-  - Danh sách **khách sạn HK**: tên, địa chỉ tiếng Anh, **chữ để tìm** trong ô Full Address (vd `1 EXAMPLE ROAD`), giá / đêm.
-  - Mẫu chuyến bay **HAN-HKG / SGN-HKG** (Bắc: HAN, Nam: SGN), giờ đi / về.
-  - Mẫu DOCX vé + đặt phòng cho HK (hỏi người dùng: dùng lại mẫu TQ đổi nội dung hay có mẫu riêng).
-- Từ file đã tạo → điền form: `accommodation` = tên khách sạn, `accommodationAddress` = tìm theo chữ tìm, `flightInfoArr` /
-  `flightInfoDep` = số hiệu + chặng + ngày giờ; ngày về = `ngay_den + so_ngay - 1`.
-- File tạo ra tải lên ImmD: vé → `TRANSPORT_ARRANGE`, khách sạn → `OTHER`.
+| Workflow | Việc |
+|---|---|
+| WF-HK-00 Web Start | Webhook `visa-hk-start`, nhận job từ `/web/hk` |
+| WF-HK-01 Classify + Read | PDF → ảnh (dùng lại `/pdf-to-images`). AI phân loại từng file theo loại ở mục 3, rồi đọc nội dung theo loại (5.1) |
+| WF-HK-02 Check | Chạy luật mục 3. Thiếu thì báo và dừng |
+| WF-HK-03 Build | Dựng JSON hồ sơ HK (mục 7), gửi server lưu theo job, báo Telegram (WF-20) và web |
 
-## 3. n8n: câu lệnh AI (node OpenAI "image → analyze", như WF-04G)
+Dùng lại phần hạ tầng: WF-20 Telegram, các node `Progress:`, lưu trữ R2 (WF14). Quy trình sửa n8n theo `docs/n8n-improvement-tracker.md` mục 0
+(liệt kê node, export bản mới nhất, script ghi ra `n8n-flow/patched-hk/`, so khác biệt).
 
-Mỗi node chỉ trả JSON đúng khoá, không markdown. Hộ chiếu: dùng lại node đọc hộ chiếu của luồng TQ.
+### 5.1 Câu lệnh AI (mỗi node chỉ trả JSON đúng khoá, không markdown)
 
-### 3.1 CCCD (mặt sau) → địa chỉ
+**Hộ chiếu, hộ chiếu người đi cùng (`cv_*`)**: dùng lại node đọc hộ chiếu của luồng TQ.
+
+**CCCD (mặt sau) → địa chỉ**
 ```
 Bạn trích xuất thông tin từ ảnh căn cước Việt Nam. Chỉ trả JSON:
-{"id_no":"","residence_vi":"","residence_en":"","place_of_birth_vi":""}
+{"id_no":"","residence_vi":"","address_lines_en":["","",""],"place_of_birth_vi":""}
 - id_no: số định danh cá nhân 12 số.
 - residence_vi: "Nơi cư trú" đúng như ảnh.
-- residence_en: residence_vi viết IN HOA, KHÔNG DẤU, dịch cấp hành chính sang tiếng Anh, thứ tự nhỏ → lớn,
-  ngăn bằng ", ", thêm ", VIETNAM" ở cuối. Vd "Thôn A, Xã B, Tỉnh C" →
-  "THON A, B COMMUNE, C PROVINCE, VIETNAM".
+- address_lines_en: residence_vi viết IN HOA, KHÔNG DẤU, tách tối đa 3 dòng theo thứ tự nhỏ → lớn
+  (vd ["THON A", "XA B", "TINH C"]), mỗi dòng ≤ 35 ký tự.
 - Không thấy / không chắc → "".
 ```
 
-### 3.2 `hk_cv` — xác nhận công việc và lương
+**CMCV (mọi loại)**
 ```
-Bạn trích xuất từ ảnh giấy xác nhận công việc / lương. Chỉ trả JSON:
-{"full_name":"","position_en":"","employer_name_en":"","employer_address_en":"","employer_phone":"",
+Bạn trích xuất từ ảnh giấy chứng minh công việc. Chỉ trả JSON:
+{"doc_kind":"","full_name":"","occupation_en":"","employer_name_en":"","employer_address_lines_en":["","",""],
  "salaries":[{"month":"","amount_vnd":0}],"issue_date":""}
-- position_en: chức vụ tiếng Anh IN HOA, sửa lỗi chính tả rõ ràng (vd "Sales Manerger" → "SALES MANAGER").
-- employer_name_en / employer_address_en: bản tiếng Anh in trên giấy, IN HOA, không dấu; không có thì tự dịch.
-- employer_phone: số điện thoại công ty (chỉ chữ số, bỏ dấu chấm / cách).
-- salaries: mỗi tháng một dòng; amount_vnd là số nguyên (bỏ dấu phân cách).
-- issue_date: ngày ký giấy, dạng DD/MM/YYYY.
+- doc_kind: một trong hdld / qd_bo_nhiem / xn_cong_viec / gpkd / qd_huu / the_huu / so_luong_huu / the_hs_sv /
+  xn_dang_hoc / xn_nhan_than / so_yeu_ly_lich.
+- occupation_en: IN HOA, ngắn (vd "COMPANY EMPLOYEE", "BUSINESS - DIRECTOR", "RETIRED", "STUDENT").
+- employer_*: IN HOA, không dấu; giấy không có bản tiếng Anh thì tự dịch.
+- salaries: mỗi tháng một dòng, amount_vnd là số nguyên. issue_date: DD/MM/YYYY.
 - Không thấy → "" hoặc [].
 ```
 
-### 3.3 `hk_np` — nghỉ phép
+**CMTC**
 ```
-Bạn trích xuất từ ảnh đơn / thư nghỉ phép. Chỉ trả JSON:
-{"full_name":"","employer_name_en":"","leave_from":"","leave_to":"","destination":"","issue_date":""}
-- Ngày dạng DD/MM/YYYY. destination: nơi đến ghi trong đơn (vd "HONG KONG").
-```
-
-### 3.4 `hk_sd` — số dư
-```
-Bạn trích xuất từ ảnh xác nhận số dư ngân hàng. Chỉ trả JSON:
+Bạn trích xuất từ ảnh sổ tiết kiệm / xác nhận số dư. Chỉ trả JSON:
 {"full_name":"","bank":"","balance_vnd":0,"confirm_date":""}
-- balance_vnd: TỔNG số dư, số nguyên VND. confirm_date: ngày xác nhận DD/MM/YYYY.
+- balance_vnd: TỔNG số dư, số nguyên VND. confirm_date: DD/MM/YYYY.
 ```
 
-## 4. JSON hồ sơ HK (n8n → server → userscript)
+**Vé máy bay**
+```
+Chỉ trả JSON: {"passenger":"","arr_flight":"","arr_date":"","dep_flight":"","dep_date":""}
+- arr_*: chuyến bay đến Hồng Kông (HKG); dep_*: chuyến rời HKG. Ngày DD/MM/YYYY. Số hiệu vd "VN592".
+```
+
+**Đặt phòng**
+```
+Chỉ trả JSON: {"guest":"","hotel_name_en":"","hotel_address_en":"","check_in":"","check_out":""}
+- hotel_name_en: tên tiếng Anh (vd "HARBOUR GRAND KOWLOON"). hotel_address_en: địa chỉ tiếng Anh. Ngày DD/MM/YYYY.
+```
+
+**Visa cũ / dấu xuất nhập cảnh**
+```
+Chỉ trả JSON: {"trips":[{"country_en":"","entry_date":""}]}
+- country_en: tên nước tiếng Anh IN HOA (vd "JAPAN", "CHINA"). entry_date: DD/MM/YYYY. Chỉ lấy ngày nhập cảnh.
+```
+
+## 6. API ImmD (phân tích từ HAR ngày 15/12/2026)
+
+### 6.1 Khoá và token
+
+**Không có API key, không có cookie, không có Bearer token.** Mọi request API mang header:
+```
+ticketId: 838-<uuid>
+Content-Type: application/json
+Accept-Language: en-US,en;q=0.9
+```
+
+| Thứ | Ai sinh / lấy ở đâu | Sống bao lâu | Server giữ ở đâu |
+|---|---|---|---|
+| `ticketId` | `getTicketGet` trả 307, `ticketId` nằm trong `Location` | Gọi `renewTicket` khoảng 8 phút/lần; xong thì `releaseTicket` | Bộ nhớ, theo phiên |
+| `captchaId` | HTML captcha (`t=…`) | Tới khi gõ xong | Bộ nhớ |
+| Mã captcha | **Nhân viên gõ** trên `/web/hk` | 1 lần mỗi phiên | Không lưu |
+| `trn` | `getSecureTrn`: 16 ký tự đầu của `result` | Theo hồ sơ | DB |
+| `webAccessToken` | Phần còn lại của `getSecureTrn` | — | **Không dùng** (chỉ cho iAM Smart và ký bằng điện thoại) |
+| `altTrn` | `getTrnNew` | Theo phiên | Bộ nhớ |
+| `ern`, `applicantForm1` | Response `signingFormA` | | DB (`ern`) |
+| **`refNo`** | Response `saveCase` | **14 ngày** (`tmSaveExpired`) | **DB** |
+| `X-Api-Key` | Của mình (đã có) | | `.env`, dùng để gọi `/run-hk` |
+
+Không có secret nào của ImmD cần đặt trong `.env`.
+
+### 6.2 Thứ tự gọi
+
+Gốc: `W = https://webapp.es2.immd.gov.hk`, `A = W/applies2-services/eservice2/`, `C = W/common-services/captcha_4_0_beta_3_5/`.
+
+| # | Request | Ghi chú |
+|---|---|---|
+| 1 | `GET https://eservices.es2.immd.gov.hk/surgecontrolgate/ticket/getTicketGet?svcId=838&applicationId=838&language=en&country=US&appType=VT` | `Referer: https://www.gov.hk/`. Không tự theo redirect; đọc `ticketId` từ `Location`. Có thể bị xếp hàng khi đông (chưa gặp) |
+| 2 | `POST A/surgeGate//renewTicket {"ticketId":…}` | Gọi khoảng 8 phút/lần trong cả phiên (có 2 dấu `/` như HAR) |
+| 3 | `GET C/botdetectcaptcha?get=html&c=enCaptcha` | Lấy `captchaId` từ `t=…` trong HTML |
+| 4 | `GET C/botdetectcaptcha?get=image&c=enCaptcha&t=<captchaId>` | Ảnh JPEG, không cần header. Đưa lên web |
+| 5 | `POST C/captchaValidate {"captchaCode":"ABCD","captchaId":…}` | Nhận `{"success":true}`. Sai thì lấy ảnh mới (`&d=<ms>`) |
+| 6 | `GET A/common/getSecureTrn?appId=838` | `result[:16]` = `trn` |
+| 7 | `GET A/common/getTrnNew?appId=838` | `result` = `altTrn` |
+| 8 | `POST A/common/uploadGetThumbTrn?trn=<trn>&dependent_trn=<altTrn>` (mỗi file một lần) | Body và response ở 6.3 |
+| 8b | `POST A/common/deleteFileWithTrn?principle_trn=<trn>&type=&dependent_trn=<altTrn>` | Body = `fullFilename` (chuỗi thô). Dùng khi cần xoá |
+| 9 | `POST A/pnv/visit/drawFormA?lang=` | Toàn bộ hồ sơ (6.4). Response `{"status":0}` |
+| 10 | `POST A/pnv/visit/signingFormA` | Như bước 9, thêm `form1003A.signature` = PNG 500×300 base64 (không có tiền tố `data:`). Response = hồ sơ, thêm `ern`, `applicationInfo.applicantForm1` |
+| 11 | `POST A/pnv/visit/saveCase?lang=en-US` | Body = response bước 10, đặt `applicationInfo.readyToSave=true`, `newReference=true`. Response có **`refNo`**, `saveExpiredOn` (YYYYMMDD), `applicationInfo.tmSaveExpired`, `notificationEmail` |
+| 12 | `POST A/surgeGate//releaseTicket {"ticketId":…}` | Trả chỗ ở cổng (đường dẫn lấy từ `main.js`, HAR chưa có) |
+
+Bỏ qua:
+- `get=p` (`{sp, hs}`) là bài toán băm chạy ở trình duyệt của BotDetect. Kết quả không gửi lên server.
+- `waitFileWithTrn` và `clearCompositeSignFiles` thuộc phần ký bằng điện thoại.
+- `getAnnouncements` và các file i18n.
+
+Ngoài ra, `main.js` có `getSecureTrnEx` (POST captcha kèm theo) và `validateOnlineToken`: luồng web hiện tại không dùng.
+
+### 6.3 Upload file
+
+```json
+{"files":[{"base64value":"<base64, không tiền tố>","filename":"APP1#<tên>","filemime":{"ext":"pdf","mime":"application/pdf"},
+  "filesize":12345,"fileType":"INCOME_DOC_PROOF","id":3,"maxFiles":5,"ern":"","rawFilename":"<tên>"}]}
+```
+Response: `{"result":["<fileType>#<ms>APP1#<tên>","<thumbnail JPEG base64>"]}`. Đưa vào `form1003A.suppDocList`:
+```json
+{"fullFilename":"<result[0]>","filename":"<tên>","thumb":"<result[1]>","filesize":12345,"docType":"<fileType>"}
+```
+`id` trong HAR khác nhau theo ô trên giao diện (3 = hộ chiếu, 11 = khác…). Khi code, bám đúng giá trị từng ô theo HAR.
+`maxFiles` = 5, riêng `VISIT_DOC_PROOF_n` = 8.
+
+### 6.4 Body `drawFormA` / `signingFormA`
+
+Khung gốc:
+```json
+{"appType":"2VT4","appVer":"2511","partyRole":"10","trn":"<trn>","lang":"en-US",
+ "form1003A":{…khoảng 200 khoá…},"form1003B":null,
+ "applicationInfo":{"flowType":"2VT4","altTrn":"<altTrn>","trn":"<trn>","submissionEmail":"<email khách>",
+   "option4":"NN","saveVer":2, …các khoá còn lại để rỗng / false như HAR…},
+ "depDobDay":"","depDobMonth":"","depDobYear":"","depPob":"","depDeclaredCnt":0,"companyKey":"","engGivenName":"","applicationCount":0}
+```
+Khi code, mẫu đủ khoá lấy từ HAR (mọi giá trị để rỗng) lưu thành `hk/templates/form1003A_blank.json`. **Không chép dữ liệu khách.**
+`appVer` để trong cấu hình (`HK_IMMD_APP_VER`, mặc định `2511`). ImmD đổi phiên bản thì báo lỗi rõ.
+
+### 6.5 Mã danh sách (đã trích ở HK-A1: `hk/codes/immd_codes.json`)
+
+Sinh lại bằng `python scripts/hk_extract_codes.py`. Script đọc `resources/hongkong/hk_session_captcha.har` (lấy `main.*.js`, chunk form visitor, i18n)
+và `hk_step1_form.har` (lấy `drawFormA`). Hai file HAR bị gitignore. Tra mã bằng `hk/immd_codes.py`.
+
+| Ô | Danh sách (component Angular) | Ghi chú |
+|---|---|---|
+| `nationality` | `nationality` (199 mục, `nat-domicile-drop-down`) | Hiển thị tên nước: `VNM` = VIETNAM |
+| `visitCountries1..3` | `visit_countries` (203 mục, `nat-entry-drop-down`) | **`TWP` = "- Mainland" (Trung Quốc đại lục)**, `TWN` = Đài Loan, `DHK` = Hồng Kông, `MSP` = Macao |
+| `compCountries1..8` | `companion_countries` (203 mục, `nat-domicile-drop-down`) | Thêm `CHN` = Mainland (sống ở nước ngoài) |
+| `travelDocType` | `travel_doc_types` (26 mục) | `P` = Passport |
+| `maritalStatus` | radio | `B` độc thân, `M` kết hôn, `S` ly thân, `D` ly hôn, `W` goá, `O` khác |
+| `proposedNoVisit` | radio | `S` / `D` / `T` / `M` |
+| `incomeDeposit` | radio | `I` thu nhập / `D` số dư (ô chọn trên giao diện, không có trong body HAR) |
+| `selectedvalueEntry`, `selectedvalueVisit` | select | `0`, `1`, `2`, `3` (= "3 or above") |
+| `selectedvalueCompansion`, `selectedvalue` | select | `0`…`8` |
+| `proposedDurationUnit` | select | `Day` / `Month` / `Year` |
+| Độ dài tối đa | `maxlength` (95 ô) | vd `engGivenName` 40, `placeOfBirth` 38, `leisureItineraryInfo` 300, `compansionRelation*` 25 |
+
+Mẫu body rỗng: `hk/templates/form1003A_blank.json` (234 khoá trong `form1003A`). Chỉ giữ hằng số của form
+(`appType`, `appVer`, `partyRole`, `lang`, `flowType`, `option4`, `saveVer`, `addrFmt`, `langInd`); mọi giá trị khác đã xoá.
+ImmD đổi giao diện (đổi tên `main.*.js` hoặc `appVer`) thì bắt HAR mới và chạy lại script.
+
+### 6.6 Chưa kiểm chứng (thử ở HK-A3 / HK-E1)
+
+Đã thử thật từ máy dev ngày 15/12/2026: `getTicketGet` trả 307 + ticket ngay (0,7 giây, không xếp hàng), `renewTicket`, captcha html + ảnh JPEG,
+`captchaValidate` sai mã trả `false`, `releaseTicket` nhận. Header giống trình duyệt, không bị chặn. Chưa thử: mã đúng → `trn`, và từ VPS.
+
+
+- ImmD có kiểm tra `Referer`/`Origin`/`User-Agent` không. Server sẽ gửi giống trình duyệt.
+- Server ImmD gắn captcha với `ticketId` hay với gì khác (ở trình duyệt, request sau captcha không mang theo mã).
+- Cổng `surgecontrolgate` khi đông có trả hàng chờ không, trả dạng gì.
+- Gọi từ IP của VPS (`160.250.5.191`) có bị chặn không.
+
+## 7. JSON hồ sơ HK (n8n → server)
 
 ```json
 {
-  "job_id": "job-xxxx", "house": "HAI", "visa": "HK",
+  "job_id": "job-xxxx", "house": "HAI",
   "applicant": {
     "surname": "NGUYEN", "given_names": "VAN A", "sex": "M", "dob": "01/02/1990",
-    "place_of_birth": "HA NOI, VIETNAM", "nationality": "VNM",
-    "passport_no": "C0000000", "passport_issue": "01/01/2024", "passport_expiry": "01/01/2034",
-    "passport_place": "VIETNAM", "id_no": "001090000000", "phone": "912345678",
-    "marital": "B", "address_en": "SO 1 PHO A, PHUONG B, HA NOI, VIETNAM"
+    "place_of_birth": "HA NOI", "passport_no": "C0000000", "passport_issue": "01/01/2024",
+    "passport_expiry": "01/01/2034", "passport_place": "HA NOI",
+    "email": "khach@example.com", "phone": "912345678", "marital": "B",
+    "address_lines": ["SO 1 PHO A", "PHUONG B", "HA NOI"]
   },
   "job": {
-    "occupation": "SALES MANAGER", "employer_name": "ABC COMPANY LIMITED",
-    "employer_address": "NO. 1 STREET A, WARD B, HA NOI, VIETNAM", "employer_phone": "241234567",
-    "salary_vnd_avg": 24800000, "salary_hkd": 7360, "deposit_vnd": 200000000, "deposit_hkd": 59300,
-    "declare": "income"
+    "customer_group": "employee", "occupation": "COMPANY EMPLOYEE",
+    "employer_name": "ABC COMPANY LIMITED", "employer_address_lines": ["NO. 1 STREET A", "WARD B", "HA NOI"],
+    "salary_vnd_avg": 24800000, "deposit_vnd": 200000000
   },
   "trip": {
-    "entry_date": "01/01/2027", "days": 7, "journeys": "S", "tour": false, "companions": 0,
-    "accommodation": "EXAMPLE HOTEL", "accommodation_search": "1 EXAMPLE ROAD", "floor": "", "unit": "",
-    "flight_arr": "", "flight_dep": "", "itinerary": "ARRIVE HK ON 01/01/2027, ...", "previous_entries": 0
+    "entry_date": "01/03/2027", "days": 5, "journeys": "S", "tour": false,
+    "accommodation": "HARBOUR GRAND KOWLOON", "accommodation_address": "20 TAK FUNG STREET, HUNG HOM",
+    "flight_arr": "VN592 01/03/2027", "flight_dep": "VN593 05/03/2027", "itinerary": "",
+    "previous_hk": [{"date": "01/12/2023", "purpose": "VISIT"}],
+    "previous_visits": [{"date": "10/01/2024", "country": "JPN"}],
+    "companions": [{"surname": "TRAN", "given_names": "THI B", "sex": "F", "dob": "01/01/1992",
+                    "nationality": "VNM", "relation": "FRIEND"}]
   },
-  "files": [
-    {"name": "passport.jpg", "immd": "TRAVEL_DOC"}, {"name": "anh.jpg", "immd": "PHOTO"},
-    {"name": "hk_cv_1.jpg", "immd": "INCOME_DOC_PROOF"}, {"name": "hk_sd_1.jpg", "immd": "DEPOSIT_DOC_PROOF"}
-  ],
-  "warnings": ["Thư nghỉ phép 01/11–07/11/2026 không trùng ngày đi 01/01/2027"]
+  "files": [{"r2_key": "…/passport.jpg", "kind": "passport", "immd": "TRAVEL_DOC"}],
+  "signature": {"r2_key": "…/chu_ky.png"},
+  "warnings": []
 }
 ```
 
-Quy tắc tính (server làm, không để AI tính):
-- `salary_vnd_avg` = trung bình `salaries`; HK$ = VND ÷ tỷ giá `HKD_VND` (cấu hình, mặc định 3370), làm tròn chục.
-- `phone`: bỏ số 0 đầu; mã nước `84` điền riêng.
-- `itinerary` trống → tự sinh theo `days` (≤ 300 ký tự).
-- `email` **không** nằm trong JSON: userscript lấy email admin từ server.
+Server tính (không để AI tính):
+- HK$ = VND ÷ `HKD_VND` (cấu hình, mặc định 3370), làm tròn tới hàng chục.
+- `residenceYear` / `residenceMonth` tính từ ngày sinh tới ngày khai. `dtDeclared` = ngày khai, dạng `DD-MM-YYYY`.
+- `phone`: bỏ số 0 đầu.
+- Lịch trình trống thì sinh theo số ngày, chuyến bay, khách sạn (≤ 300 ký tự cho `leisureItineraryInfo`; bản PDF đầy đủ tải vào `OTHER`).
 
-Cảnh báo (`warnings`, hiện cho nhân viên trước khi điền; không chặn):
-- Tên trên `hk_cv` / `hk_np` / `hk_sd` khác hộ chiếu.
-- Tên công ty `hk_cv` ≠ `hk_np`.
-- Ngày nghỉ phép không phủ `entry_date` → `entry_date + days - 1`.
-- `hk_sd.confirm_date` hoặc `hk_cv.issue_date` cũ hơn 30 ngày so với ngày khai.
-- Hộ chiếu hết hạn trước `entry_date` + 6 tháng.
+Cảnh báo (hiện trước khi chạy, không chặn):
+- Tên trên giấy tờ khác hộ chiếu.
+- Hộ chiếu hết hạn trước ngày đến + 6 tháng.
+- Giấy xác nhận cũ hơn 30 ngày.
+- Ngày trên vé hoặc đặt phòng không khớp ngày đến và số ngày.
 
-## 5. Ghép vào form 1003A (tên trường lấy từ HAR)
+## 8. Ghép vào `form1003A`
 
-| Form (giao diện) | Trường `form1003A` | Từ JSON |
+| Giao diện | Khoá | Giá trị |
 |---|---|---|
-| Name in English | `engSurName`, `engGivenName` | `surname`, `given_names` — **Alias để trống** |
-| Sex | `male` / `female` | `sex` |
-| Date of birth | `dobDay/Month/Year` | `dob` |
-| Place of birth | `placeOfBirth` | `place_of_birth` |
-| E-mail ×2 | `email`, `reEmail` | email admin |
-| Marital status | `maritalStatus` (`B` độc thân…) | `marital` |
+| Name in English | **`engGivenName`** = `"SURNAME, GIVEN NAMES"`, `engSurName` = `""` | HAR: cả tên nằm trong `engGivenName`. `alias` để trống |
+| Sex | `male` / `female` (bool) | |
+| Date of birth | `dobDay`, `dobMonth`, `dobYear` (chuỗi 2/2/4 số) | |
+| Place of birth | `placeOfBirth` | |
+| E-mail | `email`, `reEmail`, `applicationInfo.submissionEmail` | email khách |
+| Marital | `maritalStatus` (`B`…) | |
 | Nationality | `nationality` = `VNM` | |
-| Travel document type / no. | `travelDocType` = `P`, `travelDocNo` | `passport_no` |
-| Place / date of issue, expiry | `travelDocIssuePlace`, `travelDocIssue*`, `travelDocExp*` | |
-| Included spouse/children | `tdIncluded` = `N` | |
-| Present address | `presentAddress` {addrFmt `O`, langInd `E`, addrLine1} | `address_en` |
-| Contact telephone | `contactNoCtryCd` = `84`, `contactNo` | `phone` |
-| Country of domicile | `currentDomicile` = `VIETNAM` | |
-| Permanent residence → nước | Yes, `prCountry` = `VIETNAM` | |
-| Length of residence | `residenceYear`, `residenceMonth` | tính từ `dob` |
-| Occupation | `occupation` | `job.occupation` |
-| Monthly income / deposit | `monthSalary` / `deposit` | theo `declare` |
-| Employer name / address | `employerName`, `employerAddress` {addrFmt `O`} | `job.*` |
-| Previous entries to HK | `selectedvalueEntry` | `previous_entries` |
-| Proposed date of entry / duration | `proposedEntry*`, `proposedDuration`, `proposedDurationUnit` = `Day` | `trip.*` |
-| Purpose of travelling | `travelPurpose` = `V` | |
-| Number of journeys | `proposedNoVisit` (`S`…) | `journeys` |
-| Accommodation + address | `accommodation`, `accommodationAddress` {addrFmt `S`, floor, unit} | tìm qua `addresslookup` |
-| Arrival / departure flight | `flightInfoArr`, `flightInfoDep` | |
-| 4. Leisure visit | `visitForLeisure` = `Y`, `anyJoinedTour`, `leisureItineraryInfo`, `invitedCompany` = `N`, `selectedvalueCompansion` | `trip.*` |
-| 5. Sponsor | `haveSponsor` = `N`, `noInfoReason` | câu cố định |
-| Supplementary | `selectedvalue` = `0` | |
-| Supporting documents | `suppDocList` (tải bằng `uploadGetThumbTrn`) | `files` |
-| 6. Declaration | `declaredby` = `A`, `nameChanged` / `blockedHKEntry` / `refusedHKVisa` = `N` | |
+| Travel doc | `travelDocType` = `P`, `travelDocNo`, `travelDocIssuePlace`, `travelDocIssueDay/Month/Year`, `travelDocExpDay/Month/Year`, `tdIncluded` = `N` | |
+| Present address | `presentAddress` {`addrFmt` `O`, `langInd` `E`, `addrLine1..3`, `addrDisplay` = 3 dòng nối liền} | |
+| Phone | `contactNoCtryCd` = `84`, `contactNo` | |
+| Domicile | `currentDomicile` = `VIET NAM`, `prCountry` = `VIET NAM`, `residenceYear`, `residenceMonth` | |
+| Occupation | `occupation` | |
+| Income / deposit (HK$) | `monthSalary`, `deposit`; ô "Not applicable": `applicableIncome`, `depositIncome` | |
+| Employer | `employerName`, `employerAddress` {`addrFmt` `O`, 3 dòng} | |
+| Vào HK trước | `selectedvalueEntry` (số lần), `entryDay/Month/Year1..3` | |
+| Ở HK làm việc/học trong 24 tháng | `acquiredLand` = `N` | |
+| Nước đã đi | `selectedvalueVisit`, `visitDay/Month/Year1..3`, `visitCountries1..3`, `visitNatOther1..3` | file `VISIT_DOC_PROOF_n` |
+| Ngày đến, thời gian ở | `proposedEntryDay/Month/Year`, `proposedDuration` (vd `"05"`), `proposedDurationUnit` = `Day` | |
+| Mục đích | `travelPurpose` = `V`, `visitForLeisure` = `Y`, các `visitFor*` khác = `N`, `proposedNoVisit` = `S` | |
+| Khách sạn | `accommodation`, `accommodationAddress` {`addrFmt` `O`, `langInd` `E`, `addrLine1`} | **Không cần `addresslookup`** |
+| Chuyến bay | `flightInfoArr`, `flightInfoDep` (chuỗi tự do; HAR chỉ ghi ngày) | |
+| Leisure | `anyJoinedTour` = `N`, `leisureItineraryInfo`, `invitedCompany` = `N` | |
+| Người đi cùng | `selectedvalueCompansion`, `compEngSurName1..8`, `compMale/compFemale1..8`, `compdobDay/Month/Year1..8`, `compCountries1..8`, `compansionRelation1..8` | |
+| Sponsor | `haveSponsor` = `N`, `noInfoReason` = `I pay for my own trip.` | |
+| Supplementary | `selectedvalue` = `0`, `selectedvaluePerson` = `-1` | |
+| Files | `suppDocList` (mục 6.3) | |
+| Declaration | `declaredby` = `A`, `nameChanged` / `blockedHKEntry` / `refusedHKVisa` = `N`, `dtDeclared` | |
+| Chữ ký | `signature` (chỉ ở `signingFormA` và `saveCase`) | |
 
-Lý do không có sponsor (mặc định): `SELF-FUNDED LEISURE TRIP. ALL EXPENSES ARE PAID BY MYSELF.`
+## 9. Server: `/run-hk`, phiên ImmD, DB, web
 
-## 6. Các bước làm
+### 9.1 Code tách riêng: gói `hk/`
+```
+hk/
+  codes/immd_codes.json        mã nước, quốc tịch, hôn nhân… (HK-A1)
+  immd_client.py               gọi API ImmD (HK-A2)
+  session.py                   giữ phiên: ticket, captcha, renew nền, release (HK-C2)
+  models.py                    JSON hồ sơ (pydantic) (HK-B1)
+  form_builder.py              JSON hồ sơ → form1003A + tính toán (HK-B1)
+  templates/form1003A_blank.json
+  itinerary.py                 sinh lịch trình (HK-B2)
+  signature.py                 chỉnh chữ ký về PNG 500×300 (HK-B3)
+  run.py                       các bước /run-hk (HK-C2)
+scripts/hk_extract_codes.py, scripts/hk_probe.py
+```
+Không import gì từ `flows/`, `visa_types/`, `api/` của TQ. Được dùng chung phần hạ tầng: `utils/access_guard`, R2, `run_progress`, kết nối DB, retry.
 
-| Bước | Việc | Ai | Cần |
-|---|---|---|---|
-| HK2 | Đặc tả này | Claude | — |
-| HK3 | **Trang web riêng cho HK** (link / tab khác, vd `/web/hk`), **không chung** form khởi chạy TQ: thả thư mục, kiểm tra thư mục HK (tên file, đủ file, ≤ 5 file/mục), nhập / tải `hk_thongtin.txt` | Claude | HK2 duyệt |
-| HK4 | n8n WF-HK: phân loại + AI đọc (mục 3) → gọi server lưu JSON (mục 4) | Người dùng (Claude soạn workflow JSON để import) | HK3 |
-| HK5 | Server: tính toán + cảnh báo (mục 4), lưu JSON theo job, API cho userscript (JSON + file) | Claude | HK4 |
-| HK6 | Userscript điền popup đến trước Sign | Claude | **HTML popup** (`hk_khai_2_popup.html`) |
+### 9.2 Endpoint
+| Endpoint | Việc |
+|---|---|
+| `GET /web/hk` | Trang HK (public như `/web`; khoá người dùng lấy từ `localStorage` `visa_web_key`) |
+| `GET /web/hk/sessions` | Tên người dùng + các phiên đang mở của họ (ADMIN thấy tất cả) |
+| `POST /web/hk/session/start` | Server lấy ticket + captcha, trả `session_id` và ảnh captcha (data URL) |
+| `POST /web/hk/session/{id}/captcha/refresh` | Ảnh captcha mới (cùng `captchaId`, thêm `&d=`) |
+| `POST /web/hk/session/{id}/captcha` | Body `{code}`. Đúng → `state=ready` + `trn`. Sai → `ok:false` + ảnh mới; sai 5 lần thì đóng phiên |
+| `GET /web/hk/session/{id}` | Trạng thái phiên |
+| `POST /web/hk/session/{id}/close` | Đóng phiên, `releaseTicket` |
+| `POST /run-hk` | Body: `session_id`, `job_id` (hoặc JSON hồ sơ). Chạy bước 6 → 11, trả `refNo`. Có `run_id` để web theo dõi tiến độ |
+| `GET /web/hk/applications` | Danh sách hồ sơ HK đã lưu (refNo, hạn, trạng thái) |
+
+Phiên giữ trong bộ nhớ của instance (`hk/session.py`, `store`): mỗi người tối đa 3 phiên; luồng nền `hk-session-keeper`
+mỗi phút một lần gia hạn ticket đã quá 7 phút và đóng phiên bỏ không 30 phút. Khởi động lại server là mất phiên (nhân viên mở lại).
+Route nằm ở `hk/web_routes.py`, `server.py` chỉ `include_router`.
+
+### 9.3 DB: bảng `hk_applications`
+`id`, `job_id`, `house`, `created_by`, `passport_no`, `full_name`, `email`, `dob`, `passport_expiry`, `trn`, `ern`,
+`ref_no`, `save_expired_at`, `status` (`saved` / `submitted` / `error`), `error`, `payload_json` (đã bỏ base64), `created_at`, `updated_at`.
+
+### 9.4 Trang `/web/hk`
+Gồm thả thư mục, form hỏi khách (mục 4), xem kết quả n8n (đủ/thiếu + cảnh báo), nút **Bắt đầu khai** (ảnh captcha + ô gõ),
+tiến độ, kết quả `refNo` + hạn, và danh sách hồ sơ HK.
+
+## 10. Các bước làm (cập nhật Trạng thái khi xong)
+
+| Bước | Việc | Phụ thuộc | Kiểm tra xong khi | Trạng thái |
+|---|---|---|---|---|
+| **HK-A1** | Trích mã ImmD từ `main.js` (quốc tịch, nước/vùng, hôn nhân, `travelDocType`, `proposedNoVisit`…) → `hk/codes/immd_codes.json`, kèm `scripts/hk_extract_codes.py`. Tạo `hk/templates/form1003A_blank.json` từ HAR (xoá hết giá trị) | — | JSON có `VNM`, `JPN`, `TWP`=Mainland; mẫu form không còn dữ liệu khách | **Xong** 15/12 (`tests/test_hk_codes.py` 8/8) |
+| **HK-A2** | `hk/immd_client.py`: ticket (đọc 307), renew/release, captcha html/image/validate, getSecureTrn/getTrnNew, upload, delete, drawFormA, signingFormA, saveCase. Timeout + retry, header giống trình duyệt | A1 | Test giả lập HTTP (dùng response mẫu đã xoá dữ liệu) chạy qua | **Xong** 15/12 (`tests/test_hk_immd_client.py`) |
+| **HK-A3** | `scripts/hk_probe.py`: chạy thật bước 1–7 (ticket → captcha lưu ra file ảnh → gõ mã ở terminal → trn) rồi `releaseTicket`. **Không upload, không lưu hồ sơ** | A2 | Chạy trên máy dev và trên VPS đều lấy được `trn`. Ghi kết quả vào mục 6.6 | **Đang làm**: script xong; máy dev chạy thật tới ảnh captcha + trả ticket OK. Còn: người gõ captcha → `trn`, và chạy trên VPS |
+| HK-B1 | `hk/models.py` + `hk/form_builder.py`: JSON hồ sơ (mục 7) → `form1003A` (mục 8), các phép tính, cảnh báo | A1 | Test: hồ sơ bịa ra đúng các khoá như HAR | Chưa làm |
+| HK-B2 | `hk/itinerary.py`: lịch trình từ `init_5N4D.docx` theo số ngày → PDF + bản ≤ 300 ký tự | B1 | Test 3, 5, 7 ngày | Chưa làm |
+| HK-B3 | `hk/signature.py`: ảnh chữ ký khách → PNG 500×300 nền trắng (dựa trên ý tưởng `signature_fit.py`, không import code TQ) | — | Test ảnh dọc/ngang | Chưa làm |
+| HK-C1 | Bảng `hk_applications` (`database/schema.sql`) + CRUD | — | Tạo bảng khi server khởi động; test CRUD | Chưa làm |
+| HK-C2a | `hk/session.py` + `hk/web_routes.py`: phiên ImmD (ticket, captcha, gia hạn nền, đóng) + endpoint `/web/hk/session/*` | A2 | Test giả lập (`tests/test_hk_session.py`, `tests/test_hk_web.py`) | **Xong** 15/12 |
+| HK-C2b | `hk/run.py` + `POST /run-hk`: từ phiên `ready` → upload theo `files` → drawFormA → signingFormA → saveCase → `refNo`. Chặn khi thiếu vé/phòng/chữ ký | C2a, B1–B3, C1 | Test giả lập cả luồng; lỗi ImmD trả rõ bước nào | Chưa làm |
+| HK-C3a | Trang `/web/hk` phần mở phiên: Bắt đầu khai → ảnh captcha → gõ mã → TRN; danh sách phiên; link 🇭🇰 Visa HK trên `/web` (`web/hk.html`, `web/js/hk.js`, `web/css/hk.css`) | C2a | Test endpoint + `node --check`; người dùng thử tay | **Xong** 15/12 (chờ người dùng thử với captcha thật) |
+| HK-C3b | Trang `/web/hk` phần còn lại (mục 9.4): thả thư mục, form hỏi khách, kết quả n8n, chạy `/run-hk`, `refNo`, danh sách hồ sơ HK | C2b, D3 | Chạy tay trên máy dev | Chưa làm |
+| HK-D1 | n8n WF-HK-01: phân loại + đọc (mục 5.1) | — | Chạy với 2 thư mục mẫu | Chưa làm |
+| HK-D2 | n8n WF-HK-02: luật đủ/thiếu (mục 3) | D1 | Thiếu CCCD / CMTC < 50tr báo đúng | Chưa làm |
+| HK-D3 | n8n WF-HK-00 + WF-HK-03, server nhận JSON theo job | D2, C1 | Job từ `/web/hk` ra JSON lưu ở server | Chưa làm |
+| HK-E1 | Chạy thật 1 hồ sơ từ đầu đến `refNo`, mở trên ImmD để đối chiếu | C3, D3 | Mọi trường trên ImmD đúng; nhân viên Submit được | Chưa làm |
+| HK-E2 | `docs/hk_dat_ve_phong.md`: hướng dẫn đặt giữ chỗ vé + phòng thật từng bước | — | Người dùng duyệt | Chưa làm |
+| HK-E3 | Cập nhật `HUONGDAN.md` / README (cách dùng `/web/hk`), triển khai lên 3 instance | E1 | | Chưa làm |
+
+## 11. Nhật ký
+
+| Ngày | Việc |
+|---|---|
+| 2026-11-28 | HK1: khai tay 1 hồ sơ thật, ghi HAR Step 1 |
+| 2026-11-29 | HK2: đặc tả bản đầu (userscript, `hk_thongtin.txt`, tool tự tạo vé/phòng) |
+| 2026-12-15 | Đọc `form_khai_thac.docx` (22 ảnh) + `giay_to_can_nop.docx`. Chốt: email khách, người đi cùng điền `comp*` (hộ chiếu `cv_*`), không phân miền, tách khỏi TQ, chữ ký của khách, phương án B. Phân tích 2 HAR: không key/cookie, chỉ `ticketId` + captcha người gõ; `TWP` = Trung Quốc đại lục. Viết lại file này + bảng bước HK-A1…E3. Vé/phòng: Claude không làm phần tự sinh; luồng nhận file thật |
+| 2026-12-15 | HK-A1 xong: chép 2 HAR vào `resources/hongkong/` (gitignore); `scripts/hk_extract_codes.py` → `hk/codes/immd_codes.json` + `hk/templates/form1003A_blank.json`; `hk/immd_codes.py` tra mã theo tên (CHINA → `TWP`, TAIWAN → `TWN`…); test 8/8. Nationality dùng tên nước (`VNM` = VIETNAM) |
+| 2026-12-15 | HK-A2 + HK-C2a + HK-C3a xong: `hk/immd_client.py`, `hk/session.py`, `hk/web_routes.py` (gắn vào `server.py` bằng `include_router`), trang `web/hk.html` + `js/hk.js` + `css/hk.css`, link 🇭🇰 trên `/web`; `scripts/hk_probe.py` (HK-A3). Test HK 31/31. Chạy thật máy dev: ticket → captcha → trả ticket OK. Còn chờ: người dùng gõ captcha thật lấy `trn` (web hoặc probe), chạy trên VPS. Bộ test cả repo: 2 lỗi có sẵn của TQ (`test_visa_profiles` L15, `test_flow_snapshots`), không liên quan HK |

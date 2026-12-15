@@ -28,11 +28,8 @@ Quy tắc: mỗi lần làm 1–2 hạng mục, xong (Đạt) mới sang hạng 
 | K5  | Kiểm tra cấp 2: AI xem nội dung file cơ bản trước khi Gửi                | K2        | Chưa làm   |            |
 | K6  | Kiểm tra cấp 3: quy tắc mới từ lý do bị trả                              | U1, K2    | Chưa làm   |            |
 | HK1 | Khai tay 1 hồ sơ thật, ghi lại network (HAR)                             | —         | Đạt (Step 1) | 2026-11-28 |
-| HK2 | Đặc tả luồng HK: tên file, `hk_thongtin.txt`, AI n8n, JSON, map form (`docs/hk_spec.md`) | HK1 | Chờ duyệt | 2026-11-29 |
-| HK3 | Web: **trang / link riêng HK** (không chung luồng TQ) + kiểm tra thư mục HK | HK2    | Chưa làm   |            |
-| HK4 | n8n WF-HK: phân loại + AI đọc → JSON hồ sơ HK                            | HK3       | Chưa làm   |            |
-| HK5 | Server: tính toán + cảnh báo, lưu JSON theo job, API cho userscript      | HK4       | Chưa làm   |            |
-| HK6 | Userscript điền popup ImmD đến trước Sign (cần HTML popup)               | HK5       | Chưa làm   |            |
+| HK2 | Đặc tả + phân tích API ImmD (`docs/hk_spec.md`)                          | HK1       | Đạt        | 2026-12-15 |
+| HK3+ | **Các bước làm tiếp theo dõi ở `docs/hk_spec.md` mục 10** (HK-A1 … HK-E3; bỏ userscript, dùng `/run-hk`) | HK2 | Chưa làm |  |
 
 ---
 
