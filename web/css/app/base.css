@@ -230,3 +230,57 @@ button:disabled {
 .hidden {
   display: none !important;
 } /* wins over classes that set display (dialog, grids) */
+
+/* loading of what was just pressed (core.js, uiBusyStart): spinner in the button, bar on top */
+@keyframes ui-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes ui-bar {
+  from {
+    left: -35%;
+  }
+  to {
+    left: 100%;
+  }
+}
+.ui-busy {
+  cursor: progress !important;
+}
+button.ui-busy,
+[role="button"].ui-busy,
+.tile.ui-busy,
+tr.ui-busy {
+  pointer-events: none;
+}
+button.ui-busy:not(.reload)::before {
+  content: "";
+  display: inline-block;
+  width: 0.85em;
+  height: 0.85em;
+  margin-right: 6px;
+  vertical-align: -0.1em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: ui-spin 0.7s linear infinite;
+}
+:is(select, input, textarea, .tile, tr).ui-busy {
+  opacity: 0.6;
+}
+html.ui-loading::after {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 10000;
+  width: 35%;
+  height: 3px;
+  background: var(--accent);
+  pointer-events: none;
+  animation: ui-bar 1.1s ease-in-out infinite;
+}
+html.ui-loading body {
+  cursor: progress;
+}

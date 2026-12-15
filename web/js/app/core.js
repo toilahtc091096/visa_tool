@@ -1,6 +1,63 @@
 var fcOn = false; // true once `picked` exists (guard of runFileCheck)
 const $ = (id) => document.getElementById(id);
 
+// ---------- loading on what was just pressed ----------
+// A request started right after a click / change / typing shows that it runs: the pressed
+// button gets a spinner (and takes no more clicks until it ends) and a thin bar runs at the top
+// of the page. Requests with nothing pressed just before (timers, the notices stream) and the polls in UI_BACKGROUND show nothing.
+// Nothing shows for an answer faster than 150 ms, so quick ones do not flicker.
+// data-no-loading on an element: pressing it never shows the loading.
+const UI_TRIGGER_MS = 1500;
+let uiTrigger = null,
+  uiTriggerAt = 0,
+  uiPending = 0;
+function uiNoteTrigger(e) {
+  const t = e.target;
+  if (!t || !t.closest) return;
+  const el =
+    e.type === "click"
+      ? t.closest('button, [role="button"], .tile, tr.click, input[type="checkbox"], input[type="radio"]')
+      : t.closest("select, input, textarea");
+  if (!el || el.closest("[data-no-loading]")) return;
+  uiTrigger = el;
+  uiTriggerAt = performance.now();
+}
+["click", "change", "input"].forEach((ev) => document.addEventListener(ev, uiNoteTrigger, true));
+document.addEventListener(
+  "keydown",
+  (e) => e.key === "Enter" && uiNoteTrigger({ type: "change", target: e.target }),
+  true,
+);
+function uiBusyStart() {
+  if (!uiTrigger || performance.now() - uiTriggerAt > UI_TRIGGER_MS) return null;
+  // a button inside a closed popup (the dialog's OK) cannot show it: only the top bar then
+  const el = uiTrigger.isConnected && uiTrigger.getClientRects().length ? uiTrigger : null;
+  uiPending++;
+  if (el) el._uiBusy = (el._uiBusy || 0) + 1;
+  const timer = setTimeout(() => {
+    if (el && el._uiBusy) el.classList.add("ui-busy");
+    if (uiPending) document.documentElement.classList.add("ui-loading");
+  }, 150);
+  let ended = false;
+  return () => {
+    if (ended) return;
+    ended = true;
+    clearTimeout(timer);
+    if (el && !--el._uiBusy) el.classList.remove("ui-busy");
+    if (!--uiPending) document.documentElement.classList.remove("ui-loading");
+  };
+}
+// background requests: the notices stream and the polls of a run / job / bio ticket
+const UI_BACKGROUND = /\/web\/(notices\/stream|run-progress|job\/|bio\/ticket\/|stars\/changes)/;
+const uiFetch = window.fetch.bind(window);
+window.fetch = (input, init) => {
+  const url = typeof input === "string" ? input : (input && input.url) || "";
+  const done = UI_BACKGROUND.test(url) ? null : uiBusyStart();
+  const p = uiFetch(input, init);
+  if (done) p.then(done, done);
+  return p;
+};
+
 // foldable sections (.a-sec.fold): closed at each page load, a button in the head (or a click on the head) toggles
 document.querySelectorAll(".a-sec.fold").forEach((sec) => {
   const head = sec.querySelector(":scope > .a-head");
