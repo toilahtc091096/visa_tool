@@ -135,7 +135,7 @@ def patch_side_effects(test):
 
 def _jpeg_bytes():
     out = io.BytesIO()
-    Image.new("RGB", (300, 200), "white").save(out, "JPEG")
+    Image.new("RGB", (300, 200), "navy").save(out, "JPEG")         # not white: a blank page would be dropped
     return out.getvalue()
 
 
@@ -233,6 +233,19 @@ class RunTest(unittest.TestCase):
         self.assertEqual(doc.page_count, 3)
         self.assertIn("TICKET", doc[0].get_text())
         self.assertIn("PLAN", doc[2].get_text())
+        # blank pages (Word's empty last page) are left out; a page with only a picture / drawing is kept
+        blank = fitz.open()
+        blank.new_page()
+        drawn = blank.new_page()
+        drawn.draw_rect(fitz.Rect(50, 50, 400, 400), color=(0, 0, 0), fill=(0, 0, 0))
+        blank.new_page()
+        doc = fitz.open(stream=run.merge_pdf([("ve.pdf", _one_page_pdf("TICKET")), ("b.pdf", blank.tobytes()),
+                                              ("lt.pdf", _one_page_pdf("PLAN"))]), filetype="pdf")
+        self.assertEqual(doc.page_count, 3)
+        self.assertIn("PLAN", doc[2].get_text())
+        only_blank = fitz.open()
+        only_blank.new_page()
+        self.assertEqual(fitz.open(stream=run.merge_pdf([("b.pdf", only_blank.tobytes())]), filetype="pdf").page_count, 1)
         errors = []
         ups = [run.Upload("ve.pdf", "ve", "TRANSPORT_ARRANGE", _one_page_pdf()),
                run.Upload("dp.pdf", "dat_phong", "OTHER", b"not a pdf")]

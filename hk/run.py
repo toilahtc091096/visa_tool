@@ -162,8 +162,23 @@ def plan_uploads(case: HkCase, blobs: dict[str, bytes]) -> list[Upload]:
     return uploads
 
 
+BLANK_DARK_SHARE = 0.001     # a page with fewer non-white pixels than this share (and no text) is blank
+
+
+def is_blank_page(page) -> bool:
+    """No text and (almost) nothing drawn: the empty last page Word often adds."""
+    import fitz
+    if page.get_text().strip():
+        return False
+    pix = page.get_pixmap(matrix=fitz.Matrix(0.3, 0.3), colorspace=fitz.csGRAY, alpha=False)
+    samples = pix.samples
+    dark = sum(1 for b in samples if b < 235)
+    return dark <= len(samples) * BLANK_DARK_SHARE
+
+
 def merge_pdf(parts: list[tuple[str, bytes]]) -> bytes:
-    """One PDF from PDFs and images (jpg, png, gif, tif), pages in the given order."""
+    """One PDF from PDFs and images (jpg, png, gif, tif), pages in the given order, blank pages left out
+    (all pages blank: kept as they are)."""
     import fitz
     out = fitz.open()
     try:
@@ -178,6 +193,9 @@ def merge_pdf(parts: list[tuple[str, bytes]]) -> bytes:
                 out.insert_pdf(src)
             finally:
                 src.close()
+        blank = [i for i, page in enumerate(out) if is_blank_page(page)]
+        if blank and len(blank) < out.page_count:
+            out.delete_pages(blank)
         return out.tobytes(garbage=3, deflate=True)
     finally:
         out.close()
