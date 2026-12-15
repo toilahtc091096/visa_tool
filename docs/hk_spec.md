@@ -15,10 +15,17 @@
 > **HK-F3** code xong 15/12 (**mục 5.2**): job phân loại trên server + 8 workflow n8n mới trong `n8n-flow/patched-hk/`. Vé + đặt phòng do hệ thống sinh: phải đặt tên, n8n không phân loại, không đọc (người dùng chốt 15/12).
 > **Chờ người dùng:** import n8n theo mục 5.2, thêm `N8N_HK_START_WEBHOOK_URL`, chạy thử 1 thư mục thật, báo file nào phân loại / đọc sai.
 > **HK-F4** code xong 15/12 (**mục 5.3**): nút "Dựng body /run-hk + xem trước" trên thẻ kết quả job. Vé + phòng lấy từ hệ thống (`hk/travel.py`); tạm thời là **file gốc** `resources/hongkong/he_thong/` (PDF từ `Ve_VNA_*.docx`, `ve_bandau_*.docx`, tên + ngày của khách khác: chỉ để thử, **không Submit**). Ngày đến đề xuất = hôm nay + 75 ngày. Việc tiếp: thay nguồn tạm bằng hệ thống sinh vé/phòng thật, rồi **HK-F5**.
-> **Lỗi đang mở (15/12):** mở lại đơn `/run-hk` trên ImmD, bấm Edit → ô "Number of travel companions" trống, báo E-2930 (mục 6.7). HK-C4 vẫn chờ HAR bước Retrieve.
+> Sau F4 (15/12, đã push): lịch sử lưu sớm (dòng `draft` khi n8n đọc xong, mục 9.3); **HK-F6** đơn xin nghỉ → ngày đi / về (WF-HK-18);
+> lịch sử đi từ visa cũ → `previous_hk` / `previous_visits` (mục 5.1); vé + phòng + lịch trình gộp 1 PDF vào ô vé (mục 3); tiền tố viết khác (`chu_ki`…).
+> **E-2930 đã rõ (mục 6.7):** ImmD trả `selectedvalueCompansion` -1 khi Retrieve đơn 0 người đi cùng. Edit tay: chọn lại "0".
+>
+> **ĐANG DỪNG Ở (15/12, làm tiếp hôm sau): sửa đơn đã lưu (Edit) qua `/run-hk` = HK-C4, mục 6.7.2.**
+> Hiện `/run-hk` chỉ tạo đơn mới. Tạm thời (cách 1): sửa body → phiên mới + captcha → chạy lại → ImmD cấp `ref_no` mới, đơn cũ chưa Submit để tự hết hạn.
+> Cách 2 (sẽ làm): body thêm `"edit": {"ref_no": …}` → searchSavedAppInfo + retrieveApp → giữ `trn` / `altTrn` / `ern` / `suppDocList` cũ → drawFormA → signingFormA → saveCase.
+> **Chờ người dùng:** HAR "Retrieve → Edit (sửa 1 ô) → tới trang ký → Save and Exit (không Submit)" đặt vào `resources/hongkong/` (gitignore).
 > Chờ người dùng bảo code.
-> HAR khai tay (Step 1 tới saveCase) nằm ở `resources/hongkong/webapp.es2.immd.gov.hk.har`, HAR mở phiên (có đủ JS) ở `2_webapp.es2.immd.gov.hk.har` (gitignore). Chưa có HAR bước Retrieve.
-> HK-C4 cần HAR mới đặt vào `resources/hongkong/` (gitignore).
+> HAR có trong `resources/hongkong/` (gitignore, không commit): `webapp.es2.immd.gov.hk.har` (khai tay tới saveCase), `2_webapp.es2.immd.gov.hk.har`
+> (mở phiên, đủ JS), `edit+webapp.es2.immd.gov.hk.har` (Retrieve: searchSavedAppInfo + retrieveApp, mục 6.7.1; có dữ liệu khách thật, xoá khi xong HK-C4).
 >
 > File HAR (`*.har`) và ghi chú có dữ liệu khách **không commit** (`.gitignore` đã chặn). Dữ liệu mẫu trong file này là **bịa**.
 
@@ -389,6 +396,44 @@ ImmD đổi giao diện (đổi tên `main.*.js` hoặc `appVer`) thì bắt HAR
   null thì về -1 → E-2930 (`showCompansion('0')`). Nghĩa là dữ liệu ImmD trả khi Retrieve **thiếu giá trị này** khi bằng 0, nghi do phía ImmD.
   Kiểm tra: mở lại đơn khai tay `241104226` (cũng 0 người đi cùng, hạn 29/12); cũng lỗi thì là ImmD, nhân viên chọn lại 0 khi Edit.
   Muốn chắc: HAR bước Retrieve (HK-C4) cho thấy ImmD trả gì.
+  **Đã xác nhận bằng HAR Retrieve (15/12):** `retrieveApp` trả `selectedvalueCompansion: -1` (số nguyên) cho đơn 0 người đi cùng
+  → lỗi do ImmD lưu / trả -1. Khi Edit tay: chọn lại "0". Khi tool gửi lại: đổi -1 thành `"0"` trước drawFormA.
+
+#### 6.7.1 HAR "Retrieve" (`edit+webapp.es2.immd.gov.hk.har`, 15/12; chỉ tới bước mở đơn, chưa có Edit / Save)
+
+Cùng phiên như khai mới (ticket `getTicketGet` → header `ticketId`, `renewTicket`, captcha `captchaValidate`), rồi:
+
+| # | Request | Body / kết quả |
+|---|---|---|
+| 1 | `POST A/pnv/common/searchSavedAppInfo` | `{"lang":"","dobDay":"DD","dobMonth":"MM","dobYear":"YYYY","flowType":"2VT","refNo":"<ref_no 9 số>","saveVer":2,` + các ô rỗng / `false` như HAR (`previousArn`, `tdExp*`, `option1..5`, `extraInfo`, `altTrn`, `companyKey`, `needPassword`, `newReference`, `inputInfo`, `readyToSave`, `emailDifferent`, `emailInvalid`, `saveCompleted`, `saveError`, `savedExpDate: null`)`}`. Đúng → `{"status":0,"trn":"<16 số>","flowType":"2VT4","webAccessToken":…}`. **Sai ngày sinh → HTTP 400 `{"errorMessages":[]}`** |
+| 2 | `POST A/pnv/visit/retrieveApp` | `{"depDobDay":"","depDobMonth":"","depDobYear":"","depPob":"","depDeclaredCnt":0,"companyKey":"","engGivenName":"","applicationCount":0,"trn":"<trn bước 1>","dob":"YYYYMMDD"}` → model đơn |
+
+Model trả về (top: `partyRole`, `appType` `2VT4`, `dob`, `appVer`, `saveExpiredOn`, `webAccessToken`, `form1003A`, `depAppInfoList`, `applicationInfo`, `trn`):
+- `form1003A` 181 khoá: **bỏ các ô trống** so với body drawFormA của tool; `selectedvalue*`, `proposedDuration` là **số nguyên** (tool gửi chuỗi).
+- `suppDocList`: đủ file đã tải lên (`docType`, `appNo`, `fullFilename`, `filename`, `thumb`, `filesize`) → gửi lại không cần tải lại file.
+- `signature` **rỗng**: muốn lưu lại phải ký lại (tool có `chu_ky` trên R2 của job).
+- `applicationInfo`: `trn`, `ern`, `altTrn`, `refNo`, `saveCnt`, `tmLastSave`, `tmSaveExpired`, `notificationEmail`, `appDob`, `caseStatus`…
+- Header: chỉ `ticketId` (như các bước khác); `webAccessToken` không thấy gửi lại ở request nào.
+
+**Sửa rồi gọi lại API (dự kiến, chưa có HAR Edit → Save):** phiên mới + captcha → 1 → 2 → sửa ô trong `form1003A` của model
+(đổi `selectedvalueCompansion` -1 → `"0"`) → `drawFormA` → `signingFormA` (gửi lại chữ ký) → `saveCase` với `trn` / `applicationInfo` của model.
+Chưa biết: `newReference` / `readyToSave` khi lưu lại, mã `refNo` có đổi không, đổi file thì `deleteFileWithTrn` + `uploadGetThumbTrn`
+dùng `trn` / `altTrn` nào. **Cần HAR:** Retrieve → Edit (sửa 1 ô) → tới Declaration / ký → **Save and Exit** (không Submit).
+
+#### 6.7.2 Sửa đơn đã lưu qua `/run-hk` (HK-C4, kế hoạch 15/12, chưa code)
+
+**Cách 1 (dùng ngay, không code):** sửa body → `/web/hk` mở phiên mới + gõ captcha → thay `session_id` → chạy lại `dry_run: false`.
+ImmD tạo đơn mới, `ref_no` mới, email mới cho khách; tải lại toàn bộ file. Đơn cũ chưa Submit thì bỏ (ImmD xoá sau 14 ngày);
+dòng cũ trong lịch sử đánh dấu bỏ, chỉ dùng `ref_no` mới để Retrieve / Submit.
+
+**Cách 2 (HK-C4):** body `/run-hk` thêm `"edit": {"ref_no": "<mã 9 số>"}` (ngày sinh lấy `case.applicant.dob`):
+1. Phiên đã qua captcha → `searchSavedAppInfo` (dobDay / dobMonth / dobYear + refNo) → `trn` đơn cũ. Sai ngày sinh → 400: báo rõ.
+2. `retrieveApp` (`trn` + `dob` YYYYMMDD) → model đơn: `suppDocList` (file đã tải), `applicationInfo`, `altTrn`, `ern`.
+3. Dựng `form1003A` từ `case` (phần đã sửa) bằng `form_builder`, nhưng dùng `trn` / `altTrn` / `ern` của đơn cũ và `suppDocList` cũ
+   (không tải lại file; nếu `case.files` đổi thì mới xoá / tải file đó). `selectedvalueCompansion` -1 → `"0"` (E-2930).
+4. `drawFormA` → `signingFormA` (ký lại bằng `chu_ky` của job) → `saveCase` → ghi `ref_no` vào **cùng dòng** `hk_applications`.
+Bước 1–2 đã có HAR (6.7.1). Bước 3–4 cần HAR "Retrieve → Edit → Save and Exit" để biết: `newReference` / `readyToSave` khi lưu lại,
+`refNo` có đổi không, đổi file dùng `trn` / `altTrn` nào. Đoán sai có thể hỏng đơn đang lưu, nên chờ HAR mới code bước 3–4.
 
 ## 7. JSON hồ sơ HK (n8n → server)
 
@@ -595,7 +640,7 @@ tiến độ, kết quả `refNo` + hạn, và danh sách hồ sơ HK.
 | HK-C3a | Trang `/web/hk` phần mở phiên: Bắt đầu khai → ảnh captcha → gõ mã → TRN; danh sách phiên; link 🇭🇰 Visa HK trên `/web` (`web/hk.html`, `web/js/hk.js`, `web/css/hk.css`) | C2a | Test endpoint + `node --check`; người dùng thử tay | **Xong** 15/12 (chờ người dùng thử với captcha thật) |
 | HK-C3b | Trang `/web/hk` phần còn lại (mục 9.4): thả thư mục, form hỏi khách, kết quả n8n, chạy `/run-hk`, `refNo`, danh sách hồ sơ HK | C2b, D3 | Chạy tay trên máy dev | **Một phần** 15/12: bảng xem trước (`hk/preview.py`, `POST /web/hk/preview`) + lệnh curl chạy thật; còn thả thư mục, form hỏi khách, nút chạy, danh sách hồ sơ |
 | HK-C3c | `/web/hk`: danh sách hồ sơ đã lưu (`GET /web/hk/applications`, CRUD `list_applications` có sẵn): tên, hộ chiếu, `ref_no`, ngày sinh, hạn lưu (còn N ngày, sắp hết tô đỏ), người chạy, trạng thái, lỗi; nút Chép `ref_no` / ngày sinh; sửa `ref_no` khi lưu lại trên ImmD; đánh dấu Đã nộp (`submitted`) | C1 | Test endpoint + `node --check`; người dùng thử | **Xong** 15/12 (`tests/test_hk_web.py`; chờ người dùng thử trên server có DB) |
-| HK-C4 | Server tự mở lại đơn: từ phiên đã qua captcha gọi `retrieveApp` (`ref_no` + ngày sinh) → bảng "đang lưu trên ImmD" như bảng xem trước, để đối chiếu | C2a, C3c | Cần người dùng ghi HAR bước "Retrieve Saved Application" (mục 6.7) | Chưa làm (đề xuất, chờ HAR) |
+| HK-C4 | Server tự mở lại đơn: từ phiên đã qua captcha gọi `searchSavedAppInfo` + `retrieveApp` (`ref_no` + ngày sinh) → bảng "đang lưu trên ImmD" như bảng xem trước, để đối chiếu; sau đó sửa + lưu lại | C2a, C3c | HAR Retrieve đã có (mục 6.7.1); phần sửa + lưu lại chờ HAR Edit → Save and Exit | Chưa làm (mở được phần Retrieve) |
 | **HK-F1** | Chốt bộ file ban đầu: tiền tố bắt buộc / AI tự phân loại / kiểm tra trên trình duyệt / đổi tên sau phân loại (mục 3.1) | — | Người dùng duyệt mục 3.1 | **Xong** 15/12 (đã duyệt) |
 | HK-F2 | `/web/hk` thả thư mục: đọc tên file theo mục 3.1, kiểm tra C (định dạng, ≤ 5MB, 1 `anh_the` JPEG, 1 `chu_ky`, số `cv_*`), bảng "file → loại (tiền tố / chờ AI)" + form hỏi khách (mục 4). Chưa gửi đi đâu | F1 | Test + `node --check`; người dùng thả thư mục mẫu | **Xong** 15/12 (`web/js/hk_file_check.js` + `hk_new.js`, `tests/hk_file_check_cases.js` 15/15; chờ người dùng thử) |
 | HK-F3 | Phân loại + đọc thông tin bằng AI ở **n8n** (chốt 15/12): WF phân loại + mỗi loại giấy một WF đọc (hộ chiếu, CCCD, CMCV, CMTC, visa cũ; vé + phòng không đọc), câu lệnh mục 5.1; đổi ảnh thẻ sang JPEG. Làm theo quy ước n8n (`docs/n8n-improvement-tracker.md` mục 0) | F2 | Thư mục mẫu ra đúng loại + đúng thông tin | **Code xong** 15/12 (mục 5.2; test giả lập 67 test HK). Bỏ WF đọc vé / phòng 15/12. **Chờ người dùng:** import n8n + `.env` + chạy thử 1 thư mục thật |
@@ -634,3 +679,5 @@ tiến độ, kết quả `refNo` + hạn, và danh sách hồ sơ HK.
 | 2026-12-15 | WF-HK-16 đọc thêm `visas` + `exit_date`, cảnh báo visa chưa dùng; `case_builder._history`: HK → `previous_hk`, nước khác → `previous_visits`, lọc 36 tháng / ngày tương lai / nước lạ, mới nhất 3, form khai thì form thắng, file visa không khớp chuyến → `khac`. Test HK 82/82 |
 | 2026-12-15 | Trình duyệt nhận thêm cách viết tiền tố: `chu_ki` / `chuky` / `chuki` = chữ ký, `anhthe` = ảnh thẻ, `don_xin_nghi` / `xin_nghi` / `donnghi` = đơn xin nghỉ (người dùng thử thật: `chu_ki.png` bị "Chờ AI") |
 | 2026-12-15 | `/run-hk` gộp vé + đặt phòng + lịch trình thành 1 PDF vào ô vé (`TRANSPORT_ARRANGE`), bỏ khỏi `OTHER` (lỗi thật: OTHER 6 file). Trình duyệt không còn tính phòng / lịch trình vào Other. Gộp lỗi hoặc > 5MB thì báo trong danh sách lỗi. Test HK 83/83; gộp 2 file `he_thong` + lịch trình = 540KB |
+| 2026-12-15 | Phân tích HAR Retrieve (mục 6.7.1): `searchSavedAppInfo` (ngày sinh + ref_no → `trn`) → `retrieveApp` (`trn` + `dob` YYYYMMDD → model đơn, file đã tải giữ nguyên, chữ ký rỗng). E-2930 xác nhận: ImmD trả `selectedvalueCompansion` -1. Phần sửa + lưu lại chờ HAR Edit → Save and Exit |
+| 2026-12-15 | Người dùng hỏi sửa đơn đã lưu qua `/run-hk`: ghi kế hoạch mục 6.7.2 (cách 1 chạy lại → `ref_no` mới; cách 2 = HK-C4 `edit.ref_no`, chờ HAR Edit → Save and Exit). Dừng ngày, làm tiếp hôm sau |
