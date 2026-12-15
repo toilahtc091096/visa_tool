@@ -1,0 +1,140 @@
+"""hk/travel.py + hk/case_builder.py (docs/hk_spec.md HK-F4): job result + form + system ticket/hotel -> /run-hk body."""
+import shutil
+import tempfile
+import unittest
+from datetime import date
+from pathlib import Path
+from unittest import mock
+
+from hk import case_builder, jobs, run, travel
+from hk import session as hs
+from hk.models import RunHkRequest
+from tests.test_hk_run import MOCK, ImmdFake, patch_side_effects
+from tests.test_hk_session import Clock
+
+ROOT = Path(__file__).resolve().parent.parent
+
+FORM = {
+    "applicant": {"phone": "0912345678", "email": "khach.mau@example.com", "marital": "B"},
+    "job": {"customer_group": "employee"},
+    "trip": {"entry_date": "01/03/2027", "days": 5, "journeys": "S", "tour": False, "itinerary": "",
+             "previous_hk": [], "previous_visits": [], "companions": []},
+}
+PASSPORT = {"surname": "NGUYEN", "given_names": "VAN A", "sex": "M", "dob": "01/02/1990", "place_of_birth": "HA NOI",
+            "nationality": "VNM", "passport_no": "C0000000", "passport_issue": "01/01/2024",
+            "passport_expiry": "01/01/2034", "passport_place": "HA NOI"}
+RESULT = [  # what n8n sends back for resources/hongkong/mock_case (no ticket / hotel in the folder)
+    {"name": "passport.jpg", "kind": "passport", "by": "ai", "data": PASSPORT},
+    {"name": "anh_the.png", "kind": "photo", "by": "prefix", "data": {}},
+    {"name": "chu_ky.png", "kind": "signature", "by": "prefix", "data": {}},
+    {"name": "cccd_truoc.jpg", "kind": "cccd_truoc", "by": "ai", "data": {"id_no": "001090000001"}},
+    {"name": "cccd_sau.jpg", "kind": "cccd_sau", "by": "ai", "data": {"address_lines": ["SO 1 PHO MAU", "PHUONG MAU", "HA NOI"]}},
+    {"name": "xn_cong_viec.pdf", "kind": "xn_cong_viec", "by": "prefix",
+     "data": {"occupation": "COMPANY EMPLOYEE", "employer_name": "SAMPLE COMPANY LIMITED", "salary_vnd_avg": 25000000,
+              "employer_address_lines": ["SO 2 DUONG MAU", "QUAN MAU", "HA NOI"]}},
+    {"name": "xn_so_du.pdf", "kind": "xn_so_du", "by": "prefix", "data": {"balance_vnd": 200000000}},
+    {"name": "visa_nhat.jpg", "kind": "visa_cu", "by": "ai", "data": {"trips": [{"country": "JAPAN", "entry_date": "10/01/2024"}]}},
+]
+
+
+def job(result=RESULT, form=FORM, status="done"):
+    return {"job_id": "hk-abcd1234", "house": "HAI", "prefix": "hk_jobs/hk-abcd1234/", "status": status,
+            "draft_json": {"form": form}, "result_json": {"files": result}}
+
+
+class TravelTest(unittest.TestCase):
+    def test_trip_fields_follow_dates(self):
+        t = travel.trip_fields("01/03/2027", 5)
+        self.assertEqual(t["flight_arr"], "VN592 01/03/2027 10:25 HAN-HKG 13:30")
+        self.assertEqual(t["flight_dep"], "VN593 05/03/2027 14:30 HKG-HAN 15:35")
+        self.assertEqual(t["accommodation"], "HARBOUR GRAND KOWLOON")
+
+    def test_suggest_entry_2_to_3_months(self):
+        d = travel.suggest_entry(date(2026, 12, 15))
+        self.assertTrue(60 <= (d - date(2026, 12, 15)).days <= 92, d)
+
+    def test_system_files_are_pdfs(self):
+        for kind in ("ve", "dat_phong"):
+            self.assertTrue(travel.file_bytes(kind).startswith(b"%PDF"), kind)
+
+
+class CaseBuilderTest(unittest.TestCase):
+    def test_full_case_is_valid(self):
+        out = case_builder.build(job())
+        self.assertEqual(out["missing"], [])
+        self.assertEqual(out["system_files"], ["ve", "dat_phong"])
+        body = out["body"]
+        RunHkRequest.model_validate(body)
+        c = body["case"]
+        self.assertEqual((body["r2_folder"], body["dry_run"]), ("hk_jobs/hk-abcd1234", True))
+        self.assertEqual(c["applicant"]["address_lines"], ["SO 1 PHO MAU", "PHUONG MAU", "HA NOI"])
+        self.assertEqual((c["job"]["deposit_vnd"], c["job"]["salary_vnd_avg"]), (200000000, 25000000))
+        self.assertEqual(c["trip"]["previous_visits"], [{"date": "10/01/2024", "country": "JAPAN"}])
+        self.assertEqual(c["trip"]["flight_dep"], "VN593 05/03/2027 14:30 HKG-HAN 15:35")
+        kinds = {f["name"]: f["kind"] for f in c["files"]}
+        self.assertEqual((kinds["ve_he_thong.pdf"], kinds["dat_phong_he_thong.pdf"]), ("ve", "dat_phong"))
+        self.assertNotIn("chu_ky.png", kinds)
+        self.assertEqual(c["signature"], {"name": "chu_ky.png"})
+        self.assertTrue(any("KHÔNG Submit" in n for n in out["notes"]))
+
+    def test_own_ticket_in_folder_is_kept(self):
+        res = RESULT + [{"name": "ve.pdf", "kind": "ve", "by": "prefix", "data": {}}]
+        out = case_builder.build(job(res))
+        self.assertEqual(out["system_files"], ["dat_phong"])
+
+    def test_missing_is_listed_by_name(self):
+        res = [f for f in RESULT if not f["kind"].startswith("cccd") and f["kind"] != "signature"]
+        res[0] = {**res[0], "data": {**PASSPORT, "dob": ""}}
+        form = {**FORM, "applicant": {"phone": "", "email": "x@y.zz", "marital": "B"}}
+        out = case_builder.build(job(res, form))
+        for label in ("Ngày sinh (hộ chiếu)", "Địa chỉ thường trú (CCCD mặt sau)", "Số điện thoại khách", "Chữ ký khách (chu_ky)"):
+            self.assertIn(label, out["missing"])
+
+    def test_companion_from_cv_passport(self):
+        res = RESULT + [{"name": "cv_b.jpg", "kind": "cv", "by": "prefix",
+                         "data": {"surname": "TRAN", "given_names": "THI B", "sex": "F", "dob": "02/03/1992"}}]
+        form = {**FORM, "trip": {**FORM["trip"], "companions": [{"file": "cv_b.jpg", "relation": "FRIEND"}]}}
+        c = case_builder.build(job(res, form))["body"]["case"]
+        self.assertEqual(c["trip"]["companions"][0]["surname"], "TRAN")
+
+    def test_job_not_done(self):
+        with self.assertRaises(jobs.HkJobError):
+            case_builder.build(job(status="classifying"))
+
+
+class CaseDryRunTest(unittest.TestCase):
+    """The built body goes through the real /run-hk dry run (files from a local copy of the job folder)."""
+
+    def setUp(self):
+        self.store = hs.HkSessionStore(client_factory=ImmdFake, clock=Clock())
+        for x in (mock.patch.object(hs, "log_event"), mock.patch.object(run, "log_event"),
+                  mock.patch.object(self.store, "_ensure_keeper")):
+            x.start()
+            self.addCleanup(x.stop)
+        patch_side_effects(self)
+        tmp = tempfile.TemporaryDirectory(dir=ROOT / "resources" / "hongkong")
+        self.addCleanup(tmp.cleanup)
+        self.folder = Path(tmp.name)
+        for f in MOCK.iterdir():
+            if f.suffix in (".jpg", ".png", ".pdf"):
+                shutil.copy(f, self.folder / f.name)
+        for kind, name in travel.CASE_FILE.items():
+            (self.folder / name).write_bytes(travel.file_bytes(kind))
+
+    def test_dry_run_fills_flights_and_hotel(self):
+        body = case_builder.build(job())["body"]
+        body.pop("r2_folder")
+        body["local_folder"] = self.folder.relative_to(ROOT).as_posix()
+        r = run.run(RunHkRequest.model_validate(body), self.store)
+        form = r["body"]["form1003A"]
+        self.assertIn("VN592", form["flightInfoArr"])
+        self.assertIn("VN593", form["flightInfoDep"])
+        ups = {u["name"]: u["file_type"] for u in r["uploads"]}
+        self.assertEqual(ups["ve_he_thong.pdf"], "TRANSPORT_ARRANGE")
+        self.assertEqual(ups["dat_phong_he_thong.pdf"], "OTHER")
+        self.assertIn("lich_trinh.pdf", ups)
+        self.assertIn("HARBOUR GRAND KOWLOON", r["itinerary"]["summary"].upper())
+
+
+if __name__ == "__main__":
+    unittest.main()

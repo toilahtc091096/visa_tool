@@ -11,7 +11,10 @@
 > 15/12: xong **HK-C3c**. Người dùng chạy thật `/run-hk` với hồ sơ mẫu → ImmD lưu đúng (`ref_no` có, mở lại trên ImmD khớp).
 > **Đang dừng ở (15/12):** người dùng chốt luồng: thả thư mục lên web → phân loại + đọc → đẩy R2 → dựng curl → báo thiếu, chia thành **HK-F1…F5** (mục 10).
 > **HK-F1** (bộ file ban đầu, **mục 3.1**) đã duyệt: ảnh thẻ không JPEG thì n8n tự đổi; AI chạy ở n8n, mỗi loại giấy một WF.
-> **HK-F2** xong 15/12 (thẻ "Hồ sơ mới" trên `/web/hk`, mục 9.4), chờ người dùng thử. Việc tiếp: **HK-F3** (n8n; cần người dùng export bản mới nhất các WF TQ liên quan vào `n8n-flow/workflows/`).
+> **HK-F2** xong 15/12 (thẻ "Hồ sơ mới" trên `/web/hk`, mục 9.4), chờ người dùng thử.
+> **HK-F3** code xong 15/12 (**mục 5.2**): job phân loại trên server + 8 workflow n8n mới trong `n8n-flow/patched-hk/`. Vé + đặt phòng do hệ thống sinh: phải đặt tên, n8n không phân loại, không đọc (người dùng chốt 15/12).
+> **Chờ người dùng:** import n8n theo mục 5.2, thêm `N8N_HK_START_WEBHOOK_URL`, chạy thử 1 thư mục thật, báo file nào phân loại / đọc sai.
+> **HK-F4** code xong 15/12 (**mục 5.3**): nút "Dựng body /run-hk + xem trước" trên thẻ kết quả job. Vé + phòng lấy từ hệ thống (`hk/travel.py`); tạm thời là **file gốc** `resources/hongkong/he_thong/` (PDF từ `Ve_VNA_*.docx`, `ve_bandau_*.docx`, tên + ngày của khách khác: chỉ để thử, **không Submit**). Ngày đến đề xuất = hôm nay + 75 ngày. Việc tiếp: thay nguồn tạm bằng hệ thống sinh vé/phòng thật, rồi **HK-F5**.
 > **Lỗi đang mở (15/12):** mở lại đơn `/run-hk` trên ImmD, bấm Edit → ô "Number of travel companions" trống, báo E-2930 (mục 6.7). HK-C4 vẫn chờ HAR bước Retrieve.
 > Chờ người dùng bảo code.
 > HAR khai tay (Step 1 tới saveCase) nằm ở `resources/hongkong/webapp.es2.immd.gov.hk.har`, HAR mở phiên (có đủ JS) ở `2_webapp.es2.immd.gov.hk.har` (gitignore). Chưa có HAR bước Retrieve.
@@ -94,6 +97,8 @@ Nhân viên bỏ mọi file của **1 khách** vào **1 thư mục phẳng** (kh
 | `chu_ky` | Ảnh chữ ký của khách | jpg / png, đúng 1 file | Không phải giấy tờ, không tải lên mục nào; server chỉnh về PNG 500×300 đưa vào `signature` |
 | `cv_<tên>` | Hộ chiếu **người đi cùng** (mỗi người 1 file) | jpg / png / pdf | AI không biết hộ chiếu nào là của khách chính. Hộ chiếu không có tiền tố = khách chính (chỉ được 1) |
 | `lich_trinh` | Lịch trình nhân viên tự làm (không bắt buộc) | pdf | Có file này thì server **không tự sinh** lịch trình. Để AI đoán nhầm thì mất lịch trình tự sinh |
+| `ve` | Vé / giữ chỗ máy bay (không cần trong thư mục) | pdf / ảnh | Do hệ thống sinh (`hk/travel.py`): không qua AI phân loại, **không AI đọc** (chốt 15/12). Thư mục không có thì server tự thêm `ve_he_thong.pdf` + số hiệu, giờ bay vào body; có thì dùng file của thư mục |
+| `dat_phong` | Xác nhận đặt phòng (không cần trong thư mục) | pdf / ảnh | Như `ve` (`dat_phong_he_thong.pdf`, tên + địa chỉ khách sạn) |
 
 **B. AI tự phân loại** (đặt tiền tố thì nhanh và chắc hơn, nhưng không bắt buộc)
 
@@ -103,8 +108,6 @@ Nhân viên bỏ mọi file của **1 khách** vào **1 thư mục phẳng** (kh
 | `cccd_truoc`, `cccd_sau` (hoặc `cccd` = 2 mặt trong 1 file) | Căn cước | mặt sau: địa chỉ thường trú → 3 dòng tiếng Anh | **Có** (cả 2 mặt) |
 | `hdld`, `qd_bo_nhiem`, `xn_cong_viec`, `gpkd`, `qd_huu`, `the_huu`, `so_luong_huu`, `the_hs_sv`, `xn_dang_hoc`, `xn_nhan_than`, `so_yeu_ly_lich`, `luong` | Chứng minh công việc | nghề, nơi làm, địa chỉ nơi làm, lương | **Có** ≥ 1 file đúng nhóm khách |
 | `so_tiet_kiem`, `xn_so_du` | Chứng minh tài chính | tổng số dư VND | **Có** ≥ 1 file |
-| `ve` | Vé / giữ chỗ máy bay (file thật) | số hiệu + ngày giờ chuyến đến / về HKG | **Có** |
-| `dat_phong` | Xác nhận đặt phòng (file thật) | tên + địa chỉ khách sạn, ngày nhận / trả | **Có** |
 | `visa_cu`, `dau_xnc` | Visa cũ, dấu xuất nhập cảnh | nước + ngày nhập cảnh (tối đa 3 chuyến trong 36 tháng) | Không |
 | `ket_hon`, `khai_sinh` | Đăng ký kết hôn, khai sinh | — | Khi đi cùng vợ/chồng, bố mẹ / anh chị em |
 | `khac` | Cà vẹt, sổ đỏ, giấy khác | — | Không. AI không xếp được loại nào thì cũng vào đây |
@@ -185,17 +188,7 @@ Bạn trích xuất từ ảnh sổ tiết kiệm / xác nhận số dư. Chỉ 
 - balance_vnd: TỔNG số dư, số nguyên VND. confirm_date: DD/MM/YYYY.
 ```
 
-**Vé máy bay**
-```
-Chỉ trả JSON: {"passenger":"","arr_flight":"","arr_date":"","dep_flight":"","dep_date":""}
-- arr_*: chuyến bay đến Hồng Kông (HKG); dep_*: chuyến rời HKG. Ngày DD/MM/YYYY. Số hiệu vd "VN592".
-```
-
-**Đặt phòng**
-```
-Chỉ trả JSON: {"guest":"","hotel_name_en":"","hotel_address_en":"","check_in":"","check_out":""}
-- hotel_name_en: tên tiếng Anh (vd "HARBOUR GRAND KOWLOON"). hotel_address_en: địa chỉ tiếng Anh. Ngày DD/MM/YYYY.
-```
+Vé máy bay, đặt phòng: **không đọc bằng AI** (do hệ thống sinh, chốt 15/12).
 
 **Visa cũ / dấu xuất nhập cảnh**
 ```
@@ -203,6 +196,50 @@ Chỉ trả JSON: {"trips":[{"country_en":"","entry_date":""}]}
 - country_en: tên nước tiếng Anh IN HOA (vd "JAPAN", "CHINA"). entry_date: DD/MM/YYYY. Chỉ lấy ngày nhập cảnh.
 ```
 
+### 5.2 Đã làm ở HK-F3 (15/12): job phân loại + bộ workflow n8n HK
+
+**Luồng:** `/web/hk` "Gửi phân loại" → `POST /web/hk/jobs` (server kiểm lại tên, đuôi, cỡ ≤ 20MB, đúng 1 `photo` + 1 `signature`)
+→ tải từng file lên R2 của nhà `hk_jobs/<job_id>/<tên gốc>` → `/start` gọi webhook n8n `visa-hk-start` → trang hỏi trạng thái 3 giây/lần.
+Thực tế file lên R2 **trước** khi phân loại (n8n trên Railway cần lấy file); đổi tên theo loại làm ở HK-F4.
+
+**Server** (`hk/jobs.py`, bảng `hk_jobs`, `database/crud/hk_job.py`): `/hk/jobs/{id}/ai-input` trả mỗi file `needs` =
+`classify` (không tiền tố) / `read` (loại cần đọc) / `photo` (ảnh thẻ không phải JPEG, kèm bản gốc base64) / `none`,
+và `pages`: PDF → 4 trang đầu, ảnh → 1 trang, đều JPEG ≤ 1280px base64 (n8n không phải tự đổi PDF). Phân loại dùng 2 trang đầu.
+n8n báo `progress` (`n8n_started`, `classified`, `error` → job `error`) và `result` → job `done`.
+
+**n8n** (`python scripts/hk_build_n8n.py` → `n8n-flow/patched-hk/`, thư mục bị gitignore như cả `n8n-flow/`: máy nào import thì chạy script ở máy đó; chỉ workflow mới, không sửa workflow TQ):
+
+| Workflow (id) | Việc |
+|---|---|
+| WF-HK-00 Web Start (`HkWf00WebStart00`) | Webhook `visa-hk-start`, kiểm `X-Api-Key`, trả OK, gọi WF-HK-01 |
+| WF-HK-01 Classify (`HkWf01Classify00`) | ai-input → file chưa đặt tên: AI phân loại (`gpt-6-luna`, 5 file/lượt) → gán loại (tiền tố > AI; AI < 50% → `khac` + ghi chú; >1 hộ chiếu chính → lỗi "đặt tên cv_") → Switch 9 nhóm → workflow đọc → Merge → `result`. Lỗi bất kỳ → `progress` error + Telegram WF-20 |
+| WF-HK-10 Passport · 11 CCCD · 12 CMCV · 13 CMTC · 16 Old Visa (không có 14 / 15: vé + phòng không đọc) | Mỗi loại giấy 1 workflow: câu lệnh mục 5.1 (hộ chiếu: thêm họ tên, giới tính, ngày sinh, nơi sinh, số, ngày cấp/hết hạn, nơi cấp) + chuẩn hoá (IN HOA không dấu, ngày DD/MM/YYYY, số tiền nguyên, CMCV tính lương trung bình) |
+| WF-HK-17 Photo JPEG | Ảnh thẻ không JPEG → Edit Image → JPEG → `/r2/images` (`hk_jobs/<job>/anh_the.jpg`) |
+
+Code các node Code = `hk/n8n_src/hk_lib.js` + `hk/n8n_src/nodes/*.js`; sửa ở đó rồi chạy lại script (test `tests/test_hk_n8n.py` báo nếu file sinh sẵn cũ).
+
+**Triển khai (người dùng):**
+1. Import vào n8n theo thứ tự: WF-HK-10, 11, 12, 13, 16, 17 → WF-HK-01 → WF-HK-00 (node Call trỏ theo id ở bảng trên; nếu n8n đổi id khi import thì chọn lại workflow trong node Call).
+   Kiểm tra credential OpenAI ở các node "Read Document" / "Classify Document" (lấy theo WF-04: `OpenAI account`). Publish WF-HK-00.
+2. `.env` cả 3 instance: `N8N_HK_START_WEBHOOK_URL=https://n8n-production-d4d9.up.railway.app/webhook/visa-hk-start`; `git pull`, khởi động lại (bảng `hk_jobs` tự tạo).
+3. Thử: `/web/hk` → thả thư mục mẫu → điền form → "Gửi phân loại" → xem thẻ "Kết quả phân loại + đọc".
+
+
+### 5.3 Đã làm ở HK-F4 (15/12): body /run-hk từ job
+
+- `hk/travel.py`: nguồn vé + phòng. `SOURCE` tạm = file gốc người dùng đưa (chốt 15/12): `resources/hongkong/he_thong/ve.pdf`
+  (từ `Ve_VNA_KhanhAnh_LE_TUAN_ANH.docx`) và `dat_phong.pdf` (từ `ve_bandau_LE_TUAN_ANH.docx`), chuyến cố định VN592 HAN 10:25 → HKG 13:30,
+  VN593 HKG 14:30 → HAN 15:35, khách sạn HARBOUR GRAND KOWLOON, 20 TAK FUNG STREET, WHAMPOA GARDEN, HUNG HOM, KOWLOON.
+  Ngày bay = ngày đến / ngày đến + số ngày − 1. **Hai file này mang tên + ngày của khách khác: chỉ dùng để thử, không Submit.**
+  Khi có hệ thống sinh vé / phòng thật: thay `SOURCE` + `file_bytes()` (giữ nguyên `trip_fields()` trả về).
+- `hk/case_builder.py` `build(job)`: form hỏi khách (email, điện thoại, hôn nhân, nhóm, ngày, người đi cùng chọn file `cv_*`)
+  + n8n đọc (hộ chiếu chính → `applicant`; CCCD mặt sau / 2 mặt → địa chỉ; CMCV → nghề, nơi làm, lương cao nhất; CMTC → tổng số dư;
+  visa cũ → `previous_visits` nếu form không khai, `visit_index` theo nước) + `travel.trip_fields()`. Thư mục không có `ve` / `dat_phong`
+  thì thêm `ve_he_thong.pdf` / `dat_phong_he_thong.pdf` và chép lên R2. `missing` = ô bắt buộc trống (theo tên dễ đọc) + lỗi kiểm tra của `RunHkRequest`.
+- Lịch trình: `/run-hk` tự sinh từ `init_5N4D` (HK-B2) theo ngày + chuyến bay + khách sạn ở trên.
+- Web: ô "Ngày đến HK" điền sẵn hôm nay + 75 ngày (2–3 tháng); thư mục thiếu vé / phòng chỉ là thông báo "Hệ thống tự thêm".
+  Job xong → nút "Dựng body /run-hk + xem trước": hiện thiếu gì, tải body JSON, đổ body vào khối "Xem trước hồ sơ" và tự bấm Xem trước
+  (dry run; khối này đã có lệnh curl chạy thật).
 ## 6. API ImmD (phân tích từ HAR ngày 15/12/2026)
 
 ### 6.1 Khoá và token
@@ -445,7 +482,11 @@ Không import gì từ `flows/`, `visa_types/`, `api/` của TQ. Được dùng 
 | `POST /run-hk` | Khoá chung `X-Api-Key` (như `/run`). Body ở mục 9.5. `dry_run` (mặc định `true`): kiểm tra + dựng body, **không gửi ImmD**. `dry_run:false` + `session_id` đã qua captcha: upload → drawFormA → signingFormA → saveCase → `ref_no`, rồi đóng phiên |
 | `POST /web/hk/preview` | Khoá người dùng `/web`. Cùng body `/run-hk`, luôn dry run; `session_id` (nếu có) phải là phiên của người đó. Trả thêm `preview` cho bảng xem trước |
 | `GET /web/hk/itinerary/{số hộ chiếu}` | PDF lịch trình của lần xem trước / chạy gần nhất (`resources/hongkong/output/`) |
-| `GET /web/hk/applications` | Danh sách hồ sơ HK đã lưu (refNo, hạn, trạng thái). Chưa làm (cùng HK-C3b); CRUD `list_applications` đã có |
+| `GET /web/hk/applications` | Danh sách hồ sơ HK đã lưu (HK-C3c). `POST /web/hk/applications/{id}` sửa `ref_no` / hạn / trạng thái |
+| `POST /web/hk/jobs` · `GET /web/hk/jobs` | Tạo job phân loại (danh sách file + loại theo tên + form hỏi khách) · job gần đây (HK-F3, mục 5.2) |
+| `POST /web/hk/jobs/{id}/files` · `/start` · `GET /web/hk/jobs/{id}` | Tải 1 file lên R2 `hk_jobs/<job>/` · gửi n8n (`N8N_HK_START_WEBHOOK_URL`) · trạng thái + kết quả |
+| `POST /web/hk/jobs/{id}/case` | Job đã đọc xong → `{body, missing, notes}`: body `/run-hk` dry run (`r2_folder` = thư mục job), chép vé / phòng của hệ thống lên R2 (HK-F4, mục 5.3) |
+| `GET /hk/jobs/{id}/ai-input` · `POST /hk/jobs/{id}/progress` · `/result` | Cho n8n (khoá chung): trang ảnh JPEG base64 · tiến độ · kết quả đọc |
 
 Phiên giữ trong bộ nhớ của instance (`hk/session.py`, `store`): mỗi người tối đa 3 phiên; luồng nền `hk-session-keeper`
 mỗi phút một lần gia hạn ticket đã quá 7 phút và đóng phiên bỏ không 30 phút. Khởi động lại server là mất phiên (nhân viên mở lại).
@@ -537,8 +578,8 @@ tiến độ, kết quả `refNo` + hạn, và danh sách hồ sơ HK.
 | HK-C4 | Server tự mở lại đơn: từ phiên đã qua captcha gọi `retrieveApp` (`ref_no` + ngày sinh) → bảng "đang lưu trên ImmD" như bảng xem trước, để đối chiếu | C2a, C3c | Cần người dùng ghi HAR bước "Retrieve Saved Application" (mục 6.7) | Chưa làm (đề xuất, chờ HAR) |
 | **HK-F1** | Chốt bộ file ban đầu: tiền tố bắt buộc / AI tự phân loại / kiểm tra trên trình duyệt / đổi tên sau phân loại (mục 3.1) | — | Người dùng duyệt mục 3.1 | **Xong** 15/12 (đã duyệt) |
 | HK-F2 | `/web/hk` thả thư mục: đọc tên file theo mục 3.1, kiểm tra C (định dạng, ≤ 5MB, 1 `anh_the` JPEG, 1 `chu_ky`, số `cv_*`), bảng "file → loại (tiền tố / chờ AI)" + form hỏi khách (mục 4). Chưa gửi đi đâu | F1 | Test + `node --check`; người dùng thả thư mục mẫu | **Xong** 15/12 (`web/js/hk_file_check.js` + `hk_new.js`, `tests/hk_file_check_cases.js` 15/15; chờ người dùng thử) |
-| HK-F3 | Phân loại + đọc thông tin bằng AI ở **n8n** (chốt 15/12): WF phân loại + mỗi loại giấy một WF đọc (hộ chiếu, CCCD, CMCV, CMTC, vé, phòng, visa cũ), câu lệnh mục 5.1; đổi ảnh thẻ sang JPEG. Làm theo quy ước n8n (`docs/n8n-improvement-tracker.md` mục 0) | F2 | Thư mục mẫu ra đúng loại + đúng thông tin | Chưa làm |
-| HK-F4 | Đổi tên theo loại → đẩy R2 (`hk/<SỐ HỘ CHIẾU>_<giờ>/`) → dựng body `/run-hk` (`case` mục 7, `r2_folder`) từ thông tin AI + form hỏi khách → hiện bảng Xem trước + curl | F3, C3b | Body dry run qua; bảng xem trước đủ ô | Chưa làm |
+| HK-F3 | Phân loại + đọc thông tin bằng AI ở **n8n** (chốt 15/12): WF phân loại + mỗi loại giấy một WF đọc (hộ chiếu, CCCD, CMCV, CMTC, visa cũ; vé + phòng không đọc), câu lệnh mục 5.1; đổi ảnh thẻ sang JPEG. Làm theo quy ước n8n (`docs/n8n-improvement-tracker.md` mục 0) | F2 | Thư mục mẫu ra đúng loại + đúng thông tin | **Code xong** 15/12 (mục 5.2; test giả lập 67 test HK). Bỏ WF đọc vé / phòng 15/12. **Chờ người dùng:** import n8n + `.env` + chạy thử 1 thư mục thật |
+| HK-F4 | Dựng body `/run-hk` (`case` mục 7, `r2_folder` = `hk_jobs/<job>`) từ thông tin AI + form hỏi khách + vé / phòng của hệ thống → hiện bảng Xem trước + curl | F3, C3b | Body dry run qua; bảng xem trước đủ ô | **Code xong** 15/12 (mục 5.3; 77 test HK). Không đổi tên file (tên trong thư mục job đã khác nhau, loại nằm ở `files[].kind`). Vé / phòng: **nguồn tạm** = file gốc. Chờ người dùng chạy thử sau F3 |
 | HK-F5 | Báo thiếu: luật mục 3 (thiếu giấy, CMTC < 50tr…) + ô bắt buộc trống của form ImmD + cảnh báo mục 7, trên web (và Telegram nếu dùng n8n). Nút "Chạy thật" thay cho curl | F4 | Thiếu CCCD / thiếu vé báo đúng tên giấy | Chưa làm |
 | HK-D1 | n8n WF-HK-01: phân loại + đọc (mục 5.1) | — | Chạy với 2 thư mục mẫu | Chưa làm (gộp vào HK-F3 nếu chọn n8n) |
 | HK-D2 | n8n WF-HK-02: luật đủ/thiếu (mục 3) | D1 | Thiếu CCCD / CMTC < 50tr báo đúng | Chưa làm (gộp vào HK-F5) |
@@ -564,3 +605,6 @@ tiến độ, kết quả `refNo` + hạn, và danh sách hồ sơ HK.
 | 2026-12-15 | Chạy thật `/run-hk` với hồ sơ mẫu: ImmD lưu, `ref_no` + `db_id` 1, người dùng mở lại trên ImmD thấy đúng (đơn bịa, không Submit, để tự hết hạn 29/12). Người dùng chốt luồng web → phân loại → R2 → curl → báo thiếu; chia HK-F1…F5. Viết mục 3.1 (bộ file ban đầu), chờ duyệt |
 | 2026-12-15 | Duyệt mục 3.1: ảnh thẻ không JPEG thì n8n tự đổi; AI ở n8n, mỗi loại giấy một WF. Người dùng báo E-2930 (số người đi cùng trống khi Edit đơn mở lại): body `/run-hk` trùng HAR khai tay, nghi ImmD không trả giá trị 0 khi Retrieve; chờ thử đơn khai tay `241104226` (mục 6.7) |
 | 2026-12-15 | 2 HAR trong `resources/hongkong/` là HAR thực tế (người dùng đổi tên). HK-F2 xong: thẻ "Hồ sơ mới" trên `/web/hk` (thả thư mục, bảng file theo tiền tố / chờ AI, kiểm tra định dạng, ≤ 5MB, 1 `anh_the`, 1 `chu_ky`, số `cv_*`, mục Other ≤ 5; form hỏi khách). `web/js/hk_file_check.js` + `hk_new.js`, test Node 15/15, chụp trang headless OK |
+| 2026-12-15 | HK-F3 code xong: bảng `hk_jobs` + `hk/jobs.py` + endpoint `/web/hk/jobs*`, `/hk/jobs/*` (ai-input: trang JPEG ≤ 1280px base64); `scripts/hk_build_n8n.py` → `n8n-flow/patched-hk/` 10 workflow (WF-HK-00, 01, 10…17), code node từ `hk/n8n_src/`; thẻ "Kết quả phân loại + đọc" trên `/web/hk`. Test HK 67/67 (gồm mô phỏng code node cả luồng bằng Node). Chưa chạy trên n8n thật: chờ người dùng import |
+| 2026-12-15 | Người dùng: vé + đặt phòng do hệ thống sinh, n8n không cần đọc. Bỏ WF-HK-14 Flight, WF-HK-15 Hotel (còn 8 workflow); `ve` / `dat_phong` sang nhóm A mục 3.1 (bắt buộc đặt tên, thiếu thì trình duyệt báo lỗi ngay, AI không gán 2 loại này) |
+| 2026-12-15 | HK-F4 code xong: `hk/travel.py` (vé + phòng của hệ thống; tạm = file gốc `Ve_VNA_*` / `ve_bandau_*` đổi sang PDF ở `resources/hongkong/he_thong/`, chỉ để thử), `hk/case_builder.py` + `POST /web/hk/jobs/{id}/case`, nút dựng body + xem trước trên `/web/hk`, ngày đến đề xuất +75 ngày. Test HK 77/77 (gồm body dựng ra chạy qua dry run thật của `/run-hk`) |

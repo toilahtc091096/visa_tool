@@ -40,18 +40,28 @@ test('tiền tố: hoa thường, dấu, gạch, số, đuôi tuỳ ý', () => {
 });
 
 test('file không tên chờ AI, giấy bắt buộc chưa thấy chỉ là info', () => {
-  const r = HK.checkFolder(F('anh_the.jpg', 'chu_ky.png', 'IMG_1.jpg', 'scan.pdf'), { companions: 0 });
+  const r = HK.checkFolder(F('anh_the.jpg', 'chu_ky.png', 've.pdf', 'dat_phong.pdf', 'IMG_1.jpg', 'scan.pdf'), { companions: 0 });
   assert.strictEqual(fileOf(r, 'IMG_1.jpg').source, 'ai');
   assert.strictEqual(r.waiting, 2);
   assert.ok(r.ok, errs(r).join('; '));
   assert.ok(r.folder.some((i) => i.level === 'info' && /AI sẽ tìm trong 2 file/.test(i.msg)));
-  assert.ok(r.needed.includes('Vé máy bay'));
+  assert.ok(r.needed.includes('Chứng minh tài chính'));
 });
 
 test('đủ tên mà thiếu giấy bắt buộc: lỗi', () => {
-  const r = HK.checkFolder(F(...GOOD.filter((n) => n !== 've.pdf')), { companions: 0 });
+  const r = HK.checkFolder(F(...GOOD.filter((n) => n !== 'xn_so_du.pdf')), { companions: 0 });
   assert.strictEqual(r.ok, false);
-  assert.ok(errs(r).some((m) => /Thiếu: Vé máy bay/.test(m)));
+  assert.ok(errs(r).some((m) => /Thiếu: Chứng minh tài chính/.test(m)));
+});
+
+test('thiếu vé + đặt phòng: hệ thống tự thêm (info, không chặn)', () => {
+  const r = HK.checkFolder(F(...GOOD.filter((n) => n !== 've.pdf' && n !== 'dat_phong.pdf')), { companions: 0 });
+  assert.ok(r.ok, errs(r).join('; '));
+  assert.ok(r.folder.some((i) => i.level === 'info' && /Hệ thống tự thêm: vé máy bay, đặt phòng/.test(i.msg)));
+});
+
+test('ngày đến đề xuất: +75 ngày', () => {
+  assert.strictEqual(HK.suggestEntry('2026-12-15T10:00:00'), '2027-02-28');
 });
 
 test('cccd 2 mặt 1 file đủ cả trước và sau', () => {

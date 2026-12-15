@@ -54,7 +54,7 @@
         <label>Email khách<input name="email" type="email" placeholder="khach@example.com"></label>
         <label>Nhóm khách<select name="customer_group"></select></label>
         <label>Hôn nhân<select name="marital"></select></label>
-        <label>Ngày đến HK<input name="entry_date" type="date"></label>
+        <label>Ngày đến HK <small class="sub">(đề xuất +2-3 tháng)</small><input name="entry_date" type="date"></label>
         <label>Số ngày ở<input name="days" type="number" min="1" max="99" value="5"></label>
         <label>Số lần nhập cảnh<select name="journeys"></select></label>
         <label class="check"><input name="tour" type="checkbox"> Đi tour</label>
@@ -71,10 +71,29 @@
       <datalist id="hkRelations"></datalist>
       <ul id="hkFormIssues" class="issue-list"></ul>
       <div class="send-row">
-        <button id="btnHkSend" class="btn primary" type="button" disabled title="Bước HK-F3 (n8n) chưa làm">Gửi phân loại (n8n)</button>
+        <button id="btnHkSend" class="btn primary" type="button" disabled>Gửi phân loại (n8n)</button>
         <span id="hkReady" class="sub"></span>
       </div>
-      <details><summary class="sub">Dữ liệu sẽ gửi n8n</summary><pre id="hkDraft" class="code"></pre></details>
+      <details><summary class="sub">Dữ liệu sẽ gửi</summary><pre id="hkDraft" class="code"></pre></details>
+    </div>
+
+    <div id="hkJob" class="card hidden">
+      <h2>Kết quả phân loại + đọc</h2>
+      <p id="hkJobHead" class="sub"></p>
+      <ul id="hkJobSteps" class="issue-list"></ul>
+      <ul id="hkJobNotes" class="issue-list"></ul>
+      <div id="hkJobFiles"></div>
+      <div id="hkCase" class="hidden">
+        <h3>Body /run-hk</h3>
+        <ul id="hkCaseMissing" class="issue-list"></ul>
+        <ul id="hkCaseNotes" class="issue-list"></ul>
+        <p class="sub">Body đã được đưa xuống ô "Xem trước hồ sơ" bên dưới và tự bấm Xem trước (dry run, không gửi ImmD).</p>
+        <a id="hkCaseDownload" class="btn ghost" download>Tải body JSON</a>
+      </div>
+      <div class="actions">
+        <button id="btnHkCase" class="btn hidden" type="button">Dựng body /run-hk + xem trước</button>
+        <button id="btnHkJobClose" class="btn ghost" type="button">Đóng</button>
+      </div>
     </div>
 
     <div class="card">

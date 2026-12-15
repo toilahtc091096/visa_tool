@@ -41,6 +41,8 @@ Tab "Chạy curl": dán curl từ Telegram, sửa JSON, chạy `/run` trên đú
 Chọn thư mục trên máy để tải thẳng lên bucket của nhà; trang hiện tiến độ n8n và đồng hồ.
 
 - Biến `.env` (instance 10000): `N8N_START_WEBHOOK_URL=https://<n8n>/webhook/visa-start`, `VISA_API_KEY`.
+- Visa HK (`/web/hk`, cả 3 instance): `N8N_HK_START_WEBHOOK_URL=https://<n8n>/webhook/visa-hk-start`.
+  Workflow n8n HK sinh bằng `python scripts/hk_build_n8n.py` vào `n8n-flow/patched-hk/` (docs/hk_spec.md mục 5.2).
 - Tài khoản: `python scripts\web_user.py add <tên> <MÃ_NHÂN_VIÊN>` (hỏi mật khẩu),
   `disable <tên>` để khoá. Mã nhân viên khớp biến Telegram trên Railway (`TELE_<MÃ>_<NHÀ>_*`).
 - Mỗi người có `api_key` riêng (bảng `web_users`), trang tự gửi kèm sau khi đăng nhập.

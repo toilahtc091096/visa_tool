@@ -14,7 +14,7 @@ INCOME_KINDS = {"hdld", "qd_bo_nhiem", "xn_cong_viec", "gpkd", "qd_huu", "the_hu
                 "the_hs_sv", "xn_dang_hoc", "xn_nhan_than", "so_yeu_ly_lich", "luong"}
 DEPOSIT_KINDS = {"so_tiet_kiem", "xn_so_du"}
 VISIT_KINDS = {"visa_cu", "dau_xnc"}
-OTHER_KINDS = {"cccd_truoc", "cccd_sau", "ket_hon", "khai_sinh", "dat_phong", "lich_trinh", "khac", "cv"}
+OTHER_KINDS = {"cccd_truoc", "cccd_sau", "cccd", "ket_hon", "khai_sinh", "dat_phong", "lich_trinh", "khac", "cv"}
 FILE_KINDS = {"passport", "photo", "ve"} | INCOME_KINDS | DEPOSIT_KINDS | VISIT_KINDS | OTHER_KINDS
 
 

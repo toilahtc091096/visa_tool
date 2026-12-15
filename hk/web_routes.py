@@ -9,13 +9,15 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Body, HTTPException, Request
+from fastapi import APIRouter, Body, File, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, Response
 
 from pydantic import ValidationError
 
-from database.crud import hk_application
+from database.crud import hk_application, hk_job
 from database.crud.web_user import get_web_user_by_api_key
+from hk import case_builder
+from hk import jobs as hk_jobs
 from hk import run as hk_run
 from hk import session as hk_session
 from hk.models import RunHkRequest
@@ -191,6 +193,87 @@ def hk_application_update(request: Request, app_id: int, payload: dict[str, Any]
     log_event({"event": "hk_application_updated", "id": app_id, "user": user["username"], "changes": changes})
     updated.pop("payload_json", None)
     return {"ok": True, "application": _with_expiry(updated, date.today())}
+
+
+# ---- classify jobs: /web/hk folder -> R2 -> n8n (hk/jobs.py, docs/hk_spec.md HK-F3) ----
+
+def _job_call(fn, *args):
+    try:
+        return fn(*args)
+    except hk_jobs.HkJobError as exc:
+        raise HTTPException(status_code=exc.status, detail={"ok": False, "error": exc.message})
+
+
+def _my_job(request: Request, job_id: str) -> tuple[dict, dict]:
+    user = _user(request)
+    return user, _job_call(hk_jobs.load, job_id, user["username"], _is_admin(user))
+
+
+@router.post("/web/hk/jobs")
+def hk_job_create(request: Request, payload: dict[str, Any] = Body(...)):
+    user = _user(request)
+    return {"ok": True, **_job_call(hk_jobs.create_job, user["username"], payload)}
+
+
+@router.get("/web/hk/jobs")
+def hk_job_list(request: Request):
+    user = _user(request)
+    return {"ok": True, "jobs": hk_job.list_jobs("" if _is_admin(user) else user["username"])}
+
+
+@router.post("/web/hk/jobs/{job_id}/files")
+async def hk_job_upload(request: Request, job_id: str, file: UploadFile = File(...)):
+    _, job = _my_job(request, job_id)
+    data = await file.read()
+    name = (file.filename or "").replace("\\", "/").rsplit("/", 1)[-1]
+    return {"ok": True, **_job_call(hk_jobs.upload_file, job, name, data, file.content_type or "")}
+
+
+@router.post("/web/hk/jobs/{job_id}/start")
+def hk_job_start(request: Request, job_id: str):
+    user, job = _my_job(request, job_id)
+    return {"ok": True, **_job_call(hk_jobs.start, job, user.get("staff_code") or user["username"])}
+
+
+@router.get("/web/hk/jobs/{job_id}")
+def hk_job_status(request: Request, job_id: str):
+    _, job = _my_job(request, job_id)
+    return {"ok": True, **hk_jobs.public(job)}
+
+
+@router.post("/web/hk/jobs/{job_id}/case")
+def hk_job_case(request: Request, job_id: str):
+    """Body of /run-hk (dry run) from the job: form + what n8n read + the system's ticket / hotel (HK-F4)."""
+    _, job = _my_job(request, job_id)
+    out = _job_call(case_builder.build, job)
+    if out["system_files"]:
+        try:
+            case_builder.put_system_files(job, out["system_files"])
+        except Exception as exc:          # R2 down: the body is still worth showing
+            out["notes"].append(f"Chưa chép được vé / phòng của hệ thống lên R2 ({exc.__class__.__name__})")
+    log_event({"event": "hk_job_case", "job_id": job_id, "missing": len(out["missing"])})
+    return {"ok": True, **out}
+
+
+# n8n side (outside /web: the access guard asks for the shared X-Api-Key)
+@router.get("/hk/jobs/{job_id}/ai-input")
+def hk_job_ai_input(job_id: str):
+    job = _job_call(hk_jobs.load, job_id)
+    return {"ok": True, **hk_jobs.ai_input(job)}
+
+
+@router.post("/hk/jobs/{job_id}/progress")
+def hk_job_progress(job_id: str, payload: dict[str, Any] = Body(...)):
+    job = _job_call(hk_jobs.load, job_id)
+    hk_jobs.add_progress(job, payload.get("step", ""), payload.get("message", ""))
+    return {"ok": True}
+
+
+@router.post("/hk/jobs/{job_id}/result")
+def hk_job_result(job_id: str, payload: dict[str, Any] = Body(...)):
+    job = _job_call(hk_jobs.load, job_id)
+    result = _job_call(hk_jobs.save_result, job, payload)
+    return {"ok": True, "files": len(result["files"])}
 
 
 @router.post("/run-hk")

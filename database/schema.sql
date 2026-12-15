@@ -327,3 +327,21 @@ CREATE TABLE IF NOT EXISTS hk_applications (
 );
 CREATE INDEX IF NOT EXISTS idx_hk_applications_passport ON hk_applications (passport_no);
 CREATE INDEX IF NOT EXISTS idx_hk_applications_ref ON hk_applications (ref_no);
+
+-- HK classify jobs (docs/hk_spec.md HK-F3): files staged on R2 under prefix, n8n classifies + reads them.
+CREATE TABLE IF NOT EXISTS hk_jobs (
+    job_id TEXT PRIMARY KEY,
+    created_by TEXT NOT NULL DEFAULT '',
+    house TEXT NOT NULL DEFAULT '',
+    folder TEXT NOT NULL DEFAULT '',
+    prefix TEXT NOT NULL DEFAULT '',
+    draft_json JSONB NOT NULL DEFAULT '{}'::jsonb,
+    uploaded_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+    status TEXT NOT NULL DEFAULT 'uploading',
+    steps_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+    result_json JSONB NOT NULL DEFAULT '{}'::jsonb,
+    error TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_hk_jobs_user ON hk_jobs (created_by, created_at DESC);

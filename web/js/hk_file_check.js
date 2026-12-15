@@ -37,8 +37,8 @@
     luong: ['luong', 'Sao kê lương', 'B'],
     so_tiet_kiem: ['so_tiet_kiem', 'Sổ tiết kiệm', 'B'],
     xn_so_du: ['xn_so_du', 'Xác nhận số dư', 'B'],
-    ve: ['ve', 'Vé máy bay', 'B'],
-    dat_phong: ['dat_phong', 'Đặt phòng', 'B'],
+    ve: ['ve', 'Vé máy bay', 'A'],
+    dat_phong: ['dat_phong', 'Đặt phòng', 'A'],
     visa_cu: ['visa_cu', 'Visa cũ', 'B'],
     dau_xnc: ['dau_xnc', 'Dấu xuất nhập cảnh', 'B'],
     ket_hon: ['ket_hon', 'Đăng ký kết hôn', 'B'],
@@ -57,8 +57,6 @@
     ['CCCD mặt sau', ['cccd_sau', 'cccd']],
     ['Chứng minh công việc', INCOME],
     ['Chứng minh tài chính', DEPOSIT],
-    ['Vé máy bay', ['ve']],
-    ['Đặt phòng', ['dat_phong']],
   ];
 
   function slug(name) {
@@ -131,6 +129,9 @@
     if (signs.length > 1) fail(`Có ${signs.length} file chu_ky, chỉ được 1`);
     if (of('passport').length > 1) fail('Có 2 file tên passport: hộ chiếu người đi cùng đặt tên cv_<tên>');
     if (of('lich_trinh').length > 1) fail('Chỉ được 1 file lich_trinh');
+    // vé + phòng do hệ thống sinh (hk/travel.py), không cần trong thư mục; AI không tìm hộ (mục 3.1 A)
+    const sys = ['ve', 'dat_phong'].filter((k) => !of(k).length).map((k) => PREFIXES[k][1].toLowerCase());
+    if (sys.length) folder.push({ level: 'info', msg: `Hệ thống tự thêm: ${sys.join(', ')} (kèm chuyến bay + khách sạn vào body /run-hk)` });
     const cvs = of('cv');
     if (cvs.length !== companions) {
       fail(`Form khai ${companions} người đi cùng nhưng thư mục có ${cvs.length} file cv_* (hộ chiếu người đi cùng)`);
@@ -157,6 +158,13 @@
   const RELATIONS = ['FRIEND', 'SPOUSE', 'FATHER', 'MOTHER', 'SON', 'DAUGHTER', 'BROTHER', 'SISTER', 'RELATIVE', 'COLLEAGUE'];
 
   /** "2027-03-01" hoặc "01/03/2027" -> "01/03/2027"; sai thì "". */
+  /** Ngày đến đề xuất: hôm nay + 75 ngày (2-3 tháng, như hk/travel.py SUGGEST_DAYS), dạng YYYY-MM-DD cho ô date. */
+  function suggestEntry(today) {
+    const t = today ? new Date(today) : new Date();
+    const d = new Date(Date.UTC(t.getFullYear(), t.getMonth(), t.getDate() + 75));
+    return d.toISOString().slice(0, 10);
+  }
+
   function toDmy(value) {
     const s = String(value || '').trim();
     let d, m, y;
@@ -235,7 +243,7 @@
     };
   }
 
-  const api = { checkFolder, checkForm, prefixOf, slug, toDmy, PREFIXES, MARITAL, GROUPS, JOURNEYS, RELATIONS };
+  const api = { checkFolder, checkForm, prefixOf, slug, toDmy, suggestEntry, PREFIXES, MARITAL, GROUPS, JOURNEYS, RELATIONS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.HkFileCheck = api;
 })(typeof window !== 'undefined' ? window : globalThis);
