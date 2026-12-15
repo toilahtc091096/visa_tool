@@ -79,3 +79,18 @@ h3 { font-size: 14px; margin: 14px 0 6px; }
 pre.code { background: var(--page); border: 1px solid var(--grid); border-radius: 8px; padding: 10px 12px; margin: 0 0 8px;
            font: 12px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
 .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; border: 1px solid var(--grid); color: var(--text-2); }
+
+/* applications saved on ImmD */
+.app-filter { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+.app-filter input[type="search"] { flex: 1 1 260px; height: 36px; padding: 0 10px; border: 1px solid var(--axis); border-radius: 7px;
+                                   background: var(--surface); color: var(--text); font: inherit; }
+.scroll { overflow-x: auto; }
+table.apps td { vertical-align: top; }
+table.apps td small { display: block; color: var(--muted); font-size: 12px; }
+table.apps td small.clip { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+table.apps code { font: 13px ui-monospace, Consolas, monospace; font-weight: 600; }
+table.apps tr.soon td { background: color-mix(in srgb, var(--bad) 8%, transparent); }
+table.apps tr.done td { color: var(--muted); }
+table.apps td.acts { white-space: nowrap; }
+.bad { color: var(--bad); font-weight: 600; }
+.btn.mini { height: 26px; padding: 0 6px; font-size: 12px; }

@@ -95,6 +95,73 @@ class HkWebTest(unittest.TestCase):
         self.assertTrue(self.post(f"/web/hk/session/{sid}/close").json()["ok"])
         self.assertEqual(self.client.get(f"/web/hk/session/{sid}", headers={"X-Api-Key": "user-key"}).status_code, 404)
 
+    def _apps_db(self):
+        from datetime import date, timedelta
+        from hk import web_routes as wr
+        today = date.today()
+        rows = {
+            1: {"id": 1, "created_by": "bao", "full_name": "NGUYEN VAN A", "passport_no": "C0000001", "ref_no": "100000001",
+                "dob": "01/02/1990", "save_expired_at": (today + timedelta(days=2)).strftime("%Y%m%d"), "status": "saved",
+                "error": "", "created_at": "2026-12-01T10:00:00+07:00"},
+            2: {"id": 2, "created_by": "long", "full_name": "TRAN THI B", "passport_no": "C0000002", "ref_no": "100000002",
+                "dob": "03/04/1985", "save_expired_at": "", "status": "saved", "error": "",
+                "created_at": (today - timedelta(days=4)).isoformat() + "T09:00:00+07:00"},
+            3: {"id": 3, "created_by": "bao", "full_name": "LE C", "passport_no": "C0000003", "ref_no": "", "dob": "05/06/1970",
+                "save_expired_at": "", "status": "error", "error": "upload: 500", "created_at": "2026-12-02T10:00:00+07:00"},
+        }
+        calls = []
+
+        def update(app_id, changes):
+            calls.append((app_id, changes))
+            rows[app_id] = {**rows[app_id], **changes}
+            return dict(rows[app_id])
+
+        for x in (mock.patch.object(wr.hk_application, "list_applications", side_effect=lambda q="": [dict(r) for r in rows.values()]),
+                  mock.patch.object(wr.hk_application, "get_application", side_effect=lambda i: dict(rows[i]) if i in rows else None),
+                  mock.patch.object(wr.hk_application, "update_application", side_effect=update),
+                  mock.patch.object(wr, "log_event")):
+            x.start()
+            self.addCleanup(x.stop)
+        return today, calls
+
+    def test_applications_list_with_days_left(self):
+        from datetime import timedelta
+        today, _ = self._apps_db()
+        self.assertEqual(self.client.get("/web/hk/applications").status_code, 401)
+        d = self.client.get("/web/hk/applications", headers={"X-Api-Key": "long-key"}).json()
+        by_id = {r["id"]: r for r in d["applications"]}
+        self.assertEqual(len(by_id), 3)                                   # everyone sees all rows
+        self.assertEqual((by_id[1]["days_left"], by_id[1]["expiry_estimated"]), (2, False))
+        self.assertEqual(by_id[1]["expires_on"], (today + timedelta(days=2)).isoformat())
+        self.assertEqual((by_id[2]["days_left"], by_id[2]["expiry_estimated"]), (10, True))   # created 4 days ago + 14
+        self.assertIsNone(by_id[3]["days_left"])                          # error, no ref_no
+
+    def test_application_update_ref_status_and_owner(self):
+        from datetime import timedelta
+        today, calls = self._apps_db()
+        self.assertEqual(self.post("/web/hk/applications/1", {"status": "submitted"}, key="long-key").status_code, 403)
+        self.assertEqual(self.post("/web/hk/applications/9", {"status": "submitted"}).status_code, 404)
+        self.assertEqual(self.post("/web/hk/applications/1", {"ref_no": "12 34"}).status_code, 400)
+        self.assertEqual(self.post("/web/hk/applications/1", {}).status_code, 400)
+
+        r = self.post("/web/hk/applications/1", {"ref_no": "100000009"}).json()
+        self.assertEqual(calls[-1], (1, {"ref_no": "100000009",
+                                         "save_expired_at": (today + timedelta(days=14)).strftime("%Y%m%d")}))
+        self.assertEqual((r["application"]["ref_no"], r["application"]["days_left"]), ("100000009", 14))
+
+        self.post("/web/hk/applications/1", {"save_expired_at": "31/12/2026"})
+        self.assertEqual(calls[-1], (1, {"save_expired_at": "20261231"}))
+        self.assertEqual(self.post("/web/hk/applications/1", {"save_expired_at": "mai"}).status_code, 400)
+
+        self.assertEqual(self.post("/web/hk/applications/1", {"status": "submitted"}).json()["application"]["status"], "submitted")
+
+    def test_update_application_rejects_unknown_status(self):
+        from database.crud import hk_application
+        with mock.patch.object(hk_application, "get_connection") as conn:
+            with self.assertRaises(ValueError):
+                hk_application.update_application(1, {"status": "deleted"})
+            conn.assert_not_called()
+
     def test_hk_script_is_valid_js(self):
         import shutil
         import subprocess

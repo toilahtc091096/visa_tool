@@ -8,11 +8,11 @@
 > 15/12: xong HK-A1, HK-A2, HK-C2a, HK-C3a, HK-B1, HK-B2, HK-B3, HK-C1, HK-C2b. Người dùng đã mở phiên thật trên `/web/hk` → có TRN.
 > `/run-hk` chạy được với hồ sơ mẫu ở chế độ dry run (mục 9.5), tự tạo PDF lịch trình và ghi `hk_applications` khi chạy thật.
 > Gọi bằng curl (chưa cần nút trên web), chưa thử R2. `/web/hk` có bảng **Xem trước hồ sơ** (HK-C3b một phần).
-> **Đang dừng ở (15/12):** người dùng hỏi cách mở lại đơn đã lưu (chưa Submit) bằng mã → đã phân tích ở **mục 6.7**.
-> Đề xuất chờ người dùng chọn: **HK-C3c** (danh sách hồ sơ đã lưu trên `/web/hk`, nên làm trước) và **HK-C4**
-> (server tự `retrieveApp` để đối chiếu, cần HAR bước Retrieve). Sau đó: HK-E1 (chạy thật 1 hồ sơ khách thật), rồi n8n (HK-D*).
+> **Đang dừng ở (15/12):** xong **HK-C3c** (danh sách hồ sơ đã lưu trên `/web/hk`, mục 9.4), chờ người dùng thử trên server có DB.
+> Việc tiếp: **HK-C4** (server tự `retrieveApp` để đối chiếu, mục 6.7, cần HAR bước Retrieve), rồi HK-E1 (chạy thật 1 hồ sơ khách thật), rồi n8n (HK-D*).
 > Chờ người dùng bảo code.
-> HAR nằm ở `resources/hongkong/hk_step1_form.har` (khai Step 1) và `hk_session_captcha.har` (mở phiên, có đủ JS), bị gitignore.
+> HAR cũ (`hk_step1_form.har`, `hk_session_captcha.har`) **không còn trong `resources/`** (kiểm tra 15/12); HK-A1 đã trích xong nên không cần lại.
+> HK-C4 cần HAR mới đặt vào `resources/hongkong/` (gitignore).
 >
 > File HAR (`*.har`) và ghi chú có dữ liệu khách **không commit** (`.gitignore` đã chặn). Dữ liệu mẫu trong file này là **bịa**.
 
@@ -280,7 +280,7 @@ ImmD đổi giao diện (đổi tên `main.*.js` hoặc `appVer`) thì bắt HAR
   (sau khi qua captcha); trả model đơn + `webAccessToken`. **Chưa có HAR thật của bước này**: chưa rõ định dạng `dob`,
   header nào cần, và mã nào dùng cho các bước sau.
 - Lưu lại trên ImmD (Save and Exit lần nữa) thì dùng mã của **lần lưu cuối** (ImmD: "provided to you after the last Save and Exit"),
-  khả năng là mã mới → `ref_no` trong DB thành cũ, cần chỗ sửa (HK-C3c).
+  khả năng là mã mới → `ref_no` trong DB thành cũ: sửa bằng nút **Sửa mã** trên `/web/hk` (HK-C3c), hạn lưu tính lại hôm nay + 14 ngày.
 
 ## 7. JSON hồ sơ HK (n8n → server)
 
@@ -447,6 +447,15 @@ cảnh báo + số ô trống bắt buộc; lịch trình theo ngày + nút mở
 khoá trường ImmD; ô trống bắt buộc tô đỏ. Cuối trang: lệnh curl chạy thật với body đã thêm `session_id` + `dry_run:false` (nút Chép lệnh).
 Chạy thật vẫn bằng curl. `resources/hongkong/mock_case/curl.txt` chú thích từng phần lệnh, body và mã lỗi.
 
+**Hồ sơ đã lưu trên ImmD (HK-C3c, 15/12):** thẻ trên `/web/hk`, đọc `GET /web/hk/applications?q=` (mới nhất trước, tối đa 300;
+tìm theo hộ chiếu / tên / `ref_no` / email / người chạy). Mọi nhân viên thấy hết (để người khác tiếp hồ sơ); chỉ người chạy hoặc admin được sửa.
+Mỗi dòng: tên + hộ chiếu + email; `ref_no` và ngày sinh, mỗi cái có nút Chép (đủ để bấm Retrieve trên ImmD);
+hạn lưu "Còn N ngày" (≤ 3 ngày tô đỏ cả dòng) lấy từ `save_expired_at` (`saveExpiredOn` của ImmD; nhận `YYYYMMDD`, `YYYY-MM-DD`, `DD/MM/YYYY`),
+không có thì ước tính `created_at` + 14 ngày và ghi "(ước tính)"; người chạy, lúc chạy, nhà; trạng thái (Đã lưu / Đã nộp / Lỗi + lời lỗi).
+Nút: **Sửa mã** (`ref_no` mới sau Save and Exit trên ImmD) và **Đã nộp** / **Chưa nộp**; ô "Ẩn hồ sơ đã nộp" (mặc định bật).
+Sửa: `POST /web/hk/applications/{id}` body `{ref_no?, save_expired_at?, status?}` (`status` ∈ `saved`/`submitted`/`error`);
+đổi `ref_no` mà không gửi `save_expired_at` → hạn = hôm nay + 14 ngày. CRUD `update_application`; mỗi lần sửa ghi log `hk_application_updated`.
+
 **Còn lại:**
 Gồm thả thư mục, form hỏi khách (mục 4), xem kết quả n8n (đủ/thiếu + cảnh báo), nút **Bắt đầu khai** (ảnh captcha + ô gõ),
 tiến độ, kết quả `refNo` + hạn, và danh sách hồ sơ HK.
@@ -466,7 +475,7 @@ tiến độ, kết quả `refNo` + hạn, và danh sách hồ sơ HK.
 | HK-C2b | `hk/run.py` + `POST /run-hk`: từ phiên `ready` → upload theo `files` → drawFormA → signingFormA → saveCase → `refNo`. Chặn khi thiếu vé/phòng/chữ ký | C2a, B1–B3, C1 | Test giả lập cả luồng; lỗi ImmD trả rõ bước nào | **Xong** 15/12 (dry run + chạy thật giả lập, ghi `hk_applications`). Chưa chạy thật với ImmD |
 | HK-C3a | Trang `/web/hk` phần mở phiên: Bắt đầu khai → ảnh captcha → gõ mã → TRN; danh sách phiên; link 🇭🇰 Visa HK trên `/web` (`web/hk.html`, `web/js/hk.js`, `web/css/hk.css`) | C2a | Test endpoint + `node --check`; người dùng thử tay | **Xong** 15/12 (chờ người dùng thử với captcha thật) |
 | HK-C3b | Trang `/web/hk` phần còn lại (mục 9.4): thả thư mục, form hỏi khách, kết quả n8n, chạy `/run-hk`, `refNo`, danh sách hồ sơ HK | C2b, D3 | Chạy tay trên máy dev | **Một phần** 15/12: bảng xem trước (`hk/preview.py`, `POST /web/hk/preview`) + lệnh curl chạy thật; còn thả thư mục, form hỏi khách, nút chạy, danh sách hồ sơ |
-| HK-C3c | `/web/hk`: danh sách hồ sơ đã lưu (`GET /web/hk/applications`, CRUD `list_applications` có sẵn): tên, hộ chiếu, `ref_no`, ngày sinh, hạn lưu (còn N ngày, sắp hết tô đỏ), người chạy, trạng thái, lỗi; nút Chép `ref_no` / ngày sinh; sửa `ref_no` khi lưu lại trên ImmD; đánh dấu Đã nộp (`submitted`) | C1 | Test endpoint + `node --check`; người dùng thử | Chưa làm (đề xuất 15/12, chờ người dùng chọn) |
+| HK-C3c | `/web/hk`: danh sách hồ sơ đã lưu (`GET /web/hk/applications`, CRUD `list_applications` có sẵn): tên, hộ chiếu, `ref_no`, ngày sinh, hạn lưu (còn N ngày, sắp hết tô đỏ), người chạy, trạng thái, lỗi; nút Chép `ref_no` / ngày sinh; sửa `ref_no` khi lưu lại trên ImmD; đánh dấu Đã nộp (`submitted`) | C1 | Test endpoint + `node --check`; người dùng thử | **Xong** 15/12 (`tests/test_hk_web.py`; chờ người dùng thử trên server có DB) |
 | HK-C4 | Server tự mở lại đơn: từ phiên đã qua captcha gọi `retrieveApp` (`ref_no` + ngày sinh) → bảng "đang lưu trên ImmD" như bảng xem trước, để đối chiếu | C2a, C3c | Cần người dùng ghi HAR bước "Retrieve Saved Application" (mục 6.7) | Chưa làm (đề xuất, chờ HAR) |
 | HK-D1 | n8n WF-HK-01: phân loại + đọc (mục 5.1) | — | Chạy với 2 thư mục mẫu | Chưa làm |
 | HK-D2 | n8n WF-HK-02: luật đủ/thiếu (mục 3) | D1 | Thiếu CCCD / CMTC < 50tr báo đúng | Chưa làm |
@@ -488,3 +497,4 @@ tiến độ, kết quả `refNo` + hạn, và danh sách hồ sơ HK.
 | 2026-12-15 | HK-C1 + HK-B2 xong: bảng `hk_applications` + `database/crud/hk_application.py`, `/run-hk` ghi `saved` / `error`; mẫu `hk/templates/itinerary.docx` (từ `init_5N4D.docx`, có biến), `hk/itinerary.py` tạo lịch trình theo số ngày → `lich_trinh.pdf` (OTHER) + tóm tắt ≤ 300 ký tự cho `leisureItineraryInfo`. Hồ sơ mẫu thêm giờ bay. Test HK 50/50. Gọi bằng curl; R2 chưa thử |
 | 2026-12-15 | HK-C3b một phần: `hk/preview.py` + `POST /web/hk/preview` + `GET /web/hk/itinerary/{hộ chiếu}`; `/web/hk` có thẻ "Xem trước hồ sơ" (6 bảng theo form ImmD, ô trống tô đỏ, file → mục ImmD, lịch trình + PDF, lệnh curl chạy thật). `curl.txt` viết lại có chú thích. Dry run trả thêm `preview`. Test HK 53/53 |
 | 2026-12-15 | Phân tích cách mở lại đơn đã lưu chưa Submit (mục 6.7): `ref_no` + ngày sinh → "Retrieve Saved Application" (API `pnv/visit/retrieveApp`). Thêm HK-C3c (danh sách hồ sơ đã lưu) và HK-C4 (server tự retrieve, chờ HAR). Dừng ở đây, chờ người dùng chọn |
+| 2026-12-15 | HK-C3c xong: thẻ "Hồ sơ đã lưu trên ImmD" trên `/web/hk` (tìm, Chép `ref_no` / ngày sinh, còn N ngày tô đỏ ≤ 3, Sửa mã, Đã nộp), `GET /web/hk/applications`, `POST /web/hk/applications/{id}`, CRUD `update_application`. Test HK 56/56, `node --check` OK. Máy dev không có DB nên chưa xem trang với dữ liệu thật. HAR cũ không còn trong `resources/` |

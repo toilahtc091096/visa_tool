@@ -82,3 +82,25 @@ def get_application(app_id: int) -> dict[str, Any] | None:
     for k in ("created_at", "updated_at"):
         row[k] = row[k].isoformat() if row.get(k) else ""
     return row
+
+
+EDITABLE_STATUSES = ("saved", "submitted", "error")
+
+
+def update_application(app_id: int, changes: dict[str, Any]) -> dict[str, Any] | None:
+    """Staff edits from /web/hk: ref_no (new code after another Save and Exit on ImmD),
+    save_expired_at, status. Other keys are ignored. Returns the row, or None if it does not exist."""
+    fields = {k: str(changes[k]).strip() for k in ("ref_no", "save_expired_at", "status") if k in changes}
+    if "status" in fields and fields["status"] not in EDITABLE_STATUSES:
+        raise ValueError(f"status phải là một trong {', '.join(EDITABLE_STATUSES)}")
+    if fields:
+        sets = ", ".join(f"{k} = %({k})s" for k in fields)
+        conn = get_connection()
+        try:
+            with conn:
+                with conn.cursor() as cursor:
+                    cursor.execute(f"UPDATE hk_applications SET {sets}, updated_at = NOW() WHERE id = %(id)s",
+                                   {**fields, "id": int(app_id)})
+        finally:
+            conn.close()
+    return get_application(app_id)

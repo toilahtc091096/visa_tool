@@ -182,6 +182,89 @@ $('pvItin').addEventListener('click', async (ev) => {
 
 $('btnCopyCurl').addEventListener('click', () => { navigator.clipboard?.writeText($('pvCurl').textContent).then(() => message('Đã chép lệnh chạy thật')).catch(() => {}); });
 
+// ---- applications saved on ImmD (GET /web/hk/applications, hk_applications) ----
+let apps = { rows: [], user: '', isAdmin: false, soon: 3 };
+let appTimer = null;
+
+function fmtDay(iso) { return iso ? iso.split('-').reverse().join('/') : ''; }
+function fmtTime(iso) { return iso ? new Date(iso).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' }) : ''; }
+function copyBtn(text, label) { return text ? `<button class="btn ghost mini" type="button" data-copy="${esc(text)}" data-what="${esc(label)}">Chép</button>` : ''; }
+
+function expiryCell(r) {
+  if (r.status === 'submitted') return '<span class="pill">Đã nộp</span>';
+  if (r.days_left === null || r.days_left === undefined) return '—';
+  const est = r.expiry_estimated ? ' <small title="ImmD không trả hạn: tính từ lúc lưu + 14 ngày">(ước tính)</small>' : '';
+  const day = `${fmtDay(r.expires_on)}${est}`;
+  if (r.days_left < 0) return `<span class="bad">Hết hạn</span><small>${day}</small>`;
+  const left = r.days_left === 0 ? 'Hết hạn hôm nay' : `Còn ${r.days_left} ngày`;
+  return `<span class="${r.days_left <= apps.soon ? 'bad' : ''}">${left}</span><small>${day}</small>`;
+}
+
+function statusCell(r) {
+  if (r.status === 'saved') return '<span class="good">Đã lưu</span>';
+  if (r.status === 'submitted') return 'Đã nộp';
+  return `<span class="bad">Lỗi</span>${r.error ? `<small class="clip" title="${esc(r.error)}">${esc(r.error)}</small>` : ''}`;
+}
+
+function renderApps() {
+  const hide = $('appHideDone').checked;
+  const rows = apps.rows.filter((r) => !(hide && r.status === 'submitted'));
+  if (!rows.length) { $('apps').innerHTML = apps.rows.length ? 'Không có hồ sơ nào chưa nộp.' : 'Chưa có hồ sơ nào.'; return; }
+  $('apps').innerHTML = `<div class="scroll"><table class="apps"><thead><tr><th>Khách</th><th>Mã mở lại (ref_no + ngày sinh)</th><th>Hạn lưu</th>`
+    + `<th>Người chạy</th><th>Trạng thái</th><th></th></tr></thead><tbody>${rows.map((r) => {
+      const mine = apps.isAdmin || r.created_by === apps.user;
+      const soon = r.status === 'saved' && r.days_left !== null && r.days_left <= apps.soon;
+      return `<tr class="${soon ? 'soon' : ''}${r.status === 'submitted' ? ' done' : ''}">
+        <td><b>${esc(r.full_name)}</b><small>${esc(r.passport_no)}${r.email ? ' · ' + esc(r.email) : ''}</small></td>
+        <td>${r.ref_no ? `<code>${esc(r.ref_no)}</code>${copyBtn(r.ref_no, 'ref_no')}` : '—'}
+          <small>${esc(r.dob)} ${copyBtn(r.dob, 'ngày sinh')}</small></td>
+        <td>${expiryCell(r)}</td>
+        <td>${esc(r.created_by)}<small>${fmtTime(r.created_at)}${r.house ? ' · ' + esc(r.house) : ''}</small></td>
+        <td>${statusCell(r)}</td>
+        <td class="acts">${mine && r.status !== 'error' ? `<button class="btn ghost mini" type="button" data-ref="${r.id}">Sửa mã</button>` : ''}${
+          mine && r.status === 'saved' ? `<button class="btn ghost mini" type="button" data-status="submitted" data-id="${r.id}">Đã nộp</button>` : ''}${
+          mine && r.status === 'submitted' ? `<button class="btn ghost mini" type="button" data-status="saved" data-id="${r.id}">Chưa nộp</button>` : ''}</td>
+      </tr>`;
+    }).join('')}</tbody></table></div>`;
+}
+
+async function loadApps() {
+  $('appErr').textContent = ''; show('appErr', false);
+  try {
+    const d = await api(`/web/hk/applications?q=${encodeURIComponent($('appQ').value.trim())}`);
+    apps = { rows: d.applications || [], user: d.user, isAdmin: !!d.is_admin, soon: d.soon_days ?? 3 };
+    renderApps();
+  } catch (e) { $('appErr').textContent = e.message; show('appErr', true); }
+}
+
+async function updateApp(id, body) {
+  const d = await api(`/web/hk/applications/${id}`, body);
+  apps.rows = apps.rows.map((r) => (r.id === d.application.id ? { ...r, ...d.application } : r));
+  renderApps();
+}
+
+$('apps').addEventListener('click', async (ev) => {
+  const copy = ev.target.closest('[data-copy]');
+  const ref = ev.target.closest('[data-ref]');
+  const st = ev.target.closest('[data-status]');
+  try {
+    if (copy) await navigator.clipboard?.writeText(copy.dataset.copy).then(() => message(`Đã chép ${esc(copy.dataset.what)}: ${esc(copy.dataset.copy)}`));
+    if (ref) {
+      const row = apps.rows.find((r) => String(r.id) === ref.dataset.ref);
+      const val = window.prompt(`Mã ref_no mới của ${row.full_name} (sau lần Save and Exit cuối trên ImmD).\nHạn lưu tính lại từ hôm nay + 14 ngày.`, row.ref_no || '');
+      if (val !== null && val.trim() && val.trim() !== row.ref_no) { await updateApp(row.id, { ref_no: val.trim() }); message('Đã cập nhật ref_no'); }
+    }
+    if (st) {
+      if (st.dataset.status === 'submitted' && !window.confirm('Đánh dấu hồ sơ này đã Submit trên ImmD?')) return;
+      await updateApp(Number(st.dataset.id), { status: st.dataset.status });
+    }
+  } catch (e) { message(esc(e.message)); }
+});
+
+$('appQ').addEventListener('input', () => { clearTimeout(appTimer); appTimer = setTimeout(loadApps, 300); });
+$('appHideDone').addEventListener('change', renderApps);
+$('btnAppReload').addEventListener('click', loadApps);
+
 $('sessions').addEventListener('click', (ev) => {
   const open = ev.target.closest('[data-open]');
   const close = ev.target.closest('[data-close]');
@@ -194,6 +277,7 @@ $('sessions').addEventListener('click', (ev) => {
   try {
     const rows = await loadSessions();
     show('app', true);
+    loadApps();
     let saved = '';
     try { saved = sessionStorage.getItem(SESSION_KEY) || ''; } catch (e) {}
     if (saved && rows.some((s) => s.session_id === saved)) await openSession(saved).catch(() => remember(''));

@@ -5,6 +5,7 @@ Under /web, so the access guard lets it through; every endpoint checks the user'
 """
 from __future__ import annotations
 
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -13,10 +14,12 @@ from fastapi.responses import HTMLResponse, Response
 
 from pydantic import ValidationError
 
+from database.crud import hk_application
 from database.crud.web_user import get_web_user_by_api_key
 from hk import run as hk_run
 from hk import session as hk_session
 from hk.models import RunHkRequest
+from utils.app_logging import log_event
 
 router = APIRouter()
 _PAGE = Path(__file__).resolve().parent.parent / "web" / "hk.html"
@@ -111,6 +114,83 @@ def hk_itinerary_pdf(request: Request, passport_no: str):
         raise HTTPException(status_code=404, detail={"ok": False, "error": "Chưa có PDF lịch trình, bấm Xem trước"})
     return Response(pdf.read_bytes(), media_type="application/pdf",
                     headers={"Content-Disposition": f'inline; filename="lich_trinh_{passport_no.upper()}.pdf"'})
+
+
+SAVE_DAYS = 14          # ImmD keeps a saved (not submitted) application 14 days (docs/hk_spec.md 6.7)
+SOON_DAYS = 3           # the page paints the row red from here
+
+
+def _parse_day(value: str) -> date | None:
+    """saveExpiredOn as ImmD sends it (YYYYMMDD in the mock; not yet seen live), or a date typed by staff."""
+    text = str(value or "").strip()
+    for fmt in ("%Y%m%d", "%Y-%m-%d", "%d/%m/%Y"):
+        try:
+            return datetime.strptime(text[:10], fmt).date()
+        except ValueError:
+            continue
+    return None
+
+
+def _with_expiry(row: dict[str, Any], today: date) -> dict[str, Any]:
+    """expires_on (YYYY-MM-DD), days_left, expiry_estimated: from save_expired_at, else created_at + 14 days."""
+    row = dict(row)
+    day, estimated = _parse_day(row.get("save_expired_at", "")), False
+    if day is None and row.get("ref_no") and row.get("created_at"):
+        try:
+            day, estimated = datetime.fromisoformat(row["created_at"]).date() + timedelta(days=SAVE_DAYS), True
+        except ValueError:
+            day = None
+    row["expires_on"] = day.isoformat() if day else ""
+    row["days_left"] = (day - today).days if day else None
+    row["expiry_estimated"] = estimated
+    return row
+
+
+@router.get("/web/hk/applications")
+def hk_applications(request: Request, q: str = ""):
+    """Applications saved on ImmD by /run-hk (hk_applications), newest first. Every staff member sees all rows,
+    so a colleague can take over a case; editing is for the person who ran it or an admin."""
+    user = _user(request)
+    today = date.today()
+    rows = [_with_expiry(r, today) for r in hk_application.list_applications(q)]
+    return {"ok": True, "user": user["username"], "is_admin": _is_admin(user), "soon_days": SOON_DAYS,
+            "applications": rows}
+
+
+@router.post("/web/hk/applications/{app_id}")
+def hk_application_update(request: Request, app_id: int, payload: dict[str, Any] = Body(...)):
+    """Change ref_no (new code after another Save and Exit on ImmD: expiry restarts at today + 14 days unless
+    save_expired_at is given), save_expired_at, or status (saved / submitted / error)."""
+    user = _user(request)
+    row = hk_application.get_application(app_id)
+    if not row:
+        raise HTTPException(status_code=404, detail={"ok": False, "error": "Không có hồ sơ này"})
+    if row.get("created_by") != user["username"] and not _is_admin(user):
+        raise HTTPException(status_code=403, detail={"ok": False, "error": f"Hồ sơ của {row.get('created_by')}: chỉ người chạy hoặc admin được sửa"})
+    changes: dict[str, Any] = {}
+    if "ref_no" in payload:
+        ref = str(payload.get("ref_no") or "").strip()
+        if not ref.isalnum():
+            raise HTTPException(status_code=400, detail={"ok": False, "error": "Mã ref_no chỉ gồm chữ và số"})
+        changes["ref_no"] = ref
+        if ref != row.get("ref_no") and "save_expired_at" not in payload:
+            changes["save_expired_at"] = (date.today() + timedelta(days=SAVE_DAYS)).strftime("%Y%m%d")
+    if "save_expired_at" in payload:
+        day = _parse_day(payload.get("save_expired_at"))
+        if day is None:
+            raise HTTPException(status_code=400, detail={"ok": False, "error": "Hạn lưu phải dạng DD/MM/YYYY"})
+        changes["save_expired_at"] = day.strftime("%Y%m%d")
+    if "status" in payload:
+        changes["status"] = str(payload.get("status") or "")
+    if not changes:
+        raise HTTPException(status_code=400, detail={"ok": False, "error": "Không có gì để sửa"})
+    try:
+        updated = hk_application.update_application(app_id, changes)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail={"ok": False, "error": str(exc)})
+    log_event({"event": "hk_application_updated", "id": app_id, "user": user["username"], "changes": changes})
+    updated.pop("payload_json", None)
+    return {"ok": True, "application": _with_expiry(updated, date.today())}
 
 
 @router.post("/run-hk")
