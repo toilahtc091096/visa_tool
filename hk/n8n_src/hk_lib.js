@@ -227,16 +227,31 @@ const HK_READERS = {
       return { data: d, warnings: d.balance_vnd ? [] : ['CMTC: không đọc được số dư'] };
     },
   },
+  // Visa cũ / dấu xuất nhập cảnh -> lịch sử đi (server: HK vào previous_hk, nước khác vào previous_visits, 36 tháng, tối đa 3).
   visa: {
     prompt: () => [
-      'Chỉ trả JSON: {"trips":[{"country_en":"","entry_date":""}]}',
-      '- country_en: tên nước tiếng Anh IN HOA (vd "JAPAN", "CHINA"). entry_date: DD/MM/YYYY. Chỉ lấy ngày nhập cảnh.',
-      '- Visa chưa dùng (không thấy dấu nhập cảnh) thì entry_date = "".',
+      'Bạn đọc ảnh trang hộ chiếu có visa nước ngoài và / hoặc dấu xuất nhập cảnh. Chỉ trả JSON:',
+      '{"trips":[{"country_en":"","entry_date":"","exit_date":""}],',
+      ' "visas":[{"country_en":"","visa_type":"","valid_from":"","valid_to":""}]}',
+      '- trips: MỖI dấu NHẬP CẢNH vào một nước / vùng (không tính dấu xuất cảnh Việt Nam) là 1 chuyến.',
+      '  entry_date = ngày trên dấu nhập cảnh; exit_date = ngày dấu xuất khỏi nước đó nếu thấy, không thấy thì "".',
+      '- visas: mỗi visa dán trong hộ chiếu (kể cả visa chưa dùng). valid_from / valid_to: hiệu lực.',
+      '- country_en: tên tiếng Anh IN HOA (vd "JAPAN", "KOREA", "CHINA", "TAIWAN", "THAILAND", "HONG KONG", "MACAO").',
+      '- Ngày DD/MM/YYYY. Dấu mờ, không chắc ngày thì bỏ chuyến đó. Không thấy gì → [].',
     ].join('\n'),
     normalize(ai) {
       const trips = (Array.isArray(ai.trips) ? ai.trips : [])
-        .map((t) => ({ country: hkUpper(t?.country_en), entry_date: hkDate(t?.entry_date) })).filter((t) => t.country);
-      return { data: { trips }, warnings: trips.length ? [] : ['Visa cũ: không đọc được nước / ngày'] };
+        .map((t) => ({ country: hkUpper(t?.country_en), entry_date: hkDate(t?.entry_date), exit_date: hkDate(t?.exit_date) }))
+        .filter((t) => t.country && t.entry_date);
+      const visas = (Array.isArray(ai.visas) ? ai.visas : [])
+        .map((v) => ({ country: hkUpper(v?.country_en), visa_type: hkUpper(v?.visa_type),
+          valid_from: hkDate(v?.valid_from), valid_to: hkDate(v?.valid_to) }))
+        .filter((v) => v.country);
+      const warnings = [];
+      if (!trips.length && !visas.length) warnings.push('Visa cũ: không đọc được nước / ngày');
+      visas.filter((v) => !trips.some((t) => t.country === v.country))
+        .forEach((v) => warnings.push(`Visa ${v.country}${v.valid_from ? ' (từ ' + v.valid_from + ')' : ''}: chưa thấy dấu nhập cảnh, không khai chuyến này`));
+      return { data: { trips, visas }, warnings };
     },
   },
   // Đơn xin nghỉ phép: ngày nghỉ = ngày đi / về của chuyến (HK-F6), server lấy làm entry_date + days.

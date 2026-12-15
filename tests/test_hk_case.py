@@ -117,6 +117,39 @@ class CaseBuilderTest(unittest.TestCase):
         self.assertEqual(out["body"]["case"]["trip"]["entry_date"], "01/03/2027")
         self.assertTrue(any("không đọc được ngày" in n for n in out["notes"]))
 
+    def test_history_from_old_visas(self):
+        visas = [
+            {"name": "visa_1.jpg", "kind": "visa_cu", "by": "ai", "data": {"trips": [
+                {"country": "HONG KONG", "entry_date": "05/05/2025"}, {"country": "JAPAN", "entry_date": "10/01/2024"},
+                {"country": "JAPAN", "entry_date": "10/01/2024"},                       # same stamp read twice
+                {"country": "THAILAND", "entry_date": "01/06/2022"},                    # > 36 months
+                {"country": "KOREA", "entry_date": "01/01/2027"}]}},                    # future
+            {"name": "dau_2.jpg", "kind": "dau_xnc", "by": "ai", "data": {"trips": [
+                {"country": "SINGAPORE", "entry_date": "02/02/2025"}, {"country": "TAIWAN", "entry_date": "03/03/2025"},
+                {"country": "CHINA", "entry_date": "04/04/2026"}, {"country": "ATLANTIS", "entry_date": "05/05/2026"}]}},
+            {"name": "visa_unused.jpg", "kind": "visa_cu", "by": "ai", "data": {"trips": [], "visas": [{"country": "USA"}]}},
+        ]
+        res = [f for f in RESULT if f["kind"] != "visa_cu"] + visas
+        out = case_builder.build(job(res), today=date(2026, 12, 15))
+        t, notes = out["body"]["case"]["trip"], " | ".join(out["notes"])
+        self.assertEqual(t["previous_hk"], [{"date": "05/05/2025", "purpose": "VISIT"}])
+        self.assertEqual([v["country"] for v in t["previous_visits"]], ["CHINA", "TAIWAN", "SINGAPORE"])   # newest 3
+        for part in ("THAILAND 01/06/2022 quá 36 tháng", "KOREA 01/01/2027 sau hôm nay", "ATLANTIS không có trong danh sách ImmD",
+                     "Đọc được 4 chuyến nước khác", "visa_unused.jpg: không khớp chuyến"):
+            self.assertIn(part, notes)
+        files = {f["name"]: f for f in out["body"]["case"]["files"]}
+        self.assertEqual(files["dau_2.jpg"]["visit_index"], 1)
+        self.assertEqual(files["visa_1.jpg"]["kind"], "khac")          # its JAPAN trip is not among the newest 3
+        self.assertEqual(files["visa_unused.jpg"]["kind"], "khac")
+        self.assertEqual(out["missing"], [])
+
+    def test_history_typed_on_form_wins(self):
+        form = {**FORM, "trip": {**FORM["trip"], "previous_visits": [{"date": "01/01/2025", "country": "JAPAN"}]}}
+        out = case_builder.build(job(RESULT, form), today=date(2026, 12, 15))
+        self.assertEqual(out["body"]["case"]["trip"]["previous_visits"], [{"date": "01/01/2025", "country": "JAPAN"}])
+        self.assertTrue(any("Form đã khai chuyến nước khác" in n for n in out["notes"]))
+        self.assertEqual({f["name"]: f.get("visit_index") for f in out["body"]["case"]["files"]}["visa_nhat.jpg"], 1)
+
     def test_job_not_done(self):
         with self.assertRaises(jobs.HkJobError):
             case_builder.build(job(status="classifying"))
@@ -154,6 +187,8 @@ class CaseDryRunTest(unittest.TestCase):
         self.assertEqual(ups["dat_phong_he_thong.pdf"], "OTHER")
         self.assertIn("lich_trinh.pdf", ups)
         self.assertIn("HARBOUR GRAND KOWLOON", r["itinerary"]["summary"].upper())
+        self.assertEqual((form["selectedvalueVisit"], form["visitCountries1"], form["visitYear1"]), ("1", "JPN", "2024"))
+        self.assertEqual(ups["visa_nhat.jpg"], "VISIT_DOC_PROOF_1")
 
 
 if __name__ == "__main__":

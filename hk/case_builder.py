@@ -15,7 +15,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from hk import jobs, travel
+from hk import immd_codes, jobs, travel
 from hk.models import DEPOSIT_KINDS, INCOME_KINDS, LEAVE_KINDS, VISIT_KINDS, RunHkRequest, parse_date
 
 # field -> label shown in the "missing" list
@@ -72,27 +72,73 @@ def _job(files: list[dict], form: dict) -> dict:
     }
 
 
-def _visits(files: list[dict], typed: list[dict]) -> list[dict]:
-    """Previous visits: typed on the form, else the visas n8n read (newest first, at most 3)."""
-    if typed:
-        return typed
-    seen, out = set(), []
+HISTORY_MONTHS = 36         # ImmD asks for the trips of the last 36 months
+HISTORY_MAX = 3             # 3 rows in each section of the form
+_HK_NAMES = {"HONG KONG", "HONGKONG", "HKG", "HKSAR", "DHK", "HONG KONG SAR"}
+
+
+def _dmy_key(d: str) -> str:
+    return d[6:] + d[3:5] + d[:2]
+
+
+def _months_ago(today: date, months: int) -> date:
+    y, m = divmod(today.year * 12 + today.month - 1 - months, 12)
+    return date(y, m + 1, min(today.day, 28))
+
+
+def _history(files: list[dict], ftrip: dict, today: date, notes: list[str]) -> tuple[list[dict], list[dict]]:
+    """(previous_hk, previous_visits) from the trips n8n read off old visas / stamps (WF-HK-16).
+    Hong Kong -> previous_hk (purpose VISIT), other countries -> previous_visits; last 36 months, newest first,
+    at most 3 each. A list typed on the form wins over what was read."""
+    since = _months_ago(today, HISTORY_MONTHS)
+    seen, hk, other = set(), [], []
     for f in files:
-        if f["kind"] in VISIT_KINDS and _ok(f):
-            for t in (f.get("data") or {}).get("trips") or []:
-                if t.get("country") and t.get("entry_date") and (t["country"], t["entry_date"]) not in seen:
-                    seen.add((t["country"], t["entry_date"]))
-                    out.append({"date": t["entry_date"], "country": t["country"]})
-    out.sort(key=lambda v: v["date"][6:] + v["date"][3:5] + v["date"][:2], reverse=True)
-    return out[:3]
+        if f["kind"] not in VISIT_KINDS or not _ok(f):
+            continue
+        for t in (f.get("data") or {}).get("trips") or []:
+            country, day = str(t.get("country") or "").strip().upper(), str(t.get("entry_date") or "")
+            if not country or not day or (country, day) in seen:
+                continue
+            seen.add((country, day))
+            try:
+                d = parse_date(day)
+            except ValueError:
+                continue
+            if d > today:
+                notes.append(f"{f['name']}: ngày nhập cảnh {country} {day} sau hôm nay, bỏ qua")
+            elif d < since:
+                notes.append(f"{f['name']}: {country} {day} quá {HISTORY_MONTHS} tháng, không khai")
+            elif country in _HK_NAMES:
+                hk.append({"date": day, "purpose": "VISIT", "file": f["name"]})
+            elif not immd_codes.visit_country_code(country):
+                notes.append(f"{f['name']}: nước {country} không có trong danh sách ImmD, nhập tay ở form nếu cần")
+            else:
+                other.append({"date": day, "country": country, "file": f["name"]})
+    out = []
+    for typed, read, label in ((ftrip.get("previous_hk") or [], hk, "lần vào Hồng Kông"),
+                               (ftrip.get("previous_visits") or [], other, "chuyến nước khác")):
+        read.sort(key=lambda v: _dmy_key(v["date"]), reverse=True)
+        if typed:
+            if read:
+                notes.append(f"Form đã khai {label}: không dùng {len(read)} chuyến đọc từ visa / dấu")
+            out.append(typed)
+            continue
+        if len(read) > HISTORY_MAX:
+            notes.append(f"Đọc được {len(read)} {label} trong {HISTORY_MONTHS} tháng, khai {HISTORY_MAX} chuyến gần nhất")
+        out.append(read[:HISTORY_MAX])
+    return out[0], out[1]
 
 
 def _visit_index(f: dict, visits: list[dict]) -> int:
-    for t in (f.get("data") or {}).get("trips") or []:
+    """Row (1..3) of previous_visits this visa / stamp file proves, 0 if none."""
+    for i, v in enumerate(visits):
+        if v.get("file") == f["name"]:
+            return i + 1
+    for t in (f.get("data") or {}).get("trips") or []:          # visits typed on the form: match by country
         for i, v in enumerate(visits):
-            if t.get("country") and t["country"] == v["country"].upper():
+            if str(t.get("country") or "").upper() == str(v.get("country") or "").upper():
                 return i + 1
-    return 1
+    return 0
 
 
 def _leave(files: list[dict]) -> dict:
@@ -139,10 +185,10 @@ def build(job: dict[str, Any], today: date | None = None) -> dict[str, Any]:
         notes.append("Có đơn xin nghỉ nhưng không đọc được ngày: dùng ngày của form")
     trip = {
         "entry_date": entry, "days": days, "journeys": ftrip.get("journeys") or "S", "tour": bool(ftrip.get("tour")),
-        "itinerary": ftrip.get("itinerary") or "", "previous_hk": ftrip.get("previous_hk") or [],
-        "previous_visits": _visits(files, ftrip.get("previous_visits") or []), "companions": [],
+        "itinerary": ftrip.get("itinerary") or "", "previous_hk": [], "previous_visits": [], "companions": [],
         **(travel.trip_fields(entry, days) if entry else {}),
     }
+    hk_rows, visit_rows = _history(files, ftrip, today or date.today(), notes)
     by_name = {f["name"]: f for f in files}
     for i, c in enumerate(ftrip.get("companions") or []):
         d = (by_name.get(c.get("file")) or {}).get("data") or {}
@@ -160,10 +206,18 @@ def build(job: dict[str, Any], today: date | None = None) -> dict[str, Any]:
             continue
         cf = {"name": f["name"], "kind": f["kind"]}
         if f["kind"] in VISIT_KINDS:
-            cf["visit_index"] = _visit_index(f, trip["previous_visits"])
+            n = _visit_index(f, visit_rows)
+            if n:
+                cf["visit_index"] = n
+            else:                                    # proves no declared trip: ImmD slot "Other"
+                cf["kind"] = "khac"
+                notes.append(f"{f['name']}: không khớp chuyến nước ngoài nào được khai, tải lên mục Other")
         case_files.append(cf)
         if f.get("error"):
             notes.append(f"{f['name']}: {f['error']}")
+
+    trip["previous_hk"] = [{k: v for k, v in r.items() if k != "file"} for r in hk_rows]
+    trip["previous_visits"] = [{k: v for k, v in r.items() if k != "file"} for r in visit_rows]
 
     system_files = []
     for kind in ("ve", "dat_phong"):

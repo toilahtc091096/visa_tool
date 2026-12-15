@@ -87,8 +87,12 @@ test('đọc CCCD, CMCV, CMTC, visa', () => {
   assert.strictEqual(lb.data.days, 0);
   assert.ok(lb.warnings.some((w) => /trước ngày đi/.test(w)) && lb.warnings.some((w) => /JAPAN/.test(w)) && lb.warnings.some((w) => /xác nhận/.test(w)));
   assert.strictEqual(L.hkGroupOf('don_nghi', 'read'), 'leave');
+  const vs = L.hkReadResult(f, 'visa', chat({ trips: [{ country_en: 'japan', entry_date: '2024-01-10', exit_date: '' }, { country_en: 'Korea', entry_date: '' }],
+    visas: [{ country_en: 'Japan', valid_from: '01/01/2024' }, { country_en: 'USA', valid_from: '01/02/2025' }] }));
+  assert.deepStrictEqual(vs.data.trips, [{ country: 'JAPAN', entry_date: '10/01/2024', exit_date: '' }]);   // no date -> dropped
+  assert.deepStrictEqual(vs.warnings, ['Visa USA (từ 01/02/2025): chưa thấy dấu nhập cảnh, không khai chuyến này']);
   const t = L.hkReadResult(f, 'visa', chat({ trips: [{ country_en: 'Japan', entry_date: '2024-01-10' }, { country_en: '', entry_date: '' }] }));
-  assert.deepStrictEqual(t.data.trips, [{ country: 'JAPAN', entry_date: '10/01/2024' }]);
+  assert.deepStrictEqual(t.data.trips, [{ country: 'JAPAN', entry_date: '10/01/2024', exit_date: '' }]);
 });
 
 test('AI lỗi hoặc trả rác: thành lỗi của file, không làm hỏng cả luồng', () => {

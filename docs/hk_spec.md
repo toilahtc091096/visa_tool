@@ -137,7 +137,7 @@ Khác mục 2 ở chỗ **phân loại trước, đẩy R2 sau**.
 | Ngày đến, số ngày | Bắt buộc |
 | Số lần đi (`proposedNoVisit`) | Mặc định `S` (Single) |
 | Đi tour | Mặc định không |
-| Các lần vào HK trước (tối đa 3): ngày + mục đích | Mặc định 0 |
+| Các lần vào HK trước (tối đa 3): ngày + mục đích | Mặc định 0. AI lấy từ dấu nhập cảnh HK (mục 5.1, "Lịch sử đi vào body") |
 | Các nước đã đi trong 36 tháng (tối đa 3): ngày + nước | Mặc định 0. AI gợi ý từ `visa_cu` / `dau_xnc` |
 | Người đi cùng: quan hệ (mỗi người) | Thông tin còn lại đọc từ hộ chiếu `cv_*` |
 | Lịch trình | Trống thì tool tự sinh |
@@ -199,11 +199,21 @@ Bạn trích xuất từ ảnh đơn xin nghỉ phép (leave request). Chỉ tr�
 ```
 Chuẩn hoá: `days` = to − from + 1. Cảnh báo: thiếu ngày, ngày về trước ngày đi, nơi đến không phải Hồng Kông, chưa thấy công ty xác nhận.
 
-**Visa cũ / dấu xuất nhập cảnh**
+**Visa cũ / dấu xuất nhập cảnh** (WF-HK-16)
 ```
-Chỉ trả JSON: {"trips":[{"country_en":"","entry_date":""}]}
-- country_en: tên nước tiếng Anh IN HOA (vd "JAPAN", "CHINA"). entry_date: DD/MM/YYYY. Chỉ lấy ngày nhập cảnh.
+Chỉ trả JSON: {"trips":[{"country_en":"","entry_date":"","exit_date":""}],
+ "visas":[{"country_en":"","visa_type":"","valid_from":"","valid_to":""}]}
+- trips: MỖI dấu NHẬP CẢNH vào một nước / vùng (không tính dấu xuất cảnh Việt Nam) là 1 chuyến.
+- visas: mỗi visa dán trong hộ chiếu (kể cả chưa dùng).
 ```
+Chuẩn hoá: bỏ chuyến không có ngày nhập cảnh; visa không có dấu nhập cảnh cùng nước → cảnh báo "chưa thấy dấu nhập cảnh, không khai".
+
+**Lịch sử đi vào body `/run-hk`** (`hk/case_builder.py` `_history`, 15/12): gom `trips` của mọi file `visa_cu` / `dau_xnc`, bỏ trùng (nước + ngày),
+bỏ ngày sau hôm nay và quá **36 tháng** (ghi chú). **Hồng Kông** → `trip.previous_hk` (`purpose` VISIT, form ImmD mục "các lần vào HK");
+nước khác → `trip.previous_visits` (mã nước qua `immd_codes.visit_country_code`; nước không có trong danh sách ImmD → ghi chú, nhập tay).
+Mỗi mục mới nhất trước, tối đa 3 (thừa → ghi chú). Form web đã khai mục nào thì dùng form cho mục đó.
+File visa / dấu được gán `visit_index` = dòng chuyến nó chứng minh (mục `VISIT_DOC_PROOF_n`); không khớp chuyến nào thì chuyển sang `khac` (mục Other).
+`form_builder` điền `entryDay/Month/Year1..3` + `purpose1..3` và `visitDay/Month/Year1..3` + `visitCountries1..3` từ đây.
 
 ### 5.2 Đã làm ở HK-F3 (15/12): job phân loại + bộ workflow n8n HK
 
@@ -621,3 +631,4 @@ tiến độ, kết quả `refNo` + hạn, và danh sách hồ sơ HK.
 | 2026-12-15 | HK-F4 code xong: `hk/travel.py` (vé + phòng của hệ thống; tạm = file gốc `Ve_VNA_*` / `ve_bandau_*` đổi sang PDF ở `resources/hongkong/he_thong/`, chỉ để thử), `hk/case_builder.py` + `POST /web/hk/jobs/{id}/case`, nút dựng body + xem trước trên `/web/hk`, ngày đến đề xuất +75 ngày. Test HK 77/77 (gồm body dựng ra chạy qua dry run thật của `/run-hk`) |
 | 2026-12-15 | Lịch sử HK lưu sớm: n8n đọc xong là có dòng `draft` trong `hk_applications` (tên, số hộ chiếu, ngày sinh, email), đọc thêm thì điền ô trống, chạy thật cập nhật chính dòng đó (mục 9.3). Test HK 78/78; SQL mới chưa chạy trên Postgres thật |
 | 2026-12-15 | HK-F6: đơn xin nghỉ phép (`don_nghi`, mẫu người dùng gửi: leave request công ty xác nhận) → WF-HK-18 Leave đọc ngày nghỉ; `case_builder` lấy ngày nghỉ làm ngày đi / về (ghi chú nếu khác form, báo thiếu nếu ngày đi đã qua), thiếu CMCV thì lấy chức vụ / công ty của đơn; thẻ job hiện curl dry run. Test HK 80/80 |
+| 2026-12-15 | WF-HK-16 đọc thêm `visas` + `exit_date`, cảnh báo visa chưa dùng; `case_builder._history`: HK → `previous_hk`, nước khác → `previous_visits`, lọc 36 tháng / ngày tương lai / nước lạ, mới nhất 3, form khai thì form thắng, file visa không khớp chuyến → `khac`. Test HK 82/82 |
