@@ -292,8 +292,11 @@ button.sync-mine {
 :is(#adminCard, #profitCard, #usersCard) .tile.in_progress {
   --c: var(--info);
 }
-:is(#adminCard, #profitCard, #usersCard) .tile.approved {
+:is(#adminCard, #profitCard, #usersCard) .tile:is(.approved, .approved_clean) {
   --c: var(--ok);
+}
+:is(#adminCard, #profitCard, #usersCard) .tile.approved_reason {
+  --c: var(--warn);
 }
 :is(#adminCard, #profitCard, #usersCard) .tile.rejected {
   --c: var(--err);
@@ -302,14 +305,14 @@ button.sync-mine {
   --c: var(--warn);
 }
 #aTiles {
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(7, 1fr);
 }
-#aTiles .tile.has_reason {
+#aTiles .tile:is(.approved_clean, .approved_reason, .has_reason) {
   cursor: pointer;
 }
 @media (max-width: 1100px) {
   #aTiles {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, 1fr);
   }
 }
 @media (max-width: 700px) {

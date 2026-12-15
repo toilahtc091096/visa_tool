@@ -14,6 +14,8 @@ const STATUS_LABEL = {
   submitted: "Đã nộp",
   needs_fix: "Hồ sơ đợi sửa",
   approved: "Đã duyệt",
+  _approved_clean: "Đã duyệt — duyệt thẳng (không sai gì)",
+  _approved_reason: "Đã duyệt — có lý do (đã sai gì đó)",
   rejected: "Từ chối",
   cancelled: "Huỷ",
   unknown: "Không rõ",

@@ -48,6 +48,23 @@ class AgencyVipFilterTest(unittest.TestCase):
         self.assertIn("NOT vr.is_vip", admin_report.build_filters({"vip": "0"})[0])
         self.assertEqual(admin_report.build_filters({"vip": "x"}), ("WHERE TRUE", []))
 
+class ApprovedSplitTest(unittest.TestCase):
+    def test_approved_clean_and_with_reason(self):
+        where, params = admin_report.build_filters({"status": admin_report.APPROVED_CLEAN})
+        self.assertIn("vr.status = ANY(%s) AND COALESCE(", where)
+        self.assertTrue(where.endswith("= ''"))
+        self.assertEqual(params, [["approved"]])
+        where, params = admin_report.build_filters({"status": admin_report.APPROVED_REASON})
+        self.assertTrue(where.endswith("<> ''"))
+        self.assertEqual(params, [["approved"]])
+
+    def test_stats_split_approved(self):
+        row = {"day": __import__("datetime").date(2026, 12, 15), "staff_code": "A", "house": "H",
+               "total": 10, "draft": 1, "approved": 6, "approved_clean": 4, "rejected": 2, "has_reason": 3}
+        with mock.patch.object(admin_report, "_fetch_all", return_value=[row]):
+            out = admin_report.count_by_staff_day({})[0]
+        self.assertEqual((out["approved_clean"], out["approved_reason"], out["in_progress"]), (4, 2, 1))
+
 
 class ChartSummaryTest(unittest.TestCase):
     def test_summary_shapes_and_totals(self):

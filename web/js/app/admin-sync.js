@@ -320,8 +320,20 @@ function cell(n) {
   return `<td class="num${n ? "" : " zero"}">${num(n)}</td>`;
 }
 
+// tiles that filter "Danh sách hồ sơ" when clicked: tile key -> status filter
+const TILE_FILTERS = {
+  approved_clean: "_approved_clean",
+  approved_reason: "_approved_reason",
+  has_reason: "_reason",
+};
+const TILE_TIPS = {
+  approved_clean: "Đã duyệt, Lý do để trống: duyệt thẳng. Bấm để xem danh sách.",
+  approved_reason: "Đã duyệt nhưng có Lý do khác: đã sai gì đó. Bấm để xem danh sách.",
+  has_reason: "Hồ sơ có Lý do khác rỗng, ở bất kỳ trạng thái nào. Bấm để xem danh sách.",
+};
+
 function renderStats(rows) {
-  const KEYS = ["total", "draft", "in_progress", "approved", "rejected", "has_reason"];
+  const KEYS = ["total", "draft", "in_progress", "approved_clean", "approved_reason", "rejected", "has_reason"];
   const sum = Object.fromEntries(KEYS.map((k) => [k, 0]));
   const byStaff = {},
     byDay = {},
@@ -348,7 +360,8 @@ function renderStats(rows) {
     ["total", "Tổng số bộ"],
     ["draft", "Nháp"],
     ["in_progress", "Đang xử lý"],
-    ["approved", "Đã duyệt"],
+    ["approved_clean", "Duyệt thẳng (không sai gì)"],
+    ["approved_reason", "Duyệt nhưng đã sai gì đó"],
     ["rejected", "Từ chối / huỷ"],
     ["has_reason", "Có lý do (đã sai gì đó)"],
   ]
@@ -358,21 +371,20 @@ function renderStats(rows) {
         k === "total" || !sum.total
           ? ""
           : `<small>${sum[k] && pct < 1 ? "<1" : Math.round(pct)}%</small>`;
-      const tip =
-        k === "has_reason"
-          ? ' title="Hồ sơ có Lý do khác rỗng, ở bất kỳ trạng thái nào. Bấm để xem danh sách."'
-          : "";
+      const tip = TILE_TIPS[k] ? ` title="${TILE_TIPS[k]}"` : "";
       return `<div class="tile ${k}${sum[k] ? "" : " zero"}"${tip}><div class="l">${l}</div><div class="n">${num(sum[k])}${share}</div><div class="share"><i style="width: ${pct}%"></i></div></div>`;
     })
     .join("");
-  // the "has a reason" tile lists those records below
-  $("aTiles").querySelector(".tile.has_reason").onclick = () => {
-    $("aStatus").value = "_reason";
-    markFilters();
-    aOffset = 0;
-    reloadRecords();
-    $("aRecords").scrollIntoView({ behavior: "smooth", block: "start" });
-  };
+  // these tiles list their records below
+  Object.entries(TILE_FILTERS).forEach(([k, status]) => {
+    $("aTiles").querySelector(`.tile.${k}`).onclick = () => {
+      $("aStatus").value = status;
+      markFilters();
+      aOffset = 0;
+      reloadRecords();
+      $("aRecords").scrollIntoView({ behavior: "smooth", block: "start" });
+    };
+  });
 
   const order = Object.keys(byStaff).sort(
     (a, b) => byStaff[b].total - byStaff[a].total,
@@ -382,7 +394,7 @@ function renderStats(rows) {
       .map(([k, v]) => `<span class="house-tag">${esc(k)} ${num(v)}</span>`)
       .join("");
   $("aByStaff").innerHTML = rows.length
-    ? `<tr><th>Người làm</th><th class="num">Tổng</th><th class="num">Nháp</th><th class="num">Đang xử lý</th><th class="num">Đã duyệt</th><th class="num">Từ chối / huỷ</th><th class="num" title="Hồ sơ có Lý do khác rỗng">Có lý do</th><th data-nosort>Theo nhà</th></tr>` +
+    ? `<tr><th>Người làm</th><th class="num">Tổng</th><th class="num">Nháp</th><th class="num">Đang xử lý</th><th class="num" title="Đã duyệt, Lý do để trống">Duyệt thẳng</th><th class="num" title="Đã duyệt, có Lý do khác">Duyệt có sai</th><th class="num">Từ chối / huỷ</th><th class="num" title="Hồ sơ có Lý do khác rỗng">Có lý do</th><th data-nosort>Theo nhà</th></tr>` +
       order
         .map((k) => {
           const s = byStaff[k];

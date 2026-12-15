@@ -24,6 +24,10 @@ DRAFT = ("draft",)
 # Pseudo status filter: records whose reason (rejectReason from the sync) is not empty,
 # whatever their status: something went wrong with them.
 HAS_REASON = "_reason"
+# Approved records split by the reason: none = approved straight away, some = approved
+# after something went wrong.
+APPROVED_CLEAN = "_approved_clean"
+APPROVED_REASON = "_approved_reason"
 
 
 def _tz() -> str:
@@ -63,6 +67,9 @@ def build_filters(filters: dict[str, Any]) -> tuple[str, list[Any]]:
     status = str(filters.get("status") or "").strip()
     if status == HAS_REASON:
         where.append(f"{_REJECT_REASON} <> ''")
+    elif status in (APPROVED_CLEAN, APPROVED_REASON):
+        where.append(f"vr.status = ANY(%s) AND {_REJECT_REASON} {'=' if status == APPROVED_CLEAN else '<>'} ''")
+        params.append(list(APPROVED))
     elif status:
         where.append("vr.status = %s")
         params.append(status)
@@ -111,6 +118,7 @@ def count_by_staff_day(filters: dict[str, Any]) -> list[dict[str, Any]]:
                COUNT(*) AS total,
                COUNT(*) FILTER (WHERE vr.status = ANY(%s)) AS draft,
                COUNT(*) FILTER (WHERE vr.status = ANY(%s)) AS approved,
+               COUNT(*) FILTER (WHERE vr.status = ANY(%s) AND {_REJECT_REASON} = '') AS approved_clean,
                COUNT(*) FILTER (WHERE vr.status = ANY(%s)) AS rejected,
                COUNT(*) FILTER (WHERE {_REJECT_REASON} <> '') AS has_reason
         FROM visa_registrations vr
@@ -118,11 +126,12 @@ def count_by_staff_day(filters: dict[str, Any]) -> list[dict[str, Any]]:
         GROUP BY 1, 2, 3
         ORDER BY 1 DESC, 2, 3
     """
-    rows = _fetch_all(sql, [_tz(), list(DRAFT), list(APPROVED), list(REJECTED), *params])
+    rows = _fetch_all(sql, [_tz(), list(DRAFT), list(APPROVED), list(APPROVED), list(REJECTED), *params])
     for row in rows:
         row["day"] = row["day"].isoformat()
-        for key in ("total", "draft", "approved", "rejected", "has_reason"):
+        for key in ("total", "draft", "approved", "approved_clean", "rejected", "has_reason"):
             row[key] = int(row[key])
+        row["approved_reason"] = row["approved"] - row["approved_clean"]
         row["in_progress"] = row["total"] - row["draft"] - row["approved"] - row["rejected"]
     return rows
 
