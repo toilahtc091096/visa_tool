@@ -202,7 +202,7 @@ def _save_application(req: RunHkRequest, username: str, status: str, **values) -
         house = req.case.house
     payload = {"case": req.case.model_dump(), "r2_folder": req.r2_folder, "local_folder": req.local_folder}
     try:
-        return hk_application.add_application({
+        return hk_application.finish_run({
             "job_id": req.case.job_id, "house": house, "created_by": username, "passport_no": a.passport_no,
             "full_name": full_name(a.surname, a.given_names), "email": a.email, "dob": a.dob,
             "passport_expiry": a.passport_expiry, "status": status, "payload_json": payload, **values,

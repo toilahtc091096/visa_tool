@@ -55,7 +55,7 @@ class HkWebTest(unittest.TestCase):
         out = tempfile.TemporaryDirectory()
         self.addCleanup(out.cleanup)
         for x in (mock.patch.object(hk_run.itinerary, "render_pdf", return_value=b"%PDF-1.4 x"),
-                  mock.patch.object(hk_run.hk_application, "add_application"),
+                  mock.patch.object(hk_run.hk_application, "finish_run"),
                   mock.patch.object(hk_run, "OUTPUT_ROOT", Path(out.name))):
             x.start()
             self.addCleanup(x.stop)
@@ -108,6 +108,8 @@ class HkWebTest(unittest.TestCase):
                 "created_at": (today - timedelta(days=4)).isoformat() + "T09:00:00+07:00"},
             3: {"id": 3, "created_by": "bao", "full_name": "LE C", "passport_no": "C0000003", "ref_no": "", "dob": "05/06/1970",
                 "save_expired_at": "", "status": "error", "error": "upload: 500", "created_at": "2026-12-02T10:00:00+07:00"},
+            4: {"id": 4, "created_by": "bao", "full_name": "PHAM D", "passport_no": "C0000004", "ref_no": "", "dob": "07/08/1995",
+                "save_expired_at": "", "status": "draft", "error": "", "created_at": "2026-12-15T10:00:00+07:00"},
         }
         calls = []
 
@@ -130,7 +132,8 @@ class HkWebTest(unittest.TestCase):
         self.assertEqual(self.client.get("/web/hk/applications").status_code, 401)
         d = self.client.get("/web/hk/applications", headers={"X-Api-Key": "long-key"}).json()
         by_id = {r["id"]: r for r in d["applications"]}
-        self.assertEqual(len(by_id), 3)                                   # everyone sees all rows
+        self.assertEqual(len(by_id), 4)                                   # everyone sees all rows
+        self.assertEqual((by_id[4]["dob"], by_id[4]["days_left"]), ("07/08/1995", None))   # draft: DOB already there
         self.assertEqual((by_id[1]["days_left"], by_id[1]["expiry_estimated"]), (2, False))
         self.assertEqual(by_id[1]["expires_on"], (today + timedelta(days=2)).isoformat())
         self.assertEqual((by_id[2]["days_left"], by_id[2]["expiry_estimated"]), (10, True))   # created 4 days ago + 14
@@ -154,6 +157,9 @@ class HkWebTest(unittest.TestCase):
         self.assertEqual(self.post("/web/hk/applications/1", {"save_expired_at": "mai"}).status_code, 400)
 
         self.assertEqual(self.post("/web/hk/applications/1", {"status": "submitted"}).json()["application"]["status"], "submitted")
+
+        # draft row: typing the code saved by hand on ImmD makes it "saved"
+        self.assertEqual(self.post("/web/hk/applications/4", {"ref_no": "100000044"}).json()["application"]["status"], "saved")
 
     def test_update_application_rejects_unknown_status(self):
         from database.crud import hk_application

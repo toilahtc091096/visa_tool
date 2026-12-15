@@ -21,7 +21,7 @@ from typing import Any
 
 import requests
 
-from database.crud import hk_job
+from database.crud import hk_application, hk_job
 from database.house import current_house
 from hk.models import DEPOSIT_KINDS, FILE_KINDS, INCOME_KINDS, VISIT_KINDS
 from utils.app_logging import log_event
@@ -285,7 +285,26 @@ def save_result(job: dict[str, Any], payload: dict[str, Any]) -> dict[str, Any]:
     hk_job.update_job(job["job_id"], {"result_json": result, "status": "done"})
     hk_job.add_step(job["job_id"], {"step": "done", "message": f"Đã đọc {len(clean)} file", "at": _now()})
     log_event({"event": "hk_job_done", "job_id": job["job_id"], "files": len(clean)})
+    save_customer(job, clean)
     return result
+
+
+def save_customer(job: dict[str, Any], files: list[dict[str, Any]]) -> int | None:
+    """What n8n read about the customer -> history row (hk_applications, status draft) right away:
+    name, date of birth, passport, email of the form. Later reads only fill empty columns.
+    A DB problem never breaks the job: logged, returns None."""
+    p = next((f.get("data") or {} for f in files if f.get("kind") == "passport" and not f.get("error")), {})
+    form = (job.get("draft_json") or {}).get("form") or {}
+    name = " ".join(x for x in (str(p.get("surname") or "").strip(), str(p.get("given_names") or "").strip()) if x)
+    try:
+        return hk_application.save_draft({
+            "job_id": job["job_id"], "house": job.get("house", ""), "created_by": job.get("created_by", ""),
+            "passport_no": p.get("passport_no", ""), "full_name": name, "dob": p.get("dob", ""),
+            "passport_expiry": p.get("passport_expiry", ""), "email": (form.get("applicant") or {}).get("email", ""),
+        })
+    except Exception as exc:  # noqa: BLE001
+        log_event({"event": "hk_customer_save_failed", "job_id": job["job_id"], "error": f"{exc.__class__.__name__}: {exc}"})
+        return None
 
 
 def public(job: dict[str, Any]) -> dict[str, Any]:

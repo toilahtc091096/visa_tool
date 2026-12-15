@@ -112,12 +112,12 @@ class ImagesTest(unittest.TestCase):
 
 
 def patch_side_effects(test):
-    """No Word, no DB, no files outside a temp dir. Returns the add_application mock."""
+    """No Word, no DB, no files outside a temp dir. Returns the finish_run mock."""
     tmp = tempfile.TemporaryDirectory()
     test.addCleanup(tmp.cleanup)
     db = mock.MagicMock(return_value=7)
     for x in (mock.patch.object(run.itinerary, "render_pdf", return_value=b"%PDF-1.4 fake itinerary"),
-              mock.patch.object(run.hk_application, "add_application", db),
+              mock.patch.object(run.hk_application, "finish_run", db),
               mock.patch.object(run, "OUTPUT_ROOT", Path(tmp.name))):
         x.start()
         test.addCleanup(x.stop)

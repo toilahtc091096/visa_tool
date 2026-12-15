@@ -74,6 +74,7 @@ class HkJobsTest(unittest.TestCase):
         users = {"user-key": {"id": 1, "username": "bao", "staff_code": "BAO"},
                  "long-key": {"id": 2, "username": "long", "staff_code": "LONG"}}
         self.posted = []
+        self.drafts = []
         resp = types.SimpleNamespace(status_code=200, text="ok")
         for x in (
             mock.patch.dict(os.environ, {"ACCESS_GUARD": "enforce", "VISA_API_KEY": "shared", "PORT": "10000",
@@ -85,6 +86,7 @@ class HkJobsTest(unittest.TestCase):
             mock.patch.object(self.jobs, "r2_put", side_effect=lambda k, d, ct="": self.r2.__setitem__(k, d)),
             mock.patch.object(self.jobs, "r2_get", side_effect=lambda k: self.r2[k]),
             mock.patch.object(self.jobs, "log_event"),
+            mock.patch.object(self.jobs.hk_application, "save_draft", side_effect=lambda e: self.drafts.append(e) or 5),
             mock.patch.object(self.jobs.requests, "post", side_effect=lambda url, **kw: self.posted.append((url, kw)) or resp),
         ):
             x.start()
@@ -161,6 +163,18 @@ class HkJobsTest(unittest.TestCase):
         self.assertEqual([f["kind"] for f in st["result"]["files"]], ["passport", "photo", "khac"])
         self.assertEqual([s["step"] for s in st["steps"]], ["created", "sent", "classified", "done"])
         self.assertEqual(len(self.get("/web/hk/jobs").json()["jobs"]), 1)
+        # history row right away: what was read about the customer (only passport_no here) + form email
+        self.assertEqual({k: self.drafts[-1][k] for k in ("job_id", "passport_no", "email", "created_by")},
+                         {"job_id": job_id, "passport_no": "C1", "email": "", "created_by": "bao"})
+
+    def test_customer_dob_saved_and_db_error_does_not_break_result(self):
+        job_id = self._job()
+        data = {"surname": "NGUYEN", "given_names": "VAN A", "dob": "01/02/1990", "passport_no": "C0000000"}
+        self.post(f"/hk/jobs/{job_id}/result", {"files": [{"name": "IMG_1.jpg", "kind": "passport", "data": data}]}, key="shared")
+        self.assertEqual((self.drafts[-1]["full_name"], self.drafts[-1]["dob"]), ("NGUYEN VAN A", "01/02/1990"))
+        with mock.patch.object(self.jobs.hk_application, "save_draft", side_effect=RuntimeError("db down")):
+            r = self.post(f"/hk/jobs/{job_id}/result", {"files": [{"name": "IMG_1.jpg", "kind": "passport", "data": data}]}, key="shared")
+        self.assertEqual(r.status_code, 200)
 
     def test_case_endpoint_copies_system_ticket_and_hotel(self):
         job_id = self._job()

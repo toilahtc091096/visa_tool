@@ -1,7 +1,9 @@
 """Hong Kong applications saved on ImmD by POST /run-hk (docs/hk_spec.md 9.3).
 
-One row per real run: status "saved" with the refNo (valid 14 days on ImmD, the customer
-gets it by email) or "error" with the step that failed. payload_json is the case JSON
+One row per customer case: status "draft" as soon as n8n has read something about the customer
+(name, date of birth, passport: save_draft, filled in as more is read), then the real run turns it into
+"saved" with the refNo (valid 14 days on ImmD, the customer gets it by email) or "error" with the step
+that failed (finish_run). payload_json is the case JSON
 (file names only, never file bytes / base64).
 """
 
@@ -85,6 +87,66 @@ def get_application(app_id: int) -> dict[str, Any] | None:
 
 
 EDITABLE_STATUSES = ("saved", "submitted", "error")
+_DRAFT_FIELDS = ("house", "created_by", "passport_no", "full_name", "email", "dob", "passport_expiry")
+
+
+def _job_row(cursor, job_id: str, statuses: tuple[str, ...]) -> dict | None:
+    cursor.execute("SELECT id FROM hk_applications WHERE job_id = %s AND status = ANY(%s) AND ref_no = '' "
+                   "ORDER BY id DESC LIMIT 1", [job_id, list(statuses)])
+    return cursor.fetchone()
+
+
+def save_draft(entry: dict[str, Any]) -> int | None:
+    """Row of a job whose real run has not happened yet: insert it, or fill only the columns still empty
+    (what n8n reads later never overwrites what is already there). Nothing to save -> None."""
+    job_id = str(entry.get("job_id") or "")
+    row = {c: str(entry.get(c) or "").strip() for c in _DRAFT_FIELDS}
+    row["passport_no"], row["house"] = row["passport_no"].upper(), row["house"].upper()
+    if not job_id or not (row["passport_no"] or row["full_name"] or row["dob"]):
+        return None
+    conn = get_connection()
+    try:
+        with conn:
+            with conn.cursor(cursor_factory=RealDictCursor) as cursor:
+                found = _job_row(cursor, job_id, ("draft",))
+                if found:
+                    sets = ", ".join(f"{c} = CASE WHEN {c} = '' THEN %({c})s ELSE {c} END" for c in _DRAFT_FIELDS)
+                    cursor.execute(f"UPDATE hk_applications SET {sets}, updated_at = NOW() WHERE id = %(id)s",
+                                   {**row, "id": found["id"]})
+                    return int(found["id"])
+                cols = ["job_id", *_DRAFT_FIELDS, "status"]
+                cursor.execute(
+                    f"INSERT INTO hk_applications ({', '.join(cols)}) "
+                    f"VALUES ({', '.join('%(' + c + ')s' for c in cols)}) RETURNING id",
+                    {**row, "job_id": job_id, "status": "draft"},
+                )
+                return int(cursor.fetchone()["id"])
+    finally:
+        conn.close()
+
+
+def finish_run(entry: dict[str, Any]) -> int:
+    """Real run of /run-hk: update the job's draft (or failed, without refNo) row, else insert a new one."""
+    job_id = str(entry.get("job_id") or "")
+    if job_id:
+        conn = get_connection()
+        try:
+            with conn:
+                with conn.cursor(cursor_factory=RealDictCursor) as cursor:
+                    found = _job_row(cursor, job_id, ("draft", "error"))
+                    if found:
+                        row = {c: str(entry.get(c) or "") for c in _COLUMNS}
+                        row["passport_no"], row["house"] = row["passport_no"].upper(), row["house"].upper()
+                        row["error"] = row["error"][:2000]
+                        row["payload_json"] = Json(entry.get("payload_json") or {})
+                        cols = [c for c in _COLUMNS if c != "job_id"] + ["payload_json"]
+                        sets = ", ".join(f"{c} = %({c})s" for c in cols)
+                        cursor.execute(f"UPDATE hk_applications SET {sets}, updated_at = NOW() WHERE id = %(id)s",
+                                       {**row, "id": found["id"]})
+                        return int(found["id"])
+        finally:
+            conn.close()
+    return add_application(entry)
 
 
 def update_application(app_id: int, changes: dict[str, Any]) -> dict[str, Any] | None:

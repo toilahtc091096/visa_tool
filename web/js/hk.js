@@ -202,6 +202,7 @@ function expiryCell(r) {
 
 function statusCell(r) {
   if (r.status === 'saved') return '<span class="good">Đã lưu</span>';
+  if (r.status === 'draft') return '<span class="pill">Chưa lưu ImmD</span><small>n8n đã đọc thông tin khách</small>';
   if (r.status === 'submitted') return 'Đã nộp';
   return `<span class="bad">Lỗi</span>${r.error ? `<small class="clip" title="${esc(r.error)}">${esc(r.error)}</small>` : ''}`;
 }

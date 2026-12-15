@@ -304,7 +304,8 @@ CREATE TABLE IF NOT EXISTS web_r2_deletes (
 CREATE INDEX IF NOT EXISTS idx_web_r2_deletes_passport ON web_r2_deletes (passport_number);
 
 -- Hong Kong (/run-hk, database/crud/hk_application.py, docs/hk_spec.md 9.3): one row per real run.
--- status: saved (refNo from ImmD, valid 14 days) / error. payload_json = case JSON (no file bytes).
+-- status: draft (n8n read the customer, no real run yet) / saved (refNo from ImmD, valid 14 days) / error / submitted.
+-- payload_json = case JSON (no file bytes).
 CREATE TABLE IF NOT EXISTS hk_applications (
     id BIGSERIAL PRIMARY KEY,
     job_id TEXT NOT NULL DEFAULT '',

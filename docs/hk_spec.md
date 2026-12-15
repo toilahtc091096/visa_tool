@@ -526,10 +526,11 @@ curl -sS -X POST "$HOST/run-hk" -H "X-Api-Key: $KEY" -H "Content-Type: applicati
 
 ### 9.3 DB: bảng `hk_applications`
 `id`, `job_id`, `house`, `created_by`, `passport_no`, `full_name`, `email`, `dob`, `passport_expiry`, `trn`, `ern`,
-`ref_no`, `save_expired_at`, `status` (`saved` / `submitted` / `error`), `error`, `payload_json` (đã bỏ base64), `created_at`, `updated_at`.
+`ref_no`, `save_expired_at`, `status` (`draft` / `saved` / `submitted` / `error`), `error`, `payload_json` (đã bỏ base64), `created_at`, `updated_at`.
 Tạo bằng `database/schema.sql` khi server khởi động (`CREATE TABLE IF NOT EXISTS`). Ghi ở `hk/run.py` sau mỗi lần chạy thật:
 `saved` (có `ref_no`) hoặc `error` (`error` = `bước: lời ImmD`). `payload_json` = `{case, r2_folder, local_folder}` (chỉ tên file).
 `house` = `case.house` hoặc `HOUSE` của instance; `created_by` = người mở phiên. Ghi DB lỗi thì vẫn trả `ref_no`, kèm cảnh báo.
+**Lưu sớm (15/12, người dùng yêu cầu):** n8n gửi kết quả job (`hk/jobs.py` `save_customer`) là có ngay 1 dòng `status = draft` theo `job_id`: tên, số hộ chiếu, **ngày sinh**, hạn hộ chiếu (hộ chiếu khách chính) + email của form. Lần đọc sau chỉ điền ô còn trống (`save_draft`). Chạy thật `/run-hk` (`finish_run`) cập nhật chính dòng `draft` / `error` chưa có `ref_no` của job đó thành `saved` / `error`; không có thì thêm dòng mới. Trên web dòng `draft` hiện "Chưa lưu ImmD" + ngày sinh (nút Chép); nhân viên tự lưu trên ImmD rồi bấm Sửa mã thì dòng thành `saved`.
 
 ### 9.4 Trang `/web/hk`
 **Đã có (15/12):** mở phiên (captcha → TRN, `session_id` + nút Chép) và **Xem trước hồ sơ**: chọn file body `/run-hk`
@@ -608,3 +609,4 @@ tiến độ, kết quả `refNo` + hạn, và danh sách hồ sơ HK.
 | 2026-12-15 | HK-F3 code xong: bảng `hk_jobs` + `hk/jobs.py` + endpoint `/web/hk/jobs*`, `/hk/jobs/*` (ai-input: trang JPEG ≤ 1280px base64); `scripts/hk_build_n8n.py` → `n8n-flow/patched-hk/` 10 workflow (WF-HK-00, 01, 10…17), code node từ `hk/n8n_src/`; thẻ "Kết quả phân loại + đọc" trên `/web/hk`. Test HK 67/67 (gồm mô phỏng code node cả luồng bằng Node). Chưa chạy trên n8n thật: chờ người dùng import |
 | 2026-12-15 | Người dùng: vé + đặt phòng do hệ thống sinh, n8n không cần đọc. Bỏ WF-HK-14 Flight, WF-HK-15 Hotel (còn 8 workflow); `ve` / `dat_phong` sang nhóm A mục 3.1 (bắt buộc đặt tên, thiếu thì trình duyệt báo lỗi ngay, AI không gán 2 loại này) |
 | 2026-12-15 | HK-F4 code xong: `hk/travel.py` (vé + phòng của hệ thống; tạm = file gốc `Ve_VNA_*` / `ve_bandau_*` đổi sang PDF ở `resources/hongkong/he_thong/`, chỉ để thử), `hk/case_builder.py` + `POST /web/hk/jobs/{id}/case`, nút dựng body + xem trước trên `/web/hk`, ngày đến đề xuất +75 ngày. Test HK 77/77 (gồm body dựng ra chạy qua dry run thật của `/run-hk`) |
+| 2026-12-15 | Lịch sử HK lưu sớm: n8n đọc xong là có dòng `draft` trong `hk_applications` (tên, số hộ chiếu, ngày sinh, email), đọc thêm thì điền ô trống, chạy thật cập nhật chính dòng đó (mục 9.3). Test HK 78/78; SQL mới chưa chạy trên Postgres thật |

@@ -177,6 +177,8 @@ def hk_application_update(request: Request, app_id: int, payload: dict[str, Any]
         changes["ref_no"] = ref
         if ref != row.get("ref_no") and "save_expired_at" not in payload:
             changes["save_expired_at"] = (date.today() + timedelta(days=SAVE_DAYS)).strftime("%Y%m%d")
+        if row.get("status") == "draft" and "status" not in payload:
+            changes["status"] = "saved"           # staff saved it on ImmD by hand and typed the code
     if "save_expired_at" in payload:
         day = _parse_day(payload.get("save_expired_at"))
         if day is None:
