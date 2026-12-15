@@ -44,6 +44,9 @@ SLOTS = {
     "PHOTO": (1, 1),
 }
 REQUIRED_KINDS = {"passport": "hộ chiếu", "photo": "ảnh thẻ", "ve": "vé máy bay", "dat_phong": "xác nhận đặt phòng"}
+# Ticket + hotel + itinerary go to ImmD as ONE PDF in the ticket's slot (TRANSPORT_ARRANGE), in this order,
+# so they take no room in OTHER (5 files at most). Name = the ticket's name.
+TRAVEL_MERGE = ("ve", "dat_phong", "lich_trinh")
 
 
 class RunHkError(Exception):
@@ -143,6 +146,7 @@ def plan_uploads(case: HkCase, blobs: dict[str, bytes]) -> list[Upload]:
             continue
         uploads.append(Upload(name, f.kind, file_type_of(f.kind, f.visit_index), data))
 
+    uploads = merge_travel(uploads, errors)
     order = list(SLOTS)
     uploads.sort(key=lambda u: order.index(u.file_type))
     for file_type, (_, max_files) in SLOTS.items():
@@ -156,6 +160,44 @@ def plan_uploads(case: HkCase, blobs: dict[str, bytes]) -> list[Upload]:
     if errors:
         raise RunHkError("Hồ sơ chưa đủ / file chưa đúng", 400, errors)
     return uploads
+
+
+def merge_pdf(parts: list[tuple[str, bytes]]) -> bytes:
+    """One PDF from PDFs and images (jpg, png, gif, tif), pages in the given order."""
+    import fitz
+    out = fitz.open()
+    try:
+        for name, data in parts:
+            ext = name.rsplit(".", 1)[-1].lower() if "." in name else "pdf"
+            src = fitz.open(stream=data, filetype="pdf" if ext == "pdf" else ext)
+            try:
+                if ext != "pdf":
+                    pdf = src.convert_to_pdf()
+                    src.close()
+                    src = fitz.open(stream=pdf, filetype="pdf")
+                out.insert_pdf(src)
+            finally:
+                src.close()
+        return out.tobytes(garbage=3, deflate=True)
+    finally:
+        out.close()
+
+
+def merge_travel(uploads: list[Upload], errors: list[str]) -> list[Upload]:
+    """Ticket(s) + hotel + itinerary -> one PDF uploaded as the ticket (see TRAVEL_MERGE)."""
+    parts = sorted((u for u in uploads if u.kind in TRAVEL_MERGE), key=lambda u: TRAVEL_MERGE.index(u.kind))
+    if len(parts) < 2 or parts[0].kind != "ve":
+        return uploads
+    try:
+        data = merge_pdf([(u.name, u.data) for u in parts])
+    except Exception as exc:  # noqa: BLE001 - a broken file is listed, not a 500
+        errors.append(f"Không gộp được vé + phòng + lịch trình ({', '.join(u.name for u in parts)}): {exc.__class__.__name__}")
+        return uploads
+    name = parts[0].name.rsplit(".", 1)[0] + ".pdf"
+    if len(data) > MAX_FILE_BYTES:
+        errors.append(f"{name} (vé + phòng + lịch trình gộp): {len(data) / 1024 / 1024:.1f}MB, ImmD cho tối đa 5MB")
+    merged = Upload(name, "ve", file_type_of("ve"), data)
+    return [merged if u is parts[0] else u for u in uploads if u is parts[0] or u.kind not in TRAVEL_MERGE]
 
 
 def signature_b64(case: HkCase, blobs: dict[str, bytes]) -> str:

@@ -119,9 +119,11 @@ test('2 passport, 2 lich_trinh: lỗi', () => {
 });
 
 test('mục Other quá 5 file: cảnh báo, không chặn', () => {
-  const r = HK.checkFolder(F(...GOOD, 'khac_1.pdf', 'khac_2.pdf'), {});   // cccd x2 + dat_phong + 2 khac + lịch trình tự sinh = 6
+  const r = HK.checkFolder(F(...GOOD, 'khac_1.pdf', 'khac_2.pdf', 'khac_3.pdf', 'ket_hon.pdf'), {});   // cccd x2 + 3 khac + ket_hon = 6
   assert.ok(r.ok);
   assert.ok(r.folder.some((i) => i.level === 'warn' && /6 file vào mục Other/.test(i.msg)));
+  // vé + phòng + lịch trình gộp vào ô vé: không tính
+  assert.ok(!HK.checkFolder(F(...GOOD, 'khac_1.pdf', 'khac_2.pdf'), {}).folder.some((i) => /mục Other/.test(i.msg)));
 });
 
 // ---------- form ----------

@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from tests.test_hk_run import _one_page_pdf
 from tests.test_hk_session import Clock, FakeClient
 
 
@@ -54,7 +55,7 @@ class HkWebTest(unittest.TestCase):
         import tempfile
         out = tempfile.TemporaryDirectory()
         self.addCleanup(out.cleanup)
-        for x in (mock.patch.object(hk_run.itinerary, "render_pdf", return_value=b"%PDF-1.4 x"),
+        for x in (mock.patch.object(hk_run.itinerary, "render_pdf", return_value=_one_page_pdf()),
                   mock.patch.object(hk_run.hk_application, "finish_run"),
                   mock.patch.object(hk_run, "OUTPUT_ROOT", Path(out.name))):
             x.start()

@@ -58,7 +58,8 @@
   const INCOME = ['hdld', 'qd_bo_nhiem', 'xn_cong_viec', 'gpkd', 'qd_huu', 'the_huu', 'so_luong_huu', 'the_hs_sv',
     'xn_dang_hoc', 'xn_nhan_than', 'so_yeu_ly_lich', 'luong'];
   const DEPOSIT = ['so_tiet_kiem', 'xn_so_du'];
-  const OTHER_SLOT = ['cccd_truoc', 'cccd_sau', 'cccd', 'ket_hon', 'khai_sinh', 'dat_phong', 'lich_trinh', 'khac', 'cv'];
+  // vé + đặt phòng + lịch trình được gộp thành 1 PDF vào ô vé (hk/run.py TRAVEL_MERGE): không tính vào Other
+  const OTHER_SLOT = ['cccd_truoc', 'cccd_sau', 'cccd', 'ket_hon', 'khai_sinh', 'khac', 'cv'];
   // Giấy bắt buộc có (mục 3.1 B): chưa thấy theo tên thì chờ AI tìm.
   const NEEDED = [
     ['Hộ chiếu khách chính', ['passport']],
@@ -145,9 +146,9 @@
     if (cvs.length !== companions) {
       fail(`Form khai ${companions} người đi cùng nhưng thư mục có ${cvs.length} file cv_* (hộ chiếu người đi cùng)`);
     }
-    const otherCount = live.filter((r) => OTHER_SLOT.includes(r.kind)).length + (of('lich_trinh').length ? 0 : 1);
+    const otherCount = live.filter((r) => OTHER_SLOT.includes(r.kind)).length;
     if (otherCount > OTHER_MAX) {
-      folder.push({ level: 'warn', msg: `Đã có ${otherCount} file vào mục Other của ImmD (kể cả lịch trình tự sinh), tối đa ${OTHER_MAX}: gộp bớt thành 1 PDF` });
+      folder.push({ level: 'warn', msg: `Đã có ${otherCount} file vào mục Other của ImmD, tối đa ${OTHER_MAX}: gộp bớt thành 1 PDF` });
     }
     const kinds = new Set(live.map((r) => r.kind));
     const waiting = live.filter((r) => r.source === 'ai').length;

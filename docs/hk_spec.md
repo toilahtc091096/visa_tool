@@ -79,8 +79,8 @@ Loại file → mục tải lên ImmD (`fileType`):
 | CMCV, tiền lương | `INCOME_DOC_PROOF` |
 | CMTC | `DEPOSIT_DOC_PROOF` |
 | `visa_cu`, `dau_xnc` của chuyến thứ n | `VISIT_DOC_PROOF_<n>` |
-| `ve` | `TRANSPORT_ARRANGE` |
-| `dat_phong`, lịch trình, CCCD, `ket_hon`, `khai_sinh`, `khac` | `OTHER` (tối đa 5) |
+| `ve` + `dat_phong` + lịch trình: **gộp thành 1 PDF** (vé → phòng → lịch trình, tên = tên file vé; `hk/run.py` `merge_travel`, 15/12) | `TRANSPORT_ARRANGE` |
+| CCCD, `ket_hon`, `khai_sinh`, `khac`, `cv_*`, visa không khớp chuyến | `OTHER` (tối đa 5) |
 
 ### 3.1 Bộ file ban đầu: file nào đặt tên, file nào AI tự phân loại (người dùng duyệt 15/12)
 
@@ -633,3 +633,4 @@ tiến độ, kết quả `refNo` + hạn, và danh sách hồ sơ HK.
 | 2026-12-15 | HK-F6: đơn xin nghỉ phép (`don_nghi`, mẫu người dùng gửi: leave request công ty xác nhận) → WF-HK-18 Leave đọc ngày nghỉ; `case_builder` lấy ngày nghỉ làm ngày đi / về (ghi chú nếu khác form, báo thiếu nếu ngày đi đã qua), thiếu CMCV thì lấy chức vụ / công ty của đơn; thẻ job hiện curl dry run. Test HK 80/80 |
 | 2026-12-15 | WF-HK-16 đọc thêm `visas` + `exit_date`, cảnh báo visa chưa dùng; `case_builder._history`: HK → `previous_hk`, nước khác → `previous_visits`, lọc 36 tháng / ngày tương lai / nước lạ, mới nhất 3, form khai thì form thắng, file visa không khớp chuyến → `khac`. Test HK 82/82 |
 | 2026-12-15 | Trình duyệt nhận thêm cách viết tiền tố: `chu_ki` / `chuky` / `chuki` = chữ ký, `anhthe` = ảnh thẻ, `don_xin_nghi` / `xin_nghi` / `donnghi` = đơn xin nghỉ (người dùng thử thật: `chu_ki.png` bị "Chờ AI") |
+| 2026-12-15 | `/run-hk` gộp vé + đặt phòng + lịch trình thành 1 PDF vào ô vé (`TRANSPORT_ARRANGE`), bỏ khỏi `OTHER` (lỗi thật: OTHER 6 file). Trình duyệt không còn tính phòng / lịch trình vào Other. Gộp lỗi hoặc > 5MB thì báo trong danh sách lỗi. Test HK 83/83; gộp 2 file `he_thong` + lịch trình = 540KB |

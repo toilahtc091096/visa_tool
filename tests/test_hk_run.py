@@ -111,17 +111,32 @@ class ImagesTest(unittest.TestCase):
             images.signature_png(blank.getvalue())
 
 
+def _one_page_pdf(text="itinerary"):
+    import fitz
+    doc = fitz.open()
+    doc.new_page().insert_text((72, 72), text)
+    data = doc.tobytes()
+    doc.close()
+    return data
+
+
 def patch_side_effects(test):
     """No Word, no DB, no files outside a temp dir. Returns the finish_run mock."""
     tmp = tempfile.TemporaryDirectory()
     test.addCleanup(tmp.cleanup)
     db = mock.MagicMock(return_value=7)
-    for x in (mock.patch.object(run.itinerary, "render_pdf", return_value=b"%PDF-1.4 fake itinerary"),
+    for x in (mock.patch.object(run.itinerary, "render_pdf", return_value=_one_page_pdf()),
               mock.patch.object(run.hk_application, "finish_run", db),
               mock.patch.object(run, "OUTPUT_ROOT", Path(tmp.name))):
         x.start()
         test.addCleanup(x.stop)
     return db
+
+
+def _jpeg_bytes():
+    out = io.BytesIO()
+    Image.new("RGB", (300, 200), "white").save(out, "JPEG")
+    return out.getvalue()
 
 
 class ItineraryTest(unittest.TestCase):
@@ -190,8 +205,12 @@ class RunTest(unittest.TestCase):
         self.assertTrue(r["dry_run"])
         types_ = [u["file_type"] for u in r["uploads"]]
         self.assertEqual(types_, ["TRAVEL_DOC", "INCOME_DOC_PROOF", "DEPOSIT_DOC_PROOF", "VISIT_DOC_PROOF_1",
-                                  "TRANSPORT_ARRANGE", "OTHER", "OTHER", "OTHER", "OTHER", "PHOTO"])
-        self.assertEqual(r["uploads"][-2]["name"], "lich_trinh.pdf")
+                                  "TRANSPORT_ARRANGE", "OTHER", "OTHER", "PHOTO"])
+        # ticket + hotel + itinerary: one PDF in the ticket slot, nothing of them in OTHER
+        travel = r["uploads"][4]
+        self.assertEqual((travel["name"], travel["kind"]), ("ve.pdf", "ve"))
+        self.assertNotIn("dat_phong.pdf", [u["name"] for u in r["uploads"]])
+        self.assertNotIn("lich_trinh.pdf", [u["name"] for u in r["uploads"]])
         self.assertEqual(self.fake.uploads, [])
         self.assertIn("PNG base64", r["body"]["form1003A"]["signature"])
         self.assertEqual(r["body"]["form1003A"]["leisureItineraryInfo"], r["itinerary"]["summary"])
@@ -206,6 +225,21 @@ class RunTest(unittest.TestCase):
         r = run.run(RunHkRequest.model_validate(body), self.store)
         self.assertNotIn("lich_trinh.pdf", [u["name"] for u in r["uploads"]])
         run.itinerary.render_pdf.assert_not_called()
+
+    def test_merge_travel_pages_in_order(self):
+        import fitz
+        pdf = run.merge_pdf([("ve.pdf", _one_page_pdf("TICKET")), ("phong.jpg", _jpeg_bytes()), ("lt.pdf", _one_page_pdf("PLAN"))])
+        doc = fitz.open(stream=pdf, filetype="pdf")
+        self.assertEqual(doc.page_count, 3)
+        self.assertIn("TICKET", doc[0].get_text())
+        self.assertIn("PLAN", doc[2].get_text())
+        errors = []
+        ups = [run.Upload("ve.pdf", "ve", "TRANSPORT_ARRANGE", _one_page_pdf()),
+               run.Upload("dp.pdf", "dat_phong", "OTHER", b"not a pdf")]
+        self.assertEqual(run.merge_travel(ups, errors), ups)                 # broken file: listed, nothing merged
+        self.assertIn("Không gộp được", errors[0])
+        only_ve = [run.Upload("ve.pdf", "ve", "TRANSPORT_ARRANGE", b"x")]
+        self.assertEqual(run.merge_travel(only_ve, []), only_ve)
 
     def test_missing_files_are_listed(self):
         body = mock_body()
@@ -224,10 +258,10 @@ class RunTest(unittest.TestCase):
         sid = self.ready_session()
         r = run.run(RunHkRequest.model_validate(mock_body(session_id=sid, dry_run=False)), self.store)
         self.assertEqual((r["ref_no"], r["trn"], r["ern"]), ("100000001", "1" * 16, "E2"))
-        self.assertEqual(len(self.fake.uploads), 10)
+        self.assertEqual(len(self.fake.uploads), 8)          # ve + phong + lich trinh = 1 file
         self.assertEqual(self.fake.uploads[0], ("TRAVEL_DOC", "passport.jpg", 3, 5))
         self.assertEqual(self.fake.uploads[-1], ("PHOTO", "anh_the.jpg", 1, 1))
-        self.assertEqual(len(self.fake.drawn["form1003A"]["suppDocList"]), 10)
+        self.assertEqual(len(self.fake.drawn["form1003A"]["suppDocList"]), 8)
         self.assertNotIn("signature", self.fake.drawn["form1003A"])
         self.assertTrue(self.fake.signed["form1003A"]["signature"])
         self.assertTrue(self.fake.saved["applicationInfo"]["readyToSave"])

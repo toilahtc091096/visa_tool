@@ -183,9 +183,10 @@ class CaseDryRunTest(unittest.TestCase):
         self.assertIn("VN592", form["flightInfoArr"])
         self.assertIn("VN593", form["flightInfoDep"])
         ups = {u["name"]: u["file_type"] for u in r["uploads"]}
-        self.assertEqual(ups["ve_he_thong.pdf"], "TRANSPORT_ARRANGE")
-        self.assertEqual(ups["dat_phong_he_thong.pdf"], "OTHER")
-        self.assertIn("lich_trinh.pdf", ups)
+        self.assertEqual(ups["ve_he_thong.pdf"], "TRANSPORT_ARRANGE")      # + hotel + itinerary, merged
+        self.assertNotIn("dat_phong_he_thong.pdf", ups)
+        self.assertNotIn("lich_trinh.pdf", ups)
+        self.assertEqual(list(ups.values()).count("OTHER"), 2)                   # only the 2 CCCD sides
         self.assertIn("HARBOUR GRAND KOWLOON", r["itinerary"]["summary"].upper())
         self.assertEqual((form["selectedvalueVisit"], form["visitCountries1"], form["visitYear1"]), ("1", "JPN", "2024"))
         self.assertEqual(ups["visa_nhat.jpg"], "VISIT_DOC_PROOF_1")
