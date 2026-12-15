@@ -39,6 +39,7 @@ function showReady(d) {
   remember(d.session_id);
   show('captchaCard', false); show('readyCard', true);
   $('readyTrn').textContent = d.trn || '—';
+  $('readySid').textContent = d.session_id || '';
   let left = d.expires_in ?? 0;
   clearInterval(expireTimer);
   const paint = () => { $('readyExpire').textContent = left > 0 ? fmtSeconds(left) + ' không dùng' : 'đã hết hạn'; };
@@ -102,6 +103,7 @@ $('captchaForm').addEventListener('submit', async (ev) => {
 
 $('btnCancel').addEventListener('click', () => closeSession(current).catch((e) => captchaError(e.message)));
 $('btnClose').addEventListener('click', () => closeSession(current).catch((e) => message(esc(e.message))));
+$('btnCopySid').addEventListener('click', () => { navigator.clipboard?.writeText($('readySid').textContent).then(() => message('Đã chép session_id')).catch(() => {}); });
 
 $('sessions').addEventListener('click', (ev) => {
   const open = ev.target.closest('[data-open]');

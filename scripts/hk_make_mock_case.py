@@ -139,7 +139,7 @@ curl -sS -X POST "$HOST/run-hk" -H "X-Api-Key: $KEY" -H "Content-Type: applicati
      --data @resources/hongkong/mock_case/run_hk_r2_dry.json
 
 # Real run (ONLY with a real customer case): open a session on /web/hk, type the captcha, then add
-#   "session_id": "<id from /web/hk/sessions>", "dry_run": false
+#   "session_id": "<session_id shown on /web/hk>", "dry_run": false
 # to the body. Answer: ref_no (ImmD reference), save_expired_on, trn, ern.
 """
 

@@ -46,8 +46,9 @@
       <dl class="kv">
         <dt>Số hồ sơ tạm (TRN)</dt><dd id="readyTrn"></dd>
         <dt>Phiên tự đóng sau</dt><dd id="readyExpire"></dd>
+        <dt>session_id (cho curl /run-hk)</dt><dd><code id="readySid"></code> <button id="btnCopySid" class="btn ghost" type="button">Chép</button></dd>
       </dl>
-      <p class="sub">Bước tiếp theo (chưa làm): chọn hồ sơ đã đọc từ n8n và điền form tới khi lưu (ra số tham chiếu).</p>
+      <p class="sub">Chạy hồ sơ: gọi <code>POST /run-hk</code> với <code>"session_id"</code> ở trên và <code>"dry_run": false</code> (docs/hk_spec.md mục 9.5).</p>
       <button id="btnClose" class="btn ghost" type="button">Đóng phiên</button>
     </div>
 
