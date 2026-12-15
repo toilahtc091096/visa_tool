@@ -1,0 +1,101 @@
+{
+  "dry_run": true,
+  "local_folder": "resources/hongkong/mock_case",
+  "case": {
+    "job_id": "job-hk-mock",
+    "house": "HAI",
+    "applicant": {
+      "surname": "NGUYEN",
+      "given_names": "VAN A",
+      "sex": "M",
+      "dob": "01/02/1990",
+      "place_of_birth": "HA NOI",
+      "nationality": "VNM",
+      "passport_no": "C0000000",
+      "passport_issue": "01/01/2024",
+      "passport_expiry": "01/01/2034",
+      "passport_place": "HA NOI",
+      "email": "khach.mau@example.com",
+      "phone": "0912345678",
+      "marital": "B",
+      "address_lines": [
+        "SO 1 PHO MAU",
+        "PHUONG MAU",
+        "HA NOI"
+      ]
+    },
+    "job": {
+      "customer_group": "employee",
+      "occupation": "COMPANY EMPLOYEE",
+      "employer_name": "SAMPLE COMPANY LIMITED",
+      "employer_address_lines": [
+        "SO 2 DUONG MAU",
+        "QUAN MAU",
+        "HA NOI"
+      ],
+      "salary_vnd_avg": 25000000,
+      "deposit_vnd": 200000000
+    },
+    "trip": {
+      "entry_date": "01/03/2027",
+      "days": 5,
+      "journeys": "S",
+      "tour": false,
+      "accommodation": "SAMPLE HOTEL",
+      "accommodation_address": "1 SAMPLE ROAD, TSIM SHA TSUI, KOWLOON",
+      "flight_arr": "XX101 01/03/2027 10:25 HAN-HKG 13:30",
+      "flight_dep": "XX102 05/03/2027 14:30 HKG-HAN 15:35",
+      "itinerary": "",
+      "previous_hk": [],
+      "previous_visits": [
+        {
+          "date": "10/01/2024",
+          "country": "JAPAN"
+        }
+      ],
+      "companions": []
+    },
+    "files": [
+      {
+        "name": "passport.jpg",
+        "kind": "passport"
+      },
+      {
+        "name": "anh_the.png",
+        "kind": "photo"
+      },
+      {
+        "name": "cccd_truoc.jpg",
+        "kind": "cccd_truoc"
+      },
+      {
+        "name": "cccd_sau.jpg",
+        "kind": "cccd_sau"
+      },
+      {
+        "name": "xn_cong_viec.pdf",
+        "kind": "xn_cong_viec"
+      },
+      {
+        "name": "xn_so_du.pdf",
+        "kind": "xn_so_du"
+      },
+      {
+        "name": "visa_nhat.jpg",
+        "kind": "visa_cu",
+        "visit_index": 1
+      },
+      {
+        "name": "ve.pdf",
+        "kind": "ve"
+      },
+      {
+        "name": "dat_phong.pdf",
+        "kind": "dat_phong"
+      }
+    ],
+    "signature": {
+      "name": "chu_ky.png"
+    }
+  }
+}

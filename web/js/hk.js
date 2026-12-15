@@ -54,7 +54,7 @@ async function loadSessions() {
   const rows = d.sessions || [];
   $('sessions').innerHTML = rows.length ? `<table><thead><tr><th>Mở lúc</th><th>Người</th><th>Trạng thái</th><th>TRN</th><th></th></tr></thead><tbody>${
     rows.map((s) => `<tr><td>${new Date(s.created_at * 1000).toLocaleTimeString('vi-VN')}</td><td>${esc(s.username)}</td>`
-      + `<td>${s.state === 'ready' ? '<span class="good">Sẵn sàng khai</span>' : 'Chờ captcha'}</td><td>${esc(s.trn || '—')}</td>`
+      + `<td>${s.state === 'ready' ? '<span class="good">Sẵn sàng khai</span>' : s.state === 'running' ? 'Đang chạy hồ sơ' : 'Chờ captcha'}</td><td>${esc(s.trn || '—')}</td>`
       + `<td><button class="btn ghost" data-open="${esc(s.session_id)}">Mở</button><button class="btn ghost" data-close="${esc(s.session_id)}">Đóng</button></td></tr>`).join('')
   }</tbody></table>` : 'Chưa có phiên nào.';
   return rows;
@@ -62,7 +62,7 @@ async function loadSessions() {
 
 async function openSession(id) {
   const d = await api(`/web/hk/session/${encodeURIComponent(id)}`);
-  if (d.state === 'ready') { showReady(d); return; }
+  if (d.state === 'ready' || d.state === 'running') { showReady(d); return; }
   showCaptcha(await api(`/web/hk/session/${encodeURIComponent(id)}/captcha/refresh`, {}));
 }
 

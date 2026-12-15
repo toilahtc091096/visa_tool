@@ -1,0 +1,311 @@
+import copy
+import io
+import json
+import os
+import sys
+import tempfile
+import types
+import unittest
+from datetime import date
+from pathlib import Path
+from unittest import mock
+
+from PIL import Image
+
+from hk import form_builder, images, itinerary, run
+from hk import session as hs
+from hk.models import HkCase, RunHkRequest
+from tests.test_hk_session import Clock, FakeClient
+
+ROOT = Path(__file__).resolve().parent.parent
+MOCK = ROOT / "resources" / "hongkong" / "mock_case"
+
+
+def mock_body(**over):
+    body = json.loads((MOCK / "run_hk_local_dry.json").read_text(encoding="utf-8"))
+    body.update(over)
+    return body
+
+
+class ImmdFake(FakeClient):
+    """FakeClient that can also upload and save."""
+
+    def __init__(self, fail_at=""):
+        super().__init__()
+        self.fail_at = fail_at
+        self.uploads, self.drawn, self.signed, self.saved = [], None, None, None
+
+    def upload_file(self, trn, alt_trn, *, filename, data, file_type, slot_id, max_files):
+        if self.fail_at == "upload" and self.uploads:
+            raise run.ImmdError("upload", "boom")
+        self.uploads.append((file_type, filename, slot_id, max_files))
+        return {"fullFilename": f"{file_type}#1APP1#{filename}", "filename": filename, "thumb": "T",
+                "filesize": len(data), "docType": file_type}
+
+    def draw_form_a(self, body):
+        if self.fail_at == "draw":
+            raise run.ImmdError("drawFormA", "bad")
+        self.drawn = body
+        return {"status": 0}
+
+    def signing_form_a(self, body):
+        self.signed = body
+        out = copy.deepcopy(body)
+        out["form1003A"]["ern"] = "E1"
+        out["applicationInfo"]["applicantForm1"] = "E1"
+        return out
+
+    def save_case(self, body):
+        self.saved = body
+        return {**body, "refNo": "100000001", "saveExpiredOn": "20270101",
+                "applicationInfo": {**body["applicationInfo"], "ern": "E2", "notificationEmail": "khach.mau@example.com"}}
+
+
+class FormBuilderTest(unittest.TestCase):
+    def setUp(self):
+        self.case = HkCase.model_validate(mock_body()["case"])
+
+    def test_values_like_the_har(self):
+        body = form_builder.build_draw_body(self.case, "1" * 16, "2" * 16, [], today=date(2026, 12, 15))
+        f = body["form1003A"]
+        self.assertEqual((f["engGivenName"], f["engSurName"]), ("NGUYEN, VAN A", ""))
+        self.assertEqual((f["dobDay"], f["dobMonth"], f["dobYear"]), ("01", "02", "1990"))
+        self.assertEqual((f["residenceYear"], f["residenceMonth"]), ("36", "10"))
+        self.assertEqual((f["contactNoCtryCd"], f["contactNo"]), ("84", "912345678"))
+        self.assertEqual((f["monthSalary"], f["deposit"]), ("7420", "59350"))
+        self.assertEqual((f["visitCountries1"], f["selectedvalueVisit"]), ("JPN", "1"))
+        self.assertEqual((f["proposedDuration"], f["dtDeclared"]), ("05", "15-12-2026"))
+        self.assertEqual(f["presentAddress"]["addrDisplay"], "SO 1 PHO MAUPHUONG MAUHA NOI")
+        self.assertEqual(f["email"], "khach.mau@example.com")
+        self.assertEqual(body["applicationInfo"]["trn"], "1" * 16)
+        self.assertLessEqual(len(f["leisureItineraryInfo"]), 300)
+
+    def test_errors_listed(self):
+        data = mock_body()["case"]
+        data["trip"]["previous_visits"] = [{"date": "01/01/2024", "country": "ATLANTIS"}]
+        data["applicant"]["place_of_birth"] = "X" * 50
+        with self.assertRaises(form_builder.FormError) as cm:
+            form_builder.build_draw_body(HkCase.model_validate(data), "1", "2", [])
+        text = " | ".join(cm.exception.errors)
+        self.assertIn("ATLANTIS", text)
+        self.assertIn("placeOfBirth", text)
+
+    def test_helpers(self):
+        self.assertEqual(form_builder.to_hkd(None), "")
+        self.assertEqual(form_builder.to_hkd(33_700_000, 3370), "10000")
+        self.assertEqual(form_builder.phone_digits("+84 912-345-678"), "912345678")
+        self.assertEqual(form_builder.years_months(date(1990, 2, 1), date(2026, 1, 31)), ("35", "11"))
+        warn = form_builder.warnings_for(self.case, today=date(2026, 12, 15))
+        self.assertEqual(warn, [])
+
+
+class ImagesTest(unittest.TestCase):
+    def test_photo_and_signature_shapes(self):
+        photo = Image.open(io.BytesIO(images.photo_jpeg((MOCK / "anh_the.png").read_bytes())))
+        self.assertEqual((photo.format, photo.size), ("JPEG", (1200, 1600)))
+        sig = Image.open(io.BytesIO(images.signature_png((MOCK / "chu_ky.png").read_bytes())))
+        self.assertEqual((sig.format, sig.size), ("PNG", (500, 300)))
+        blank = io.BytesIO()
+        Image.new("RGB", (100, 50), "white").save(blank, "PNG")
+        with self.assertRaises(ValueError):
+            images.signature_png(blank.getvalue())
+
+
+def patch_side_effects(test):
+    """No Word, no DB, no files outside a temp dir. Returns the add_application mock."""
+    tmp = tempfile.TemporaryDirectory()
+    test.addCleanup(tmp.cleanup)
+    db = mock.MagicMock(return_value=7)
+    for x in (mock.patch.object(run.itinerary, "render_pdf", return_value=b"%PDF-1.4 fake itinerary"),
+              mock.patch.object(run.hk_application, "add_application", db),
+              mock.patch.object(run, "OUTPUT_ROOT", Path(tmp.name))):
+        x.start()
+        test.addCleanup(x.stop)
+    return db
+
+
+class ItineraryTest(unittest.TestCase):
+    def setUp(self):
+        self.case = HkCase.model_validate(mock_body()["case"])
+
+    def with_trip(self, **trip):
+        return self.case.model_copy(update={"trip": self.case.trip.model_copy(update=trip)})
+
+    def test_days_follow_trip_length(self):
+        for days in (1, 2, 3, 5, 7, 12):
+            p = itinerary.plan(self.with_trip(days=days))
+            self.assertEqual(len(p["days"]), days)
+            self.assertIn("DAY 1:", p["days"][0]["title"])
+            self.assertIn("Fly back", p["days"][-1]["lines"][-1]["text"])
+            self.assertTrue(all(d["lines"] for d in p["days"]))
+        p = itinerary.plan(self.with_trip(days=5))
+        self.assertEqual((p["title"], p["date_range"]), ("5 DAYS 4 NIGHTS", "01/03/2027 to 05/03/2027"))
+        self.assertIn("Sample Hotel", p["days"][0]["lines"][1]["text"])
+
+    def test_flight_times_and_home_city(self):
+        c = self.with_trip(flight_arr="VN592 01/03/2027 10:25 HAN-HKG 13:30", flight_dep="VN593 05/03/2027 14:30 HKG-HAN 15:35")
+        p = itinerary.plan(c)
+        self.assertEqual(p["outbound"], "VN592, 01/03/2027, 10:25 (HAN) to 13:30 (HKG)")
+        self.assertEqual(p["return_flight"], "VN593, 05/03/2027, 14:30 (HKG) to 15:35 (HAN)")
+        self.assertEqual(p["days"][0]["title"], "DAY 1: HANOI - HONG KONG")
+        self.assertEqual(p["days"][-1]["lines"][-1]["label"], "14:30")
+
+    def test_summary_fits_the_form(self):
+        for days in (1, 3, 5, 7, 30):
+            text = itinerary.summary(self.with_trip(days=days))
+            self.assertLessEqual(len(text), 300)
+            self.assertIn("XX101", text)
+        self.assertIn("Day 2:", itinerary.summary(self.with_trip(days=5)))
+        self.assertEqual(itinerary.summary(self.with_trip(itinerary="Own text")), "Own text")
+        self.assertEqual(form_builder.itinerary_text(self.case), itinerary.summary(self.case))
+
+    def test_docx_renders_from_template(self):
+        from docx import Document
+        with tempfile.TemporaryDirectory() as tmp:
+            out = itinerary.render_docx(self.with_trip(days=4), Path(tmp) / "x.docx")
+            paras = [(p.style.name, p.text) for p in Document(str(out)).paragraphs if p.text.strip()]
+        self.assertEqual(paras[0], ("Heading 1", "HONG KONG ITINERARY: 4 DAYS 3 NIGHTS"))
+        self.assertEqual([t for st, t in paras if st.startswith("Heading 2")][-1], "DAY 4: HONG KONG - HANOI")
+        self.assertFalse(any("{" in t for _, t in paras))
+
+
+class RunTest(unittest.TestCase):
+    def setUp(self):
+        self.fake = ImmdFake()
+        self.store = hs.HkSessionStore(client_factory=lambda: self.fake, clock=Clock())
+        p = [mock.patch.object(hs, "log_event"), mock.patch.object(run, "log_event"),
+             mock.patch.object(self.store, "_ensure_keeper")]
+        for x in p:
+            x.start()
+            self.addCleanup(x.stop)
+        self.db = patch_side_effects(self)
+
+    def ready_session(self):
+        sid = self.store.start("bao")["session_id"]
+        self.store.submit_captcha(sid, "bao", "AB12")
+        return sid
+
+    def test_dry_run_sends_nothing(self):
+        r = run.run(RunHkRequest.model_validate(mock_body()), self.store)
+        self.assertTrue(r["dry_run"])
+        types_ = [u["file_type"] for u in r["uploads"]]
+        self.assertEqual(types_, ["TRAVEL_DOC", "INCOME_DOC_PROOF", "DEPOSIT_DOC_PROOF", "VISIT_DOC_PROOF_1",
+                                  "TRANSPORT_ARRANGE", "OTHER", "OTHER", "OTHER", "OTHER", "PHOTO"])
+        self.assertEqual(r["uploads"][-2]["name"], "lich_trinh.pdf")
+        self.assertEqual(self.fake.uploads, [])
+        self.assertIn("PNG base64", r["body"]["form1003A"]["signature"])
+        self.assertEqual(r["body"]["form1003A"]["leisureItineraryInfo"], r["itinerary"]["summary"])
+        self.assertTrue((run.OUTPUT_ROOT / "C0000000" / "lich_trinh.pdf").is_file())
+        self.db.assert_not_called()
+
+    def test_case_with_own_itinerary_file_gets_no_generated_one(self):
+        body = mock_body()
+        body["case"]["files"] = [{**f, "kind": "lich_trinh"} if f["name"] == "dat_phong.pdf" else f
+                                 for f in body["case"]["files"]]
+        body["case"]["files"].append({"name": "ve.pdf", "kind": "dat_phong"})
+        r = run.run(RunHkRequest.model_validate(body), self.store)
+        self.assertNotIn("lich_trinh.pdf", [u["name"] for u in r["uploads"]])
+        run.itinerary.render_pdf.assert_not_called()
+
+    def test_missing_files_are_listed(self):
+        body = mock_body()
+        body["case"]["files"] = [f for f in body["case"]["files"] if f["kind"] not in ("ve", "xn_so_du")]
+        with self.assertRaises(run.RunHkError) as cm:
+            run.run(RunHkRequest.model_validate(body), self.store)
+        text = " | ".join(cm.exception.errors)
+        self.assertIn("vé máy bay", text)
+        self.assertIn("tài chính", text)
+
+    def test_local_folder_must_stay_in_resources_hongkong(self):
+        with self.assertRaises(run.RunHkError):
+            run.run(RunHkRequest.model_validate(mock_body(local_folder="resources/hongkong/../../tests")), self.store)
+
+    def test_real_run_saves_and_closes_session(self):
+        sid = self.ready_session()
+        r = run.run(RunHkRequest.model_validate(mock_body(session_id=sid, dry_run=False)), self.store)
+        self.assertEqual((r["ref_no"], r["trn"], r["ern"]), ("100000001", "1" * 16, "E2"))
+        self.assertEqual(len(self.fake.uploads), 10)
+        self.assertEqual(self.fake.uploads[0], ("TRAVEL_DOC", "passport.jpg", 3, 5))
+        self.assertEqual(self.fake.uploads[-1], ("PHOTO", "anh_the.jpg", 1, 1))
+        self.assertEqual(len(self.fake.drawn["form1003A"]["suppDocList"]), 10)
+        self.assertNotIn("signature", self.fake.drawn["form1003A"])
+        self.assertTrue(self.fake.signed["form1003A"]["signature"])
+        self.assertTrue(self.fake.saved["applicationInfo"]["readyToSave"])
+        self.assertTrue(self.fake.saved["applicationInfo"]["newReference"])
+        self.assertEqual(self.fake.released, 1)
+        self.assertIsNone(self.store.peek(sid))
+        row = self.db.call_args.args[0]
+        self.assertEqual((row["status"], row["ref_no"], row["passport_no"], row["created_by"], row["ern"]),
+                         ("saved", "100000001", "C0000000", "bao", "E2"))
+        self.assertEqual(row["full_name"], "NGUYEN, VAN A")
+        self.assertNotIn("base64", json.dumps(row["payload_json"]))
+        self.assertEqual(r["db_id"], 7)
+
+    def test_db_failure_keeps_the_ref_no(self):
+        sid = self.ready_session()
+        self.db.side_effect = RuntimeError("db down")
+        r = run.run(RunHkRequest.model_validate(mock_body(session_id=sid, dry_run=False)), self.store)
+        self.assertEqual(r["ref_no"], "100000001")
+        self.assertIsNone(r["db_id"])
+        self.assertTrue(any("hk_applications" in w for w in r["warnings"]))
+
+    def test_real_run_needs_captcha_first(self):
+        sid = self.store.start("bao")["session_id"]
+        with self.assertRaises(hs.HkSessionError):
+            run.run(RunHkRequest.model_validate(mock_body(session_id=sid, dry_run=False)), self.store)
+
+    def test_failure_on_first_upload_keeps_session(self):
+        sid = self.ready_session()
+        self.fake.fail_at = "upload"
+        self.fake.uploads = [("x", "y", 0, 0)]       # ImmdFake fails once it has an upload: the first one fails
+        with self.assertRaises(run.RunHkError) as cm:
+            run.run(RunHkRequest.model_validate(mock_body(session_id=sid, dry_run=False)), self.store)
+        self.assertEqual(cm.exception.step, "upload")
+        self.assertEqual(self.store.peek(sid).state, hs.STATE_READY)     # nothing on ImmD yet: can run again
+
+    def test_failure_after_upload_closes_session(self):
+        sid = self.ready_session()
+        self.fake.fail_at = "draw"
+        with self.assertRaises(run.RunHkError) as cm:
+            run.run(RunHkRequest.model_validate(mock_body(session_id=sid, dry_run=False)), self.store)
+        self.assertEqual((cm.exception.status, cm.exception.step), (502, "drawFormA"))
+        self.assertIsNone(self.store.peek(sid))
+        row = self.db.call_args.args[0]
+        self.assertEqual((row["status"], row.get("ref_no", "")), ("error", ""))
+        self.assertIn("drawFormA", row["error"])
+
+    def test_request_rules(self):
+        with self.assertRaises(ValueError):
+            RunHkRequest.model_validate(mock_body(dry_run=False))           # real run without session
+        with self.assertRaises(ValueError):
+            RunHkRequest.model_validate(mock_body(r2_folder="x"))           # two sources
+
+
+class RunHkEndpointTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        sys.modules.setdefault("weasyprint", types.SimpleNamespace(HTML=object))
+        from fastapi.testclient import TestClient
+        import server
+        cls.client = TestClient(server.app)
+
+    def setUp(self):
+        p = mock.patch.dict(os.environ, {"ACCESS_GUARD": "enforce", "VISA_API_KEY": "shared"})
+        p.start()
+        self.addCleanup(p.stop)
+        patch_side_effects(self)
+
+    def test_needs_shared_key_and_dry_runs(self):
+        body = mock_body()
+        self.assertNotEqual(self.client.post("/run-hk", json=body).status_code, 200)
+        self.assertNotEqual(self.client.post("/run-hk", json=body, headers={"X-Api-Key": "user-key"}).status_code, 200)
+        r = self.client.post("/run-hk", json=body, headers={"X-Api-Key": "shared"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertTrue(r.json()["dry_run"])
+        bad = self.client.post("/run-hk", json={"dry_run": True}, headers={"X-Api-Key": "shared"})
+        self.assertEqual(bad.status_code, 400)
+        self.assertIn("errors", bad.json()["detail"])
+
+
+if __name__ == "__main__":
+    unittest.main()

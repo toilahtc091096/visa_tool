@@ -11,8 +11,12 @@ from typing import Any
 from fastapi import APIRouter, Body, HTTPException, Request
 from fastapi.responses import HTMLResponse
 
+from pydantic import ValidationError
+
 from database.crud.web_user import get_web_user_by_api_key
+from hk import run as hk_run
 from hk import session as hk_session
+from hk.models import RunHkRequest
 
 router = APIRouter()
 _PAGE = Path(__file__).resolve().parent.parent / "web" / "hk.html"
@@ -71,6 +75,24 @@ def hk_captcha_submit(request: Request, session_id: str, payload: dict[str, Any]
     user = _user(request)
     result = _call(hk_session.store.submit_captcha, session_id, user["username"], str(payload.get("code", "")))
     return {"ok": True, **result}
+
+
+@router.post("/run-hk")
+def run_hk(payload: dict[str, Any] = Body(...)):
+    """Outside /web: the access guard asks for the shared X-Api-Key, as for /run.
+    dry_run (default true) only checks and builds the form; dry_run=false saves the application on ImmD."""
+    try:
+        req = RunHkRequest.model_validate(payload)
+    except ValidationError as exc:
+        errors = [f"{'.'.join(str(p) for p in e['loc'])}: {e['msg']}" for e in exc.errors()]
+        raise HTTPException(status_code=400, detail={"ok": False, "error": "Body /run-hk không hợp lệ", "errors": errors})
+    try:
+        return {"ok": True, **hk_run.run(req, hk_session.store)}
+    except hk_run.RunHkError as exc:
+        raise HTTPException(status_code=exc.status, detail={"ok": False, "error": exc.message, "errors": exc.errors,
+                                                            "step": exc.step})
+    except hk_session.HkSessionError as exc:
+        raise HTTPException(status_code=exc.status, detail={"ok": False, "error": exc.message})
 
 
 @router.post("/web/hk/session/{session_id}/close")

@@ -1,0 +1,14 @@
+# /run-hk with the sample case (dry run: checks + builds the form, sends nothing to ImmD)
+# HOST: http://127.0.0.1:10000 on the VPS (or the instance of the house); KEY: VISA_API_KEY of .env
+
+# 1) files from this repo folder
+curl -sS -X POST "$HOST/run-hk" -H "X-Api-Key: $KEY" -H "Content-Type: application/json" \
+     --data @resources/hongkong/mock_case/run_hk_local_dry.json
+
+# 2) files from R2 (after: python scripts/hk_make_mock_case.py --upload-r2 hk_mock/NGUYEN_VAN_A)
+curl -sS -X POST "$HOST/run-hk" -H "X-Api-Key: $KEY" -H "Content-Type: application/json" \
+     --data @resources/hongkong/mock_case/run_hk_r2_dry.json
+
+# Real run (ONLY with a real customer case): open a session on /web/hk, type the captcha, then add
+#   "session_id": "<id from /web/hk/sessions>", "dry_run": false
+# to the body. Answer: ref_no (ImmD reference), save_expired_on, trn, ern.

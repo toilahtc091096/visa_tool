@@ -24,6 +24,7 @@ MAX_CAPTCHA_TRIES = 5
 
 STATE_CAPTCHA = "captcha"     # waiting for the code
 STATE_READY = "ready"         # captcha passed, trn taken: the form can be filled
+STATE_RUNNING = "running"     # /run-hk is uploading / saving with this session
 STATE_CLOSED = "closed"
 
 
@@ -143,6 +144,35 @@ class HkSessionStore:
             s.state = STATE_READY
         log_event({"event": "hk_session_ready", "user": username, "session": session_id, "trn": s.trn})
         return {**s.public(), "ok": True}
+
+    # ---- used by /run-hk (shared key, so no owner check) ----
+
+    def peek(self, session_id: str) -> HkSession | None:
+        with self._lock:
+            s = self._sessions.get(session_id)
+        return s if s and s.state != STATE_CLOSED else None
+
+    def claim_for_run(self, session_id: str) -> HkSession:
+        """The session, marked running; only one run per session, and only after the captcha."""
+        s = self.peek(session_id)
+        if not s:
+            raise HkSessionError("Phiên khai không tồn tại hoặc đã đóng; mở phiên mới ở /web/hk", 404)
+        with s.lock:
+            if s.state == STATE_RUNNING:
+                raise HkSessionError("Phiên này đang chạy một hồ sơ", 409)
+            if s.state != STATE_READY:
+                raise HkSessionError("Phiên chưa qua captcha; gõ captcha ở /web/hk trước", 409)
+            s.state = STATE_RUNNING
+            s.last_used = self._clock()
+        return s
+
+    def finish_run(self, s: HkSession, close: bool) -> None:
+        with s.lock:
+            s.last_used = self._clock()
+            if close:
+                self._close_locked(s, "run_finished")
+            elif s.state == STATE_RUNNING:
+                s.state = STATE_READY
 
     def close(self, session_id: str, username: str, is_admin: bool = False) -> None:
         s = self.get(session_id, username, is_admin)

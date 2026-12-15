@@ -5,8 +5,10 @@
 > **Cập nhật 15/12/2026.** Đã chốt nghiệp vụ và phân tích xong API ImmD từ 2 file HAR (mục 6). **Chưa code gì.**
 > Người dùng dặn: **chỉ code khi được yêu cầu**. Làm theo bảng bước ở mục 10, mỗi bước xong thì cập nhật cột Trạng thái
 > và ghi một dòng vào Nhật ký (mục 11).
-> 15/12: xong HK-A1, HK-A2, HK-C2a, HK-C3a. Trang `/web/hk` đã mở được phiên ImmD (captcha → TRN).
-> Việc kế tiếp: **HK-A3** (người dùng gõ captcha thật trên máy dev + VPS), rồi HK-B1 → HK-C2b. Chờ người dùng bảo code.
+> 15/12: xong HK-A1, HK-A2, HK-C2a, HK-C3a, HK-B1, HK-B2, HK-B3, HK-C1, HK-C2b. Người dùng đã mở phiên thật trên `/web/hk` → có TRN.
+> `/run-hk` chạy được với hồ sơ mẫu ở chế độ dry run (mục 9.5), tự tạo PDF lịch trình và ghi `hk_applications` khi chạy thật.
+> Gọi bằng curl (chưa cần nút trên web), chưa thử R2. Việc kế tiếp: HK-E1 (chạy thật 1 hồ sơ khách thật), rồi n8n (HK-D*).
+> Chờ người dùng bảo code.
 > HAR nằm ở `resources/hongkong/hk_step1_form.har` (khai Step 1) và `hk_session_captcha.har` (mở phiên, có đủ JS), bị gitignore.
 >
 > File HAR (`*.har`) và ghi chú có dữ liệu khách **không commit** (`.gitignore` đã chặn). Dữ liệu mẫu trong file này là **bịa**.
@@ -349,13 +351,15 @@ hk/
   codes/immd_codes.json        mã nước, quốc tịch, hôn nhân… (HK-A1)
   immd_client.py               gọi API ImmD (HK-A2)
   session.py                   giữ phiên: ticket, captcha, renew nền, release (HK-C2)
-  models.py                    JSON hồ sơ (pydantic) (HK-B1)
-  form_builder.py              JSON hồ sơ → form1003A + tính toán (HK-B1)
+  models.py                    JSON hồ sơ + body /run-hk (pydantic) (HK-B1)
+  form_builder.py              JSON hồ sơ → form1003A + tính toán + cảnh báo + lịch trình ngắn (HK-B1)
+  images.py                    ảnh thẻ → JPG 1200×1600, chữ ký → PNG 500×300 (HK-B3)
   templates/form1003A_blank.json
-  itinerary.py                 sinh lịch trình (HK-B2)
-  signature.py                 chỉnh chữ ký về PNG 500×300 (HK-B3)
+  itinerary.py                 lịch trình theo ngày → PDF (templates/itinerary.docx) + bản ≤ 300 ký tự (HK-B2)
+  templates/itinerary.docx     mẫu docxtpl, tạo từ resources/hongkong/init_5N4D.docx bằng scripts/hk_make_itinerary_template.py
   run.py                       các bước /run-hk (HK-C2)
-scripts/hk_extract_codes.py, scripts/hk_probe.py
+scripts/hk_extract_codes.py, scripts/hk_probe.py, scripts/hk_make_itinerary_template.py, scripts/hk_make_mock_case.py
+database/crud/hk_application.py   bảng hk_applications (HK-C1)
 ```
 Không import gì từ `flows/`, `visa_types/`, `api/` của TQ. Được dùng chung phần hạ tầng: `utils/access_guard`, R2, `run_progress`, kết nối DB, retry.
 
@@ -369,16 +373,51 @@ Không import gì từ `flows/`, `visa_types/`, `api/` của TQ. Được dùng 
 | `POST /web/hk/session/{id}/captcha` | Body `{code}`. Đúng → `state=ready` + `trn`. Sai → `ok:false` + ảnh mới; sai 5 lần thì đóng phiên |
 | `GET /web/hk/session/{id}` | Trạng thái phiên |
 | `POST /web/hk/session/{id}/close` | Đóng phiên, `releaseTicket` |
-| `POST /run-hk` | Body: `session_id`, `job_id` (hoặc JSON hồ sơ). Chạy bước 6 → 11, trả `refNo`. Có `run_id` để web theo dõi tiến độ |
-| `GET /web/hk/applications` | Danh sách hồ sơ HK đã lưu (refNo, hạn, trạng thái) |
+| `POST /run-hk` | Khoá chung `X-Api-Key` (như `/run`). Body ở mục 9.5. `dry_run` (mặc định `true`): kiểm tra + dựng body, **không gửi ImmD**. `dry_run:false` + `session_id` đã qua captcha: upload → drawFormA → signingFormA → saveCase → `ref_no`, rồi đóng phiên |
+| `GET /web/hk/applications` | Danh sách hồ sơ HK đã lưu (refNo, hạn, trạng thái). Chưa làm (cùng HK-C3b); CRUD `list_applications` đã có |
 
 Phiên giữ trong bộ nhớ của instance (`hk/session.py`, `store`): mỗi người tối đa 3 phiên; luồng nền `hk-session-keeper`
 mỗi phút một lần gia hạn ticket đã quá 7 phút và đóng phiên bỏ không 30 phút. Khởi động lại server là mất phiên (nhân viên mở lại).
 Route nằm ở `hk/web_routes.py`, `server.py` chỉ `include_router`.
 
+### 9.5 Body `/run-hk`, hồ sơ mẫu, curl
+
+```json
+{"session_id": "", "dry_run": true,
+ "r2_folder": "hk_mock/NGUYEN_VAN_A",          // hoặc "local_folder": "resources/hongkong/mock_case" (chỉ trong resources/hongkong/)
+ "case": { …JSON hồ sơ mục 7…,
+   "files": [{"name": "passport.jpg", "kind": "passport"}, {"name": "visa_nhat.jpg", "kind": "visa_cu", "visit_index": 1}, …],
+   "signature": {"name": "chu_ky.png"} }}
+```
+- Server tải từng file `r2_folder/<name>` trong bucket của instance (nhà), hoặc đọc từ `local_folder`.
+- `kind` → mục ImmD do **server** quyết định (`hk/run.py` `file_type_of`), không tin n8n.
+- `id` của từng ô tải lên lấy từ HAR: hộ chiếu 3, vé 4, khác 11, thu nhập / số dư / chuyến đi 13, ảnh 1.
+- Thiếu hộ chiếu / ảnh / vé / đặt phòng / CMCV / CMTC, file > 5MB, quá số file mỗi mục → 400 kèm danh sách `errors`.
+- **Lịch trình**: nếu `files` chưa có file `kind: "lich_trinh"`, server tạo `lich_trinh.pdf` (`hk/itinerary.py`, Word → PDF),
+  tải lên mục OTHER, và chép 1 bản vào `resources/hongkong/output/<số hộ chiếu>/` (gitignore) để nhân viên xem.
+  Ngày 1 = bay sang + nhận phòng, ngày cuối = trả phòng + bay về, các ngày giữa lần lượt: City tour, Lantau, Disneyland,
+  The Peak, Ocean Park, Stanley, Kowloon, Sai Kung (dài hơn thì lặp lại). `leisureItineraryInfo` = bản tóm tắt ≤ 300 ký tự
+  của cùng lịch trình (hoặc `trip.itinerary` nếu nhân viên tự gõ). `flight_arr` / `flight_dep` dạng
+  `VN592 01/03/2027 10:25 HAN-HKG 13:30` (tối đa 50 ký tự); có mã sân bay VN thì ghi đúng thành phố (HAN → HANOI), không có thì VIETNAM.
+- Kết quả dry run: `warnings`, `uploads` (tên, loại, mục ImmD, cỡ), `itinerary` (`summary`, `days`, `pdf`), `body` (body `drawFormA`, thumbnail và chữ ký rút gọn).
+- Kết quả chạy thật: `ref_no`, `save_expired_on`, `trn`, `ern`, `email`, `itinerary`, `db_id` (dòng trong `hk_applications`).
+- Lỗi ImmD sau khi đã upload: đóng phiên (tránh file thừa trên TRN cũ), mở phiên mới để chạy lại.
+
+Hồ sơ mẫu (dữ liệu bịa, mọi file in chữ SAMPLE): `python scripts/hk_make_mock_case.py` → `resources/hongkong/mock_case/`
+(10 file + `case.json` + `run_hk_local_dry.json` + `run_hk_r2_dry.json` + `curl.txt`). Thêm `--upload-r2 [thư mục]` để đẩy lên R2.
+**Chỉ dùng hồ sơ mẫu với dry run**: chạy thật sẽ tạo hồ sơ giả trên hệ thống ImmD.
+
+```
+curl -sS -X POST "$HOST/run-hk" -H "X-Api-Key: $KEY" -H "Content-Type: application/json" \
+     --data @resources/hongkong/mock_case/run_hk_local_dry.json
+```
+
 ### 9.3 DB: bảng `hk_applications`
 `id`, `job_id`, `house`, `created_by`, `passport_no`, `full_name`, `email`, `dob`, `passport_expiry`, `trn`, `ern`,
 `ref_no`, `save_expired_at`, `status` (`saved` / `submitted` / `error`), `error`, `payload_json` (đã bỏ base64), `created_at`, `updated_at`.
+Tạo bằng `database/schema.sql` khi server khởi động (`CREATE TABLE IF NOT EXISTS`). Ghi ở `hk/run.py` sau mỗi lần chạy thật:
+`saved` (có `ref_no`) hoặc `error` (`error` = `bước: lời ImmD`). `payload_json` = `{case, r2_folder, local_folder}` (chỉ tên file).
+`house` = `case.house` hoặc `HOUSE` của instance; `created_by` = người mở phiên. Ghi DB lỗi thì vẫn trả `ref_no`, kèm cảnh báo.
 
 ### 9.4 Trang `/web/hk`
 Gồm thả thư mục, form hỏi khách (mục 4), xem kết quả n8n (đủ/thiếu + cảnh báo), nút **Bắt đầu khai** (ảnh captcha + ô gõ),
@@ -391,12 +430,12 @@ tiến độ, kết quả `refNo` + hạn, và danh sách hồ sơ HK.
 | **HK-A1** | Trích mã ImmD từ `main.js` (quốc tịch, nước/vùng, hôn nhân, `travelDocType`, `proposedNoVisit`…) → `hk/codes/immd_codes.json`, kèm `scripts/hk_extract_codes.py`. Tạo `hk/templates/form1003A_blank.json` từ HAR (xoá hết giá trị) | — | JSON có `VNM`, `JPN`, `TWP`=Mainland; mẫu form không còn dữ liệu khách | **Xong** 15/12 (`tests/test_hk_codes.py` 8/8) |
 | **HK-A2** | `hk/immd_client.py`: ticket (đọc 307), renew/release, captcha html/image/validate, getSecureTrn/getTrnNew, upload, delete, drawFormA, signingFormA, saveCase. Timeout + retry, header giống trình duyệt | A1 | Test giả lập HTTP (dùng response mẫu đã xoá dữ liệu) chạy qua | **Xong** 15/12 (`tests/test_hk_immd_client.py`) |
 | **HK-A3** | `scripts/hk_probe.py`: chạy thật bước 1–7 (ticket → captcha lưu ra file ảnh → gõ mã ở terminal → trn) rồi `releaseTicket`. **Không upload, không lưu hồ sơ** | A2 | Chạy trên máy dev và trên VPS đều lấy được `trn`. Ghi kết quả vào mục 6.6 | **Đang làm**: script xong; máy dev chạy thật tới ảnh captcha + trả ticket OK. Còn: người gõ captcha → `trn`, và chạy trên VPS |
-| HK-B1 | `hk/models.py` + `hk/form_builder.py`: JSON hồ sơ (mục 7) → `form1003A` (mục 8), các phép tính, cảnh báo | A1 | Test: hồ sơ bịa ra đúng các khoá như HAR | Chưa làm |
-| HK-B2 | `hk/itinerary.py`: lịch trình từ `init_5N4D.docx` theo số ngày → PDF + bản ≤ 300 ký tự | B1 | Test 3, 5, 7 ngày | Chưa làm |
-| HK-B3 | `hk/signature.py`: ảnh chữ ký khách → PNG 500×300 nền trắng (dựa trên ý tưởng `signature_fit.py`, không import code TQ) | — | Test ảnh dọc/ngang | Chưa làm |
-| HK-C1 | Bảng `hk_applications` (`database/schema.sql`) + CRUD | — | Tạo bảng khi server khởi động; test CRUD | Chưa làm |
+| HK-B1 | `hk/models.py` + `hk/form_builder.py`: JSON hồ sơ (mục 7) → `form1003A` (mục 8), các phép tính, cảnh báo | A1 | Test: hồ sơ bịa ra đúng các khoá như HAR | **Xong** 15/12 (`tests/test_hk_run.py`) |
+| HK-B2 | `hk/itinerary.py`: lịch trình từ `init_5N4D.docx` theo số ngày → PDF + bản ≤ 300 ký tự | B1 | Test 1, 2, 3, 5, 7, 12 ngày | **Xong** 15/12 (mẫu `hk/templates/itinerary.docx`; PDF tải lên OTHER) |
+| HK-B3 | `hk/images.py`: ảnh chữ ký khách → PNG 500×300 nền trắng; ảnh thẻ → JPG 1200×1600 | — | Test kích thước | **Xong** 15/12 |
+| HK-C1 | Bảng `hk_applications` (`database/schema.sql`) + CRUD | — | Tạo bảng khi server khởi động; test CRUD | **Xong** 15/12 (`database/crud/hk_application.py`, test giả lập DB) |
 | HK-C2a | `hk/session.py` + `hk/web_routes.py`: phiên ImmD (ticket, captcha, gia hạn nền, đóng) + endpoint `/web/hk/session/*` | A2 | Test giả lập (`tests/test_hk_session.py`, `tests/test_hk_web.py`) | **Xong** 15/12 |
-| HK-C2b | `hk/run.py` + `POST /run-hk`: từ phiên `ready` → upload theo `files` → drawFormA → signingFormA → saveCase → `refNo`. Chặn khi thiếu vé/phòng/chữ ký | C2a, B1–B3, C1 | Test giả lập cả luồng; lỗi ImmD trả rõ bước nào | Chưa làm |
+| HK-C2b | `hk/run.py` + `POST /run-hk`: từ phiên `ready` → upload theo `files` → drawFormA → signingFormA → saveCase → `refNo`. Chặn khi thiếu vé/phòng/chữ ký | C2a, B1–B3, C1 | Test giả lập cả luồng; lỗi ImmD trả rõ bước nào | **Xong** 15/12 (dry run + chạy thật giả lập, ghi `hk_applications`). Chưa chạy thật với ImmD |
 | HK-C3a | Trang `/web/hk` phần mở phiên: Bắt đầu khai → ảnh captcha → gõ mã → TRN; danh sách phiên; link 🇭🇰 Visa HK trên `/web` (`web/hk.html`, `web/js/hk.js`, `web/css/hk.css`) | C2a | Test endpoint + `node --check`; người dùng thử tay | **Xong** 15/12 (chờ người dùng thử với captcha thật) |
 | HK-C3b | Trang `/web/hk` phần còn lại (mục 9.4): thả thư mục, form hỏi khách, kết quả n8n, chạy `/run-hk`, `refNo`, danh sách hồ sơ HK | C2b, D3 | Chạy tay trên máy dev | Chưa làm |
 | HK-D1 | n8n WF-HK-01: phân loại + đọc (mục 5.1) | — | Chạy với 2 thư mục mẫu | Chưa làm |
@@ -415,3 +454,5 @@ tiến độ, kết quả `refNo` + hạn, và danh sách hồ sơ HK.
 | 2026-12-15 | Đọc `form_khai_thac.docx` (22 ảnh) + `giay_to_can_nop.docx`. Chốt: email khách, người đi cùng điền `comp*` (hộ chiếu `cv_*`), không phân miền, tách khỏi TQ, chữ ký của khách, phương án B. Phân tích 2 HAR: không key/cookie, chỉ `ticketId` + captcha người gõ; `TWP` = Trung Quốc đại lục. Viết lại file này + bảng bước HK-A1…E3. Vé/phòng: Claude không làm phần tự sinh; luồng nhận file thật |
 | 2026-12-15 | HK-A1 xong: chép 2 HAR vào `resources/hongkong/` (gitignore); `scripts/hk_extract_codes.py` → `hk/codes/immd_codes.json` + `hk/templates/form1003A_blank.json`; `hk/immd_codes.py` tra mã theo tên (CHINA → `TWP`, TAIWAN → `TWN`…); test 8/8. Nationality dùng tên nước (`VNM` = VIETNAM) |
 | 2026-12-15 | HK-A2 + HK-C2a + HK-C3a xong: `hk/immd_client.py`, `hk/session.py`, `hk/web_routes.py` (gắn vào `server.py` bằng `include_router`), trang `web/hk.html` + `js/hk.js` + `css/hk.css`, link 🇭🇰 trên `/web`; `scripts/hk_probe.py` (HK-A3). Test HK 31/31. Chạy thật máy dev: ticket → captcha → trả ticket OK. Còn chờ: người dùng gõ captcha thật lấy `trn` (web hoặc probe), chạy trên VPS. Bộ test cả repo: 2 lỗi có sẵn của TQ (`test_visa_profiles` L15, `test_flow_snapshots`), không liên quan HK |
+| 2026-12-15 | Người dùng mở phiên thật trên `/web/hk` → TRN. HK-B1 (`hk/models.py`, `hk/form_builder.py`), HK-B3 (`hk/images.py`), HK-C2b (`hk/run.py`, `POST /run-hk` với dry run) xong; hồ sơ mẫu `scripts/hk_make_mock_case.py` → `resources/hongkong/mock_case/` + curl. Email gửi chữ thường như HAR. Test HK 44/44. Chưa: DB (C1), PDF lịch trình, chạy thật với ImmD |
+| 2026-12-15 | HK-C1 + HK-B2 xong: bảng `hk_applications` + `database/crud/hk_application.py`, `/run-hk` ghi `saved` / `error`; mẫu `hk/templates/itinerary.docx` (từ `init_5N4D.docx`, có biến), `hk/itinerary.py` tạo lịch trình theo số ngày → `lich_trinh.pdf` (OTHER) + tóm tắt ≤ 300 ký tự cho `leisureItineraryInfo`. Hồ sơ mẫu thêm giờ bay. Test HK 50/50. Gọi bằng curl; R2 chưa thử |

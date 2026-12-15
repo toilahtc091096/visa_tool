@@ -28,3 +28,6 @@ resources/token_*.json
 *.har
 hk_khai_*
 huongdan-hongkong.md
+
+# HK: itinerary PDFs made by /run-hk (customer names)
+resources/hongkong/output/
