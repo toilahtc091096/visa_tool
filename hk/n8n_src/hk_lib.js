@@ -28,6 +28,7 @@ const HK_AI_KINDS = {
   xn_so_du: 'Giấy xác nhận số dư tài khoản / tiền gửi của ngân hàng',
   visa_cu: 'Visa nước khác đã dán trong hộ chiếu',
   dau_xnc: 'Trang hộ chiếu có dấu xuất / nhập cảnh',
+  don_nghi: 'Đơn xin nghỉ phép / leave request (có ngày nghỉ từ… đến…, công ty xác nhận)',
   ket_hon: 'Giấy chứng nhận kết hôn',
   khai_sinh: 'Giấy khai sinh',
   khac: 'Giấy khác (cà vẹt xe, sổ đỏ, giấy không rõ loại…)',
@@ -35,7 +36,7 @@ const HK_AI_KINDS = {
 const HK_INCOME = ['hdld', 'qd_bo_nhiem', 'xn_cong_viec', 'gpkd', 'qd_huu', 'the_huu', 'so_luong_huu', 'the_hs_sv',
   'xn_dang_hoc', 'xn_nhan_than', 'so_yeu_ly_lich', 'luong'];
 // Nhóm = cổng của node Switch trong WF-HK-01 -> workflow đọc (thứ tự này là thứ tự cổng).
-const HK_GROUPS = ['passport', 'cccd', 'income', 'deposit', 'visa', 'photo', 'none'];
+const HK_GROUPS = ['passport', 'cccd', 'income', 'deposit', 'visa', 'leave', 'photo', 'none'];
 const HK_MIN_CONFIDENCE = 0.5;
 
 function hkGroupOf(kind, needs) {
@@ -46,6 +47,7 @@ function hkGroupOf(kind, needs) {
   if (HK_INCOME.includes(kind)) return 'income';
   if (kind === 'so_tiet_kiem' || kind === 'xn_so_du') return 'deposit';
   if (kind === 'visa_cu' || kind === 'dau_xnc') return 'visa';
+  if (kind === 'don_nghi') return 'leave';
   return 'none';
 }
 
@@ -235,6 +237,30 @@ const HK_READERS = {
       const trips = (Array.isArray(ai.trips) ? ai.trips : [])
         .map((t) => ({ country: hkUpper(t?.country_en), entry_date: hkDate(t?.entry_date) })).filter((t) => t.country);
       return { data: { trips }, warnings: trips.length ? [] : ['Visa cũ: không đọc được nước / ngày'] };
+    },
+  },
+  // Đơn xin nghỉ phép: ngày nghỉ = ngày đi / về của chuyến (HK-F6), server lấy làm entry_date + days.
+  leave: {
+    prompt: () => [
+      'Bạn trích xuất từ ảnh đơn xin nghỉ phép (leave request). Chỉ trả JSON:',
+      '{"full_name":"","employer_name_en":"","position_en":"","leave_from":"","leave_to":"","destination_en":"","company_confirmed":false}',
+      '- leave_from / leave_to: ngày bắt đầu / kết thúc nghỉ, DD/MM/YYYY (vd "from 21/12/2026 to 25/12/2026").',
+      '- full_name, employer_name_en, position_en: IN HOA, không dấu. destination_en: nơi đi nếu đơn ghi (vd "HONG KONG").',
+      '- company_confirmed: true nếu có phần công ty xác nhận / đồng ý (chữ ký, dấu đỏ).',
+      '- Không thấy / không chắc → "".',
+    ].join('\n'),
+    normalize(ai) {
+      const d = { full_name: hkUpper(ai.full_name), employer_name: hkUpper(ai.employer_name_en), position: hkUpper(ai.position_en),
+        leave_from: hkDate(ai.leave_from), leave_to: hkDate(ai.leave_to), destination: hkUpper(ai.destination_en),
+        company_confirmed: ai.company_confirmed === true || ai.company_confirmed === 'true', days: 0 };
+      const warnings = [];
+      const utc = (s) => { const [dd, mm, yy] = s.split('/').map(Number); return Date.UTC(yy, mm - 1, dd); };
+      if (!d.leave_from || !d.leave_to) warnings.push('Đơn xin nghỉ: không đọc được ngày nghỉ');
+      else if (utc(d.leave_to) < utc(d.leave_from)) warnings.push(`Đơn xin nghỉ: ngày về ${d.leave_to} trước ngày đi ${d.leave_from}`);
+      else d.days = Math.round((utc(d.leave_to) - utc(d.leave_from)) / 86400000) + 1;
+      if (d.destination && !/HONG ?KONG/.test(d.destination)) warnings.push(`Đơn xin nghỉ: nơi đến ghi ${d.destination}, không phải Hồng Kông`);
+      if (!d.company_confirmed) warnings.push('Đơn xin nghỉ: chưa thấy công ty xác nhận');
+      return { data: d, warnings };
     },
   },
 };

@@ -36,7 +36,7 @@ CLASSIFY_PAGES = 2         # of those, pages used to classify a file without pre
 
 # kind the page may send (prefix of the file name, docs 3.1): every /run-hk kind + chu_ky
 NAMED_KINDS = FILE_KINDS | {"signature"}
-READ_KINDS = ({"passport", "cv", "cccd_truoc", "cccd_sau", "cccd"}
+READ_KINDS = ({"passport", "cv", "cccd_truoc", "cccd_sau", "cccd", "don_nghi"}
               | INCOME_KINDS | DEPOSIT_KINDS | VISIT_KINDS)
 STATUSES = ("uploading", "classifying", "done", "error")
 _NAME_RE = re.compile(r"^[^/\\]{1,180}$")

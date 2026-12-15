@@ -38,6 +38,7 @@ READERS = [
     ("WF-HK-12 CMCV", "HkWf12Cmcv000000", "income"),
     ("WF-HK-13 CMTC", "HkWf13Cmtc000000", "deposit"),
     ("WF-HK-16 Old Visa", "HkWf16OldVisa000", "visa"),
+    ("WF-HK-18 Leave", "HkWf18Leave00000", "leave"),
 ]
 PHOTO = ("WF-HK-17 Photo JPEG", "HkWf17PhotoJpeg0")
 WF00 = ("WF-HK-00 Web Start", "HkWf00WebStart00")

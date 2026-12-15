@@ -79,6 +79,14 @@ test('đọc CCCD, CMCV, CMTC, visa', () => {
   assert.strictEqual(d.data.balance_vnd, 200000000);
   assert.strictEqual(L.HK_READERS.ve, undefined);                       // vé + phòng do hệ thống sinh: không đọc
   assert.strictEqual(L.HK_READERS.dat_phong, undefined);
+  const lv = L.hkReadResult(f, 'leave', chat({ full_name: 'Nguyễn Văn A', employer_name_en: 'Sample Co., Ltd', position_en: 'sales',
+    leave_from: '01/03/2027', leave_to: '05/03/2027', destination_en: 'Hong Kong', company_confirmed: true }));
+  assert.deepStrictEqual([lv.data.leave_from, lv.data.leave_to, lv.data.days, lv.data.position], ['01/03/2027', '05/03/2027', 5, 'SALES']);
+  assert.deepStrictEqual(lv.warnings, []);
+  const lb = L.hkReadResult(f, 'leave', chat({ leave_from: '05/03/2027', leave_to: '01/03/2027', destination_en: 'Japan' }));
+  assert.strictEqual(lb.data.days, 0);
+  assert.ok(lb.warnings.some((w) => /trước ngày đi/.test(w)) && lb.warnings.some((w) => /JAPAN/.test(w)) && lb.warnings.some((w) => /xác nhận/.test(w)));
+  assert.strictEqual(L.hkGroupOf('don_nghi', 'read'), 'leave');
   const t = L.hkReadResult(f, 'visa', chat({ trips: [{ country_en: 'Japan', entry_date: '2024-01-10' }, { country_en: '', entry_date: '' }] }));
   assert.deepStrictEqual(t.data.trips, [{ country: 'JAPAN', entry_date: '10/01/2024' }]);
 });

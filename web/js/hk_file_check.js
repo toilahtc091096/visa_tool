@@ -41,6 +41,7 @@
     dat_phong: ['dat_phong', 'Đặt phòng', 'A'],
     visa_cu: ['visa_cu', 'Visa cũ', 'B'],
     dau_xnc: ['dau_xnc', 'Dấu xuất nhập cảnh', 'B'],
+    don_nghi: ['don_nghi', 'Đơn xin nghỉ phép (lấy ngày đi / về)', 'B'],
     ket_hon: ['ket_hon', 'Đăng ký kết hôn', 'B'],
     khai_sinh: ['khai_sinh', 'Giấy khai sinh', 'B'],
     khac: ['khac', 'Giấy khác', 'B'],

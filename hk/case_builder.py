@@ -1,6 +1,7 @@
 """Body of POST /run-hk from a classified job (docs/hk_spec.md HK-F4).
 
 Sources, in this order of trust:
+  - the leave request (don_nghi, read by n8n WF-HK-18): trip dates = leave dates (HK-F6), over the form's
   - the customer form typed on /web/hk (job.draft_json.form): phone, email, marital, group, trip dates…
   - what n8n read from the files (job.result_json.files[].data): passport, CCCD address, job, deposit, visas
   - the system's ticket + hotel (hk/travel.py): flights, hotel, and the 2 PDFs copied into the job folder
@@ -8,12 +9,14 @@ The itinerary is made later by /run-hk itself (hk/itinerary.py) from the trip, u
 """
 from __future__ import annotations
 
+import os
+from datetime import date
 from typing import Any
 
 from pydantic import ValidationError
 
 from hk import jobs, travel
-from hk.models import DEPOSIT_KINDS, INCOME_KINDS, VISIT_KINDS, RunHkRequest
+from hk.models import DEPOSIT_KINDS, INCOME_KINDS, LEAVE_KINDS, VISIT_KINDS, RunHkRequest, parse_date
 
 # field -> label shown in the "missing" list
 LABELS = {
@@ -92,8 +95,24 @@ def _visit_index(f: dict, visits: list[dict]) -> int:
     return 1
 
 
-def build(job: dict[str, Any]) -> dict[str, Any]:
-    """{body, missing, notes, system_files}. body is a dry-run /run-hk body on the job's R2 folder."""
+def _leave(files: list[dict]) -> dict:
+    """Data of the first leave request with both dates read (days > 0), else {}."""
+    for f in files:
+        d = f.get("data") or {}
+        if f["kind"] in LEAVE_KINDS and _ok(f) and d.get("leave_from") and int(d.get("days") or 0) > 0:
+            return d
+    return {}
+
+
+def curl(job_id: str) -> str:
+    """Dry-run curl of the body saved as run_hk_<job>.json (same body: preview, itinerary, form)."""
+    port = os.getenv("PORT", "10000")
+    return (f'curl -sS -X POST "http://127.0.0.1:{port}/run-hk" -H "X-Api-Key: $VISA_API_KEY" \\\n'
+            f'     -H "Content-Type: application/json" --data @run_hk_{job_id}.json -o ket_qua_{job_id}.json')
+
+
+def build(job: dict[str, Any], today: date | None = None) -> dict[str, Any]:
+    """{body, missing, notes, system_files, curl}. body is a dry-run /run-hk body on the job's R2 folder."""
     result = job.get("result_json") or {}
     files = [f for f in result.get("files") or [] if isinstance(f, dict)]
     if job.get("status") != "done" or not files:
@@ -108,6 +127,16 @@ def build(job: dict[str, Any]) -> dict[str, Any]:
         missing.append("Hộ chiếu khách chính: cần đúng 1 file (hộ chiếu người đi cùng đặt tên cv_<tên>)")
 
     entry, days = ftrip.get("entry_date") or "", int(ftrip.get("days") or travel.DEFAULT_DAYS)
+    leave = _leave(files)
+    if leave:
+        if (leave["leave_from"], int(leave["days"])) != (entry, days):
+            notes.append(f"Ngày đi / về lấy theo đơn xin nghỉ: {leave['leave_from']} → {leave['leave_to']} ({leave['days']} ngày)"
+                         + (f", form ghi {entry} ({days} ngày)" if entry else ""))
+        entry, days = leave["leave_from"], int(leave["days"])
+        if parse_date(entry) <= (today or date.today()):
+            missing.append(f"Đơn xin nghỉ: ngày đi {entry} đã qua")
+    elif any(f["kind"] in LEAVE_KINDS for f in files):
+        notes.append("Có đơn xin nghỉ nhưng không đọc được ngày: dùng ngày của form")
     trip = {
         "entry_date": entry, "days": days, "journeys": ftrip.get("journeys") or "S", "tour": bool(ftrip.get("tour")),
         "itinerary": ftrip.get("itinerary") or "", "previous_hk": ftrip.get("previous_hk") or [],
@@ -144,7 +173,10 @@ def build(job: dict[str, Any]) -> dict[str, Any]:
     if system_files:
         notes.append(f"Vé + phòng lấy từ hệ thống ({travel.SOURCE['label']}): chỉ để thử, KHÔNG Submit đơn này")
 
-    case = {"job_id": job["job_id"], "house": job.get("house") or "", "applicant": applicant, "job": _job(files, form),
+    job_part = _job(files, form)
+    if leave and not job_part["occupation"]:          # no CMCV read: position / employer of the leave request
+        job_part.update(occupation=leave.get("position", ""), employer_name=job_part["employer_name"] or leave.get("employer_name", ""))
+    case = {"job_id": job["job_id"], "house": job.get("house") or "", "applicant": applicant, "job": job_part,
             "trip": trip, "files": case_files, "signature": {"name": signature}}
     body = {"dry_run": True, "r2_folder": job["prefix"].strip("/"), "case": case}
 
@@ -162,7 +194,8 @@ def build(job: dict[str, Any]) -> dict[str, Any]:
             short = ".".join(str(p) for p in e["loc"][1:3])
             if short not in LABELS:                              # already listed by label above
                 missing.append(f"{loc}: {e['msg']}")
-    return {"body": body, "missing": list(dict.fromkeys(missing)), "notes": notes, "system_files": system_files}
+    return {"body": body, "missing": list(dict.fromkeys(missing)), "notes": notes, "system_files": system_files,
+            "curl": curl(job["job_id"])}
 
 
 def put_system_files(job: dict[str, Any], kinds: list[str]) -> None:

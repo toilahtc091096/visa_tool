@@ -97,6 +97,26 @@ class CaseBuilderTest(unittest.TestCase):
         c = case_builder.build(job(res, form))["body"]["case"]
         self.assertEqual(c["trip"]["companions"][0]["surname"], "TRAN")
 
+    def test_leave_request_dates_win(self):
+        leave = {"name": "IMG_9.jpg", "kind": "don_nghi", "by": "ai",
+                 "data": {"leave_from": "21/03/2027", "leave_to": "24/03/2027", "days": 4, "position": "SALES"}}
+        out = case_builder.build(job(RESULT + [leave]), today=date(2026, 12, 15))
+        t = out["body"]["case"]["trip"]
+        self.assertEqual((t["entry_date"], t["days"]), ("21/03/2027", 4))
+        self.assertEqual(t["flight_dep"], "VN593 24/03/2027 14:30 HKG-HAN 15:35")
+        self.assertTrue(any("đơn xin nghỉ" in n for n in out["notes"]))
+        self.assertIn("run_hk_hk-abcd1234.json", out["curl"])
+        self.assertEqual(out["missing"], [])
+        past = case_builder.build(job(RESULT + [leave]), today=date(2027, 3, 21))
+        self.assertIn("Đơn xin nghỉ: ngày đi 21/03/2027 đã qua", past["missing"])
+        self.assertEqual(run.file_type_of("don_nghi"), "INCOME_DOC_PROOF")
+
+    def test_leave_without_dates_keeps_form_dates(self):
+        leave = {"name": "don_nghi.pdf", "kind": "don_nghi", "by": "prefix", "data": {"leave_from": "", "days": 0}}
+        out = case_builder.build(job(RESULT + [leave]))
+        self.assertEqual(out["body"]["case"]["trip"]["entry_date"], "01/03/2027")
+        self.assertTrue(any("không đọc được ngày" in n for n in out["notes"]))
+
     def test_job_not_done(self):
         with self.assertRaises(jobs.HkJobError):
             case_builder.build(job(status="classifying"))

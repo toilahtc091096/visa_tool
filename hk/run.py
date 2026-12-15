@@ -21,7 +21,7 @@ from database.house import current_house
 from hk import images, itinerary, preview
 from hk.form_builder import FormError, build_draw_body, full_name, warnings_for
 from hk.immd_client import ImmdError
-from hk.models import DEPOSIT_KINDS, INCOME_KINDS, VISIT_KINDS, CaseFile, HkCase, RunHkRequest
+from hk.models import DEPOSIT_KINDS, INCOME_KINDS, LEAVE_KINDS, VISIT_KINDS, CaseFile, HkCase, RunHkRequest
 from hk.session import HkSessionError, HkSessionStore
 from utils.app_logging import log_event
 
@@ -70,7 +70,7 @@ def file_type_of(kind: str, visit_index: int = 1) -> str:
         return "PHOTO"
     if kind == "ve":
         return "TRANSPORT_ARRANGE"
-    if kind in INCOME_KINDS:
+    if kind in INCOME_KINDS or kind in LEAVE_KINDS:
         return "INCOME_DOC_PROOF"
     if kind in DEPOSIT_KINDS:
         return "DEPOSIT_DOC_PROOF"

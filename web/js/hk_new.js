@@ -189,6 +189,7 @@
       if (dl.href) URL.revokeObjectURL(dl.href);
       dl.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
       dl.download = `run_hk_${currentJob}.json`;
+      $('hkCaseCurl').textContent = d.curl || '';
       $('pvFile').value = '';
       $('pvText').value = text;
       if (!d.missing.length) $('btnPreview').click();
