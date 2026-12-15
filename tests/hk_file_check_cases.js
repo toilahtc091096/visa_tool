@@ -60,6 +60,16 @@ test('thiếu vé + đặt phòng: hệ thống tự thêm (info, không chặn)
   assert.ok(r.folder.some((i) => i.level === 'info' && /Hệ thống tự thêm: vé máy bay, đặt phòng/.test(i.msg)));
 });
 
+test('cách viết khác: chu_ki, chuky, don_xin_nghi…', () => {
+  const kinds = Object.fromEntries(['chu_ki.png', 'Chuky.jpg', 'chu_ky.png', 'don_nghi.pdf', 'Đơn xin nghỉ.pdf', 'xin_nghi_2.pdf', 'AnhThe.jpg']
+    .map((n) => [n, HK.checkFolder(F(n), {}).files[0]]));
+  assert.deepStrictEqual(Object.values(kinds).map((r) => r.kind),
+    ['signature', 'signature', 'signature', 'don_nghi', 'don_nghi', 'don_nghi', 'photo']);
+  assert.ok(Object.values(kinds).every((r) => r.source === 'prefix'));
+  const two = HK.checkFolder(F('chu_ki.png', 'chu_ky.png'), {});
+  assert.ok(errs(two).some((m) => /2 file chu_ky/.test(m)));
+});
+
 test('ngày đến đề xuất: +75 ngày', () => {
   assert.strictEqual(HK.suggestEntry('2026-12-15T10:00:00'), '2027-02-28');
 });

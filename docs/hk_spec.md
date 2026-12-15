@@ -94,7 +94,7 @@ Nhân viên bỏ mọi file của **1 khách** vào **1 thư mục phẳng** (kh
 | Tiền tố | File | Định dạng | Vì sao phải đặt tên |
 |---|---|---|---|
 | `anh_the` | Ảnh thẻ 4×6 nền trắng (avatar trên ImmD, mục `PHOTO`) | **JPEG** (`.jpg` / `.jpeg`), đúng 1 file | Ảnh chân dung dễ lẫn với ảnh trang hộ chiếu. ImmD chỉ nhận JPEG. File không phải JPEG thì **luồng n8n tự đổi sang JPEG** (chốt 15/12); server cắt về 1200×1600 |
-| `chu_ky` | Ảnh chữ ký của khách | jpg / png, đúng 1 file | Không phải giấy tờ, không tải lên mục nào; server chỉnh về PNG 500×300 đưa vào `signature` |
+| `chu_ky` (cũng nhận `chu_ki`, `chuky`, `chuki`) | Ảnh chữ ký của khách | jpg / png, đúng 1 file | Không phải giấy tờ, không tải lên mục nào; server chỉnh về PNG 500×300 đưa vào `signature` |
 | `cv_<tên>` | Hộ chiếu **người đi cùng** (mỗi người 1 file) | jpg / png / pdf | AI không biết hộ chiếu nào là của khách chính. Hộ chiếu không có tiền tố = khách chính (chỉ được 1) |
 | `lich_trinh` | Lịch trình nhân viên tự làm (không bắt buộc) | pdf | Có file này thì server **không tự sinh** lịch trình. Để AI đoán nhầm thì mất lịch trình tự sinh |
 | `ve` | Vé / giữ chỗ máy bay (không cần trong thư mục) | pdf / ảnh | Do hệ thống sinh (`hk/travel.py`): không qua AI phân loại, **không AI đọc** (chốt 15/12). Thư mục không có thì server tự thêm `ve_he_thong.pdf` + số hiệu, giờ bay vào body; có thì dùng file của thư mục |
@@ -632,3 +632,4 @@ tiến độ, kết quả `refNo` + hạn, và danh sách hồ sơ HK.
 | 2026-12-15 | Lịch sử HK lưu sớm: n8n đọc xong là có dòng `draft` trong `hk_applications` (tên, số hộ chiếu, ngày sinh, email), đọc thêm thì điền ô trống, chạy thật cập nhật chính dòng đó (mục 9.3). Test HK 78/78; SQL mới chưa chạy trên Postgres thật |
 | 2026-12-15 | HK-F6: đơn xin nghỉ phép (`don_nghi`, mẫu người dùng gửi: leave request công ty xác nhận) → WF-HK-18 Leave đọc ngày nghỉ; `case_builder` lấy ngày nghỉ làm ngày đi / về (ghi chú nếu khác form, báo thiếu nếu ngày đi đã qua), thiếu CMCV thì lấy chức vụ / công ty của đơn; thẻ job hiện curl dry run. Test HK 80/80 |
 | 2026-12-15 | WF-HK-16 đọc thêm `visas` + `exit_date`, cảnh báo visa chưa dùng; `case_builder._history`: HK → `previous_hk`, nước khác → `previous_visits`, lọc 36 tháng / ngày tương lai / nước lạ, mới nhất 3, form khai thì form thắng, file visa không khớp chuyến → `khac`. Test HK 82/82 |
+| 2026-12-15 | Trình duyệt nhận thêm cách viết tiền tố: `chu_ki` / `chuky` / `chuki` = chữ ký, `anhthe` = ảnh thẻ, `don_xin_nghi` / `xin_nghi` / `donnghi` = đơn xin nghỉ (người dùng thử thật: `chu_ki.png` bị "Chờ AI") |
