@@ -777,6 +777,14 @@ def web_admin_records(request: Request, limit: int = Query(50), offset: int = Qu
 
 
 # ---------- /web Gắn sao (tab Quản trị): each user's own stars; a starred record's status change pops up ----------
+# Declared before /web/stars/{registration_id}: otherwise "seen" matches that route (int) -> 422.
+@app.post("/web/stars/seen")
+def web_star_seen(request: Request, payload: dict[str, Any] = Body(...)):
+    # "Đã xem": changes up to last_change_id (visa_status_changes.id) are not shown again.
+    user = _web_user(request)
+    return {"ok": True, "marked": web_star.mark_seen(user["username"], payload.get("last_change_id") or 0)}
+
+
 @app.post("/web/stars/{registration_id}")
 def web_star_set(request: Request, registration_id: int, payload: dict[str, Any] = Body(...)):
     user = _web_user(request)
@@ -791,13 +799,6 @@ def web_star_changes(request: Request):
     # Popup: status changes of the user's starred records not seen yet (reloaded on /web/notices/stream events).
     user = _web_user(request)
     return {"ok": True, **web_star.list_changes(user["username"])}
-
-
-@app.post("/web/stars/seen")
-def web_star_seen(request: Request, payload: dict[str, Any] = Body(...)):
-    # "Đã xem": changes up to last_change_id (visa_status_changes.id) are not shown again.
-    user = _web_user(request)
-    return {"ok": True, "marked": web_star.mark_seen(user["username"], payload.get("last_change_id") or 0)}
 
 
 def _sync_states_for_staff(states: list[dict[str, Any]], staff: str) -> list[dict[str, Any]]:
