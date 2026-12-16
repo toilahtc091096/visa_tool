@@ -275,7 +275,7 @@ def hk_job_case(request: Request, job_id: str):
     out = _job_call(case_builder.build, job)
     if out["system_files"]:
         try:
-            case_builder.put_system_files(job, out["system_files"])
+            case_builder.put_system_files(job, out["system_files"], out["body"].get("case"))
         except Exception as exc:          # R2 down: the body is still worth showing
             out["notes"].append(f"Chưa chép được vé / phòng của hệ thống lên R2 ({exc.__class__.__name__})")
     log_event({"event": "hk_job_case", "job_id": job_id, "missing": len(out["missing"])})

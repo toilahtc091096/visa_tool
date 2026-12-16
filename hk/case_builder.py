@@ -11,12 +11,15 @@ from __future__ import annotations
 
 import os
 from datetime import date
+from pathlib import Path
 from typing import Any
 
 from pydantic import ValidationError
 
 from hk import immd_codes, jobs, travel
 from hk.models import DEPOSIT_KINDS, INCOME_KINDS, LEAVE_KINDS, VISIT_KINDS, RunHkRequest, parse_date
+
+ROOT = Path(__file__).resolve().parent.parent
 
 # field -> label shown in the "missing" list
 LABELS = {
@@ -252,7 +255,37 @@ def build(job: dict[str, Any], today: date | None = None) -> dict[str, Any]:
             "curl": curl(job["job_id"])}
 
 
-def put_system_files(job: dict[str, Any], kinds: list[str]) -> None:
-    """Copy the system's ticket / hotel PDF into the job's R2 folder, where /run-hk fetches the files."""
+def put_system_files(job: dict[str, Any], kinds: list[str], case: dict[str, Any] | None = None) -> None:
+    """Generate the system ticket / hotel PDFs for this case and copy them to its R2 folder."""
+    generated: dict[str, bytes] = {}
+    if case:
+        from datetime import timedelta
+
+        from generate_file.hongkong.flight_info import render_flight_ticket_output_pdf
+        from generate_file.hongkong.hotel_info import render_hotel_output_pdf
+
+        applicant = case.get("applicant") or {}
+        trip = case.get("trip") or {}
+        names = [" ".join(x for x in (applicant.get("surname"), applicant.get("given_names")) if x)]
+        names.extend(" ".join(x for x in (c.get("surname"), c.get("given_names")) if x)
+                     for c in trip.get("companions", []))
+        output_dir = ROOT / "resources" / "hongkong" / "output" / (applicant.get("passport_no") or "unknown")
+        # trip not filled in yet (no flights / entry date): keep the fixed system files, as before
+        if "ve" in kinds and trip.get("flight_arr") and trip.get("flight_dep"):
+            path = render_flight_ticket_output_pdf({
+                "names": names, "flight_arr": trip.get("flight_arr", ""), "flight_dep": trip.get("flight_dep", ""),
+            }, output_dir)
+            generated["ve"] = Path(path).read_bytes()
+        if "dat_phong" in kinds and trip.get("entry_date"):
+            first = parse_date(trip["entry_date"])
+            end = first + timedelta(days=int(trip.get("days", travel.DEFAULT_DAYS)) - 1)
+            path = render_hotel_output_pdf({
+                "names": names, "first": first, "end": end,
+                "hotel_name": trip.get("accommodation"), "hotel_address": trip.get("accommodation_address"),
+                "guest_phone": applicant.get("phone", ""),
+                "output_dir": output_dir,
+            }, output_dir)
+            generated["dat_phong"] = Path(path).read_bytes()
     for kind in kinds:
-        jobs.r2_put(job["prefix"] + travel.CASE_FILE[kind], travel.file_bytes(kind), "application/pdf")
+        data = generated.get(kind) or travel.file_bytes(kind)
+        jobs.r2_put(job["prefix"] + travel.CASE_FILE[kind], data, "application/pdf")
