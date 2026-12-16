@@ -11,7 +11,8 @@ and saved again under the same reference (newReference false), keeping its trn /
 already on ImmD (same slot + name; only new or "reupload" files and the merged ticket + hotel + itinerary
 are uploaded, the dropped ones deleted after the save). Dry run + edit + session_id: reads the saved application and lists what would change.
 
-Both: unless the case already has a file of kind "lich_trinh", the itinerary PDF is made from
+Both: the ticket + hotel booking are made from the body (add_travel, generate_file/hongkong) unless the
+customer gave their own; unless the case already has a file of kind "lich_trinh", the itinerary PDF is made from
 hk/templates/itinerary.docx (hk/itinerary.py), added as OTHER "lich_trinh.pdf" and a copy is
 written to resources/hongkong/output/<passport>/ for staff to check.
 """
@@ -24,7 +25,7 @@ from pathlib import Path
 
 from database.crud import hk_application
 from database.house import current_house
-from hk import images, itinerary, preview
+from hk import images, itinerary, preview, travel
 from hk.form_builder import FormError, build_draw_body, full_name, warnings_for
 from hk.immd_client import ImmdError
 from hk.models import DEPOSIT_KINDS, INCOME_KINDS, LEAVE_KINDS, VISIT_KINDS, CaseFile, HkCase, RunHkRequest
@@ -91,7 +92,8 @@ def file_type_of(kind: str, visit_index: int = 1) -> str:
 # ---- files ----
 
 def fetch_files(req: RunHkRequest) -> dict[str, bytes]:
-    names = [f.name for f in req.case.files] + [req.case.signature.name]
+    # the system's ticket / hotel (travel.CASE_FILE names) are made from the body by add_travel, not fetched
+    names = [f.name for f in req.case.files if not travel.is_system_file(f.name, f.kind)] + [req.case.signature.name]
     if req.local_folder:
         folder = (ROOT / req.local_folder).resolve()
         if LOCAL_ROOT.resolve() not in folder.parents and folder != LOCAL_ROOT.resolve():
@@ -231,6 +233,30 @@ def signature_b64(case: HkCase, blobs: dict[str, bytes]) -> str:
         raise RunHkError(f"Chữ ký {case.signature.name}: {exc}") from exc
 
 
+def add_travel(case: HkCase, blobs: dict[str, bytes]) -> HkCase:
+    """Ticket + hotel booking made from the body (travel.render: generate_file/hongkong fl_hk / ht_hk), then
+    merged with the itinerary by merge_travel. A ticket / hotel file the customer gave (another name) is kept."""
+    files = list(case.files)
+    for kind, label in (("ve", "vé máy bay"), ("dat_phong", "xác nhận đặt phòng")):
+        own = [f for f in files if f.kind == kind]
+        if any(not travel.is_system_file(f.name, kind) for f in own):
+            continue
+        try:
+            pdf = travel.render(kind, case.model_dump())
+        except Exception as exc:
+            raise RunHkError(f"Không tạo được PDF {label} ({exc.__class__.__name__}: {exc})", 500,
+                             step="travel") from exc
+        if pdf is None:
+            raise RunHkError(f"Không tạo được {label}: thiếu "
+                             + ("chuyến bay đi / về (trip.flight_arr, flight_dep)" if kind == "ve" else "ngày đến (trip.entry_date)"),
+                             step="travel")
+        name = travel.CASE_FILE[kind]
+        blobs[name] = pdf
+        if not own:
+            files.append(CaseFile(name=name, kind=kind))
+    return case.model_copy(update={"files": files})
+
+
 def add_itinerary(case: HkCase, blobs: dict[str, bytes]) -> tuple[HkCase, dict]:
     """Make the itinerary PDF unless the case has one. Returns (case with the file added, info)."""
     p = itinerary.plan(case)
@@ -302,6 +328,7 @@ def run(req: RunHkRequest, store: HkSessionStore) -> dict:
     case = req.case
     warnings = warnings_for(case)
     blobs = fetch_files(req)
+    case = add_travel(case, blobs)
     case, itin = add_itinerary(case, blobs)
     uploads = plan_uploads(case, blobs)
     signature = signature_b64(case, blobs)

@@ -126,6 +126,7 @@ def patch_side_effects(test):
     test.addCleanup(tmp.cleanup)
     db = mock.MagicMock(return_value=7)
     for x in (mock.patch.object(run.itinerary, "render_pdf", return_value=_one_page_pdf()),
+              mock.patch.object(run.travel, "render", side_effect=lambda kind, case, output_dir=None: _one_page_pdf(kind.upper())),
               mock.patch.object(run.hk_application, "finish_run", db),
               mock.patch.object(run, "OUTPUT_ROOT", Path(tmp.name))):
         x.start()
@@ -226,6 +227,51 @@ class RunTest(unittest.TestCase):
         self.assertNotIn("lich_trinh.pdf", [u["name"] for u in r["uploads"]])
         run.itinerary.render_pdf.assert_not_called()
 
+    def system_travel_body(self):
+        """Body like case_builder makes it: ticket + hotel listed under the system's names, not in the folder."""
+        body = mock_body()
+        body["case"]["files"] = [f for f in body["case"]["files"] if f["kind"] not in ("ve", "dat_phong")]
+        body["case"]["files"] += [{"name": "ve_he_thong.pdf", "kind": "ve"}, {"name": "dat_phong_he_thong.pdf", "kind": "dat_phong"}]
+        return body
+
+    def test_ticket_and_hotel_made_from_body_and_merged_with_itinerary(self):
+        import fitz
+        body = self.system_travel_body()
+        with mock.patch.object(run, "fetch_files", wraps=run.fetch_files) as fetch:
+            r = run.run(RunHkRequest.model_validate(body), self.store)
+        self.assertEqual([c.args[0] for c in run.travel.render.call_args_list], ["ve", "dat_phong"])
+        case = run.travel.render.call_args_list[0].args[1]
+        self.assertEqual(case["trip"]["entry_date"], body["case"]["trip"]["entry_date"])
+        self.assertTrue(fetch.called)
+        names = [u["name"] for u in r["uploads"]]
+        self.assertIn("ve_he_thong.pdf", names)
+        self.assertNotIn("dat_phong_he_thong.pdf", names)
+        # one PDF in the ticket slot: ticket, hotel, itinerary
+        blobs = run.fetch_files(RunHkRequest.model_validate(body))
+        self.assertNotIn("ve_he_thong.pdf", blobs)                     # never fetched from the folder / R2
+        c = run.add_travel(HkCase.model_validate(body["case"]), blobs)
+        c, _ = run.add_itinerary(c, blobs)
+        ticket = next(u for u in run.plan_uploads(c, blobs) if u.kind == "ve")
+        doc = fitz.open(stream=ticket.data, filetype="pdf")
+        self.assertEqual([p.get_text().strip() for p in doc], ["VE", "DAT_PHONG", "itinerary"])
+        self.assertEqual(ticket.file_type, "TRANSPORT_ARRANGE")
+
+    def test_real_run_uploads_generated_travel_pdf_in_ticket_slot(self):
+        body = self.system_travel_body()
+        body.update(dry_run=False, session_id=self.ready_session())
+        run.run(RunHkRequest.model_validate(body), self.store)
+        self.assertIn(("TRANSPORT_ARRANGE", "ve_he_thong.pdf", 4, 5), self.fake.uploads)
+        self.assertNotIn("dat_phong_he_thong.pdf", [u[1] for u in self.fake.uploads])
+
+    def test_customer_ticket_kept_and_missing_flights_reported(self):
+        run.run(RunHkRequest.model_validate(mock_body()), self.store)       # ve.pdf / dat_phong.pdf of the customer
+        run.travel.render.assert_not_called()
+        body = self.system_travel_body()
+        run.travel.render.side_effect = lambda kind, case, output_dir=None: None
+        with self.assertRaises(run.RunHkError) as cm:
+            run.run(RunHkRequest.model_validate(body), self.store)
+        self.assertIn("chuyến bay", cm.exception.message)
+
     def test_merge_travel_pages_in_order(self):
         import fitz
         pdf = run.merge_pdf([("ve.pdf", _one_page_pdf("TICKET")), ("phong.jpg", _jpeg_bytes()), ("lt.pdf", _one_page_pdf("PLAN"))])
@@ -256,11 +302,11 @@ class RunTest(unittest.TestCase):
 
     def test_missing_files_are_listed(self):
         body = mock_body()
-        body["case"]["files"] = [f for f in body["case"]["files"] if f["kind"] not in ("ve", "xn_so_du")]
+        body["case"]["files"] = [f for f in body["case"]["files"] if f["kind"] not in ("passport", "xn_so_du")]
         with self.assertRaises(run.RunHkError) as cm:
             run.run(RunHkRequest.model_validate(body), self.store)
         text = " | ".join(cm.exception.errors)
-        self.assertIn("vé máy bay", text)
+        self.assertIn("hộ chiếu", text)          # a missing ticket is made from the body (add_travel)
         self.assertIn("tài chính", text)
 
     def test_local_folder_must_stay_in_resources_hongkong(self):

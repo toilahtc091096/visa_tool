@@ -56,3 +56,43 @@ def file_bytes(kind: str) -> bytes:
     """PDF of the system's ticket ("ve") or hotel booking ("dat_phong")."""
     path = FILES_DIR / SOURCE["files"][kind]
     return path.read_bytes()
+
+
+def is_system_file(name: str, kind: str) -> bool:
+    """The case lists the system's ticket / hotel under CASE_FILE's name: made from the case, never fetched."""
+    return CASE_FILE.get(kind) == name
+
+
+def render(kind: str, case: dict, output_dir: Path | None = None) -> bytes | None:
+    """PDF of the ticket ("ve") or hotel booking ("dat_phong") made from the case (/run-hk body "case"),
+    with generate_file/hongkong (templates resources/hongkong/fl_hk.docx, ht_hk.docx).
+
+    None while the trip lacks what it needs (flights for the ticket, entry date for the hotel).
+    A copy stays in output_dir (default resources/hongkong/output/<passport>/) for staff to check.
+    """
+    applicant = case.get("applicant") or {}
+    trip = case.get("trip") or {}
+    names = [" ".join(x for x in (applicant.get("surname"), applicant.get("given_names")) if x)]
+    names.extend(" ".join(x for x in (c.get("surname"), c.get("given_names")) if x)
+                 for c in trip.get("companions", []))
+    out = output_dir or ROOT / "resources" / "hongkong" / "output" / (applicant.get("passport_no") or "unknown")
+    if kind == "ve":
+        if not (trip.get("flight_arr") and trip.get("flight_dep")):
+            return None
+        from generate_file.hongkong.flight_info import render_flight_ticket_output_pdf
+        path = render_flight_ticket_output_pdf(
+            {"names": names, "flight_arr": trip["flight_arr"], "flight_dep": trip["flight_dep"]}, out)
+    elif kind == "dat_phong":
+        if not trip.get("entry_date"):
+            return None
+        from generate_file.hongkong.hotel_info import render_hotel_output_pdf
+        first = parse_date(trip["entry_date"])
+        end = first + timedelta(days=max(int(trip.get("days") or DEFAULT_DAYS), 2) - 1)
+        path = render_hotel_output_pdf({
+            "names": names, "first": first, "end": end,
+            "hotel_name": trip.get("accommodation"), "hotel_address": trip.get("accommodation_address"),
+            "guest_phone": applicant.get("phone", ""),
+        }, out)
+    else:
+        raise ValueError(f"kind không phải vé / phòng: {kind}")
+    return Path(path).read_bytes()
