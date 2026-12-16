@@ -174,10 +174,24 @@ curl -sS -X POST "$HOST/run-hk" -H "X-Api-Key: $KEY" -H "Content-Type: applicati
 curl -sS -X POST "$HOST/run-hk" -H "X-Api-Key: $KEY" -H "Content-Type: application/json" \\
      --data @run_hk_real.json -o ket_qua_that.json
 
+# ---------------------------------------------------------------
+# 4) SỬA đơn đã lưu (Save and Exit, chưa Submit) thay vì tạo đơn mới  (docs/hk_spec.md 6.7.2)
+#    Body như trên + khoá "edit":  "edit": {"ref_no": "<mã ImmD trả khi lưu>"}
+#    - server tìm đơn bằng ref_no + case.applicant.dob (ngày sinh phải đúng như lúc lưu), lưu đè CÙNG đơn:
+#      giữ số đơn (trn), file đã có trên ImmD (cùng mục + cùng tên), chỉ tải file mới;
+#      vé + phòng + lịch trình (file gộp) luôn tải lại; file không còn trong case thì xoá sau khi lưu xong.
+#    - "edit": {"ref_no": "...", "reupload": ["passport.jpg"]}  = ép tải lại file cùng tên (nội dung đã đổi)
+#    - dry_run + session_id (phiên đã qua captcha): chỉ ĐỌC đơn đang lưu, trả "edit.changes" (ô nào đổi,
+#      trước / sau) + "edit.files" (giữ / tải mới / xoá). Không đổi gì trên ImmD, phiên vẫn dùng tiếp được.
+#    - /web/hk: danh sách hồ sơ -> nút "Sửa đơn" nạp sẵn body cũ + ref_no vào ô Xem trước.
+#    - Kết quả chạy thật: edited=true, ref_no (thường giữ nguyên), ref_no_before, save_count, files.
+#      Sai ref_no / ngày sinh -> 400, step "searchSavedAppInfo", đơn trên ImmD không bị đổi.
+
 # ======================================================================
 # Body (run_hk_*.json) gồm những gì
 # ======================================================================
 #   session_id     ""  khi dry run; id phiên trên /web/hk khi chạy thật
+#   edit           (tuỳ chọn) {"ref_no": "...", "reupload": [...]}: sửa đơn đã lưu, xem phần 4)
 #   dry_run        true / false
 #   local_folder   thư mục chứa file, phải nằm trong resources/hongkong/   <- chọn ĐÚNG MỘT trong 2 khoá này
 #   r2_folder      thư mục trên R2 của instance                             <-

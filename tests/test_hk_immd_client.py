@@ -125,6 +125,31 @@ class UploadAndFormTest(unittest.TestCase):
         with self.assertRaises(ImmdError):
             ImmdClient(ticket_id=TICKET, session=http).save_case({})
 
+    def test_search_saved_app_and_retrieve(self):
+        http = FakeHttp({
+            "searchSavedAppInfo": response(200, {"status": 0, "trn": "8380000000000009", "flowType": "2VT4",
+                                                 "webAccessToken": "x"}),
+            "retrieveApp": response(200, {"trn": "8380000000000009", "form1003A": {"ern": "E"},
+                                          "applicationInfo": {"refNo": "100000001", "altTrn": "8380000000000010"}}),
+        })
+        c = ImmdClient(ticket_id=TICKET, session=http)
+        self.assertEqual(c.search_saved_app("100000001", "01/02/1990"), "8380000000000009")
+        body = json.loads(http.calls[0][2]["data"])
+        self.assertEqual((body["dobDay"], body["dobMonth"], body["dobYear"], body["refNo"], body["flowType"]),
+                         ("01", "02", "1990", "100000001", "2VT"))
+        self.assertTrue(http.calls[0][2]["headers"]["Referer"].endswith("/declaration"))
+        saved = c.retrieve_app("8380000000000009", "19900201")
+        self.assertEqual(saved["applicationInfo"]["refNo"], "100000001")
+        body = json.loads(http.calls[1][2]["data"])
+        self.assertEqual((body["trn"], body["dob"]), ("8380000000000009", "19900201"))
+
+    def test_search_saved_app_wrong_dob_is_400(self):
+        http = FakeHttp({"searchSavedAppInfo": response(400, {"errorMessages": []})})
+        with self.assertRaises(ImmdError) as cm:
+            ImmdClient(ticket_id=TICKET, session=http).search_saved_app("100000001", "01/02/1990")
+        self.assertEqual((cm.exception.step, cm.exception.status), ("searchSavedAppInfo", 400))
+        self.assertIn("ngày sinh", cm.exception.message)
+
     def test_http_error_names_the_step(self):
         http = FakeHttp({"drawFormA": response(400, b"bad")})
         with self.assertRaises(ImmdError) as cm:

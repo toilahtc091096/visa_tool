@@ -328,6 +328,129 @@ class RunTest(unittest.TestCase):
             RunHkRequest.model_validate(mock_body(r2_folder="x"))           # two sources
 
 
+class SavedImmdFake(ImmdFake):
+    """ImmdFake that also holds one saved application (ref_no 100000001, DOB of the mock case)."""
+
+    SAVED_TRN, SAVED_ALT = "8380000000000009", "8380000000000010"
+
+    def __init__(self, saved_files=None, **kw):
+        super().__init__(**kw)
+        self.deleted, self.searched = [], []
+        names = saved_files or [("TRAVEL_DOC", "passport.jpg"), ("TRANSPORT_ARRANGE", "ve.pdf"),
+                                ("OTHER", "cu_bo_di.jpg"), ("PHOTO", "anh_the.jpg")]
+        self.saved_docs = [{"docType": t, "appNo": "APP", "fullFilename": f"{t}#APP#{n}", "filename": n,
+                            "thumb": "T", "filesize": 1} for t, n in names]
+
+    def search_saved_app(self, ref_no, dob):
+        self.searched.append((ref_no, dob))
+        if ref_no != "100000001" or dob != "01/02/1990":
+            raise run.ImmdError("searchSavedAppInfo", "không tìm thấy", 400)
+        return self.SAVED_TRN
+
+    def retrieve_app(self, trn, dob):
+        assert (trn, dob) == (self.SAVED_TRN, "19900201")
+        form = form_builder.build_draw_body(HkCase.model_validate(mock_body()["case"]), trn, self.SAVED_ALT, [])["form1003A"]
+        form.update({"ern": "OLD-ERN", "occupation": "OLD JOB", "selectedvalueCompansion": -1,
+                     "suppDocList": copy.deepcopy(self.saved_docs)})
+        form.pop("signature", None)
+        return {"trn": trn, "partyRole": "10", "appType": "2VT4", "appVer": "2511", "saveExpiredOn": "20270110",
+                "form1003A": form,
+                "applicationInfo": {"trn": trn, "altTrn": self.SAVED_ALT, "refNo": "100000001", "saveCnt": 1, "seq": 1}}
+
+    def delete_file(self, trn, alt_trn, full_filename):
+        self.deleted.append((trn, full_filename))
+
+    def save_case(self, body):
+        self.saved = body
+        return {**body, "refNo": body["applicationInfo"].get("refNo") or "100000002", "saveExpiredOn": "20270120",
+                "applicationInfo": {**body["applicationInfo"], "saveCnt": 2}}
+
+
+class EditTest(unittest.TestCase):
+    def setUp(self):
+        self.fake = SavedImmdFake()
+        self.store = hs.HkSessionStore(client_factory=lambda: self.fake, clock=Clock())
+        for x in (mock.patch.object(hs, "log_event"), mock.patch.object(run, "log_event"),
+                  mock.patch.object(self.store, "_ensure_keeper")):
+            x.start()
+            self.addCleanup(x.stop)
+        patch_side_effects(self)
+        self.edit_db = mock.patch.object(run.hk_application, "finish_edit", return_value=5).start()
+        self.addCleanup(mock.patch.stopall)
+
+    def ready_session(self):
+        sid = self.store.start("bao")["session_id"]
+        self.store.submit_captcha(sid, "bao", "AB12")
+        return sid
+
+    def body(self, **over):
+        return mock_body(edit={"ref_no": "100000001"}, **over)
+
+    def test_plan_keeps_same_slot_and_name(self):
+        U = run.Upload
+        uploads = [U("passport.jpg", "passport", "TRAVEL_DOC", b"x"), U("ve.pdf", "ve", "TRANSPORT_ARRANGE", b"x"),
+                   U("moi.pdf", "khac", "OTHER", b"x")]
+        plan, dropped = run.plan_edit_files(self.fake.saved_docs, uploads, ["VE.pdf"])
+        self.assertEqual([k for k, _ in plan], ["keep", "upload", "upload"])
+        self.assertEqual(sorted(d["filename"] for d in dropped), ["anh_the.jpg", "cu_bo_di.jpg", "ve.pdf"])
+
+    def test_dry_run_without_session_does_not_touch_immd(self):
+        r = run.run(RunHkRequest.model_validate(self.body()), self.store)
+        self.assertFalse(r["edit"]["checked"])
+        self.assertEqual(self.fake.searched, [])
+        self.assertTrue(any("session_id" in w for w in r["warnings"]))
+
+    def test_dry_run_with_session_lists_changes_and_keeps_session(self):
+        sid = self.ready_session()
+        r = run.run(RunHkRequest.model_validate(self.body(session_id=sid)), self.store)
+        e = r["edit"]
+        self.assertTrue(e["checked"])
+        changed = {c["key"]: (c["before"], c["after"]) for c in e["changes"]}
+        self.assertEqual(changed.get("occupation"), ("OLD JOB", "COMPANY EMPLOYEE"))
+        self.assertIn("selectedvalueCompansion", changed)            # -1 on ImmD (E-2930) -> 0
+        self.assertEqual(e["files"]["keep"], ["passport.jpg", "anh_the.jpg"])
+        self.assertIn("cu_bo_di.jpg", e["files"]["delete"])
+        self.assertEqual(r["body"]["trn"], SavedImmdFake.SAVED_TRN)
+        self.assertEqual(self.fake.uploads, [])
+        self.assertIsNone(self.fake.saved)
+        self.assertEqual(self.store.peek(sid).state, hs.STATE_READY)   # read only: the session can still run
+
+    def test_real_run_saves_over_the_same_application(self):
+        sid = self.ready_session()
+        r = run.run(RunHkRequest.model_validate(self.body(session_id=sid, dry_run=False)), self.store)
+        self.assertTrue(r["edited"])
+        self.assertEqual((r["ref_no"], r["ref_no_before"], r["trn"]), ("100000001", "100000001", SavedImmdFake.SAVED_TRN))
+        uploaded = [name for _, name, _, _ in self.fake.uploads]
+        self.assertNotIn("passport.jpg", uploaded)                     # kept, not uploaded again
+        self.assertNotIn("anh_the.jpg", uploaded)
+        self.assertIn("xn_cong_viec.pdf", uploaded)
+        f = self.fake.drawn["form1003A"]
+        self.assertEqual((f["ern"], f["selectedvalueCompansion"], f["occupation"]), ("OLD-ERN", "0", "COMPANY EMPLOYEE"))
+        self.assertEqual(self.fake.drawn["trn"], SavedImmdFake.SAVED_TRN)
+        info = self.fake.saved["applicationInfo"]
+        self.assertEqual((info["refNo"], info["newReference"], info["readyToSave"], info["altTrn"]),
+                         ("100000001", False, True, SavedImmdFake.SAVED_ALT))
+        self.assertIn(("8380000000000009", "OTHER#APP#cu_bo_di.jpg"), self.fake.deleted)
+        self.assertEqual(self.edit_db.call_args.args[0], "100000001")
+        self.assertEqual(self.edit_db.call_args.args[1]["ref_no"], "100000001")
+        self.assertIsNone(self.store.peek(sid))
+
+    def test_wrong_dob_is_400_and_session_stays(self):
+        sid = self.ready_session()
+        body = self.body(session_id=sid, dry_run=False)
+        body["edit"]["ref_no"] = "999999999"
+        with self.assertRaises(run.RunHkError) as cm:
+            run.run(RunHkRequest.model_validate(body), self.store)
+        self.assertEqual((cm.exception.status, cm.exception.step), (400, "searchSavedAppInfo"))
+        self.assertEqual(self.store.peek(sid).state, hs.STATE_READY)
+        self.assertIsNone(self.fake.saved)
+        self.assertEqual(self.fake.deleted, [])
+
+    def test_bad_ref_no_rejected_by_model(self):
+        with self.assertRaises(ValueError):
+            RunHkRequest.model_validate(mock_body(edit={"ref_no": "abc"}))
+
+
 class PreviewTest(unittest.TestCase):
     def setUp(self):
         self.store = hs.HkSessionStore(client_factory=ImmdFake, clock=Clock())

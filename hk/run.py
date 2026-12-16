@@ -5,6 +5,12 @@ Real run: needs a session that passed the captcha on /web/hk; uploads the files,
 signingFormA, saveCase, then closes the session (releases the ticket) and saves a row in
 hk_applications (status saved with the refNo, or error with the failed step).
 
+Edit (body "edit": {"ref_no": ...}, docs/hk_spec.md 6.7.2): instead of a new application, the one saved on
+ImmD (Save and Exit, not submitted) is found with ref_no + date of birth (searchSavedAppInfo + retrieveApp)
+and saved again under the same reference (newReference false), keeping its trn / altTrn / ern and the files
+already on ImmD (same slot + name; only new or "reupload" files and the merged ticket + hotel + itinerary
+are uploaded, the dropped ones deleted after the save). Dry run + edit + session_id: reads the saved application and lists what would change.
+
 Both: unless the case already has a file of kind "lich_trinh", the itinerary PDF is made from
 hk/templates/itinerary.docx (hk/itinerary.py), added as OTHER "lich_trinh.pdf" and a copy is
 written to resources/hongkong/output/<passport>/ for staff to check.
@@ -254,6 +260,10 @@ def add_itinerary(case: HkCase, blobs: dict[str, bytes]) -> tuple[HkCase, dict]:
 
 
 def _save_application(req: RunHkRequest, username: str, status: str, **values) -> int | None:
+    return _save_row(req, username, status, None, **values)
+
+
+def _save_row(req: RunHkRequest, username: str, status: str, edit_ref: str | None, **values) -> int | None:
     """One row in hk_applications. A DB problem never hides the ImmD result: logged, returns None."""
     a = req.case.applicant
     try:
@@ -261,12 +271,15 @@ def _save_application(req: RunHkRequest, username: str, status: str, **values) -
     except RuntimeError:
         house = req.case.house
     payload = {"case": req.case.model_dump(), "r2_folder": req.r2_folder, "local_folder": req.local_folder}
+    entry = {
+        "job_id": req.case.job_id, "house": house, "created_by": username, "passport_no": a.passport_no,
+        "full_name": full_name(a.surname, a.given_names), "email": a.email, "dob": a.dob,
+        "passport_expiry": a.passport_expiry, "status": status, "payload_json": payload, **values,
+    }
     try:
-        return hk_application.finish_run({
-            "job_id": req.case.job_id, "house": house, "created_by": username, "passport_no": a.passport_no,
-            "full_name": full_name(a.surname, a.given_names), "email": a.email, "dob": a.dob,
-            "passport_expiry": a.passport_expiry, "status": status, "payload_json": payload, **values,
-        })
+        if edit_ref:
+            return hk_application.finish_edit(edit_ref, entry)
+        return hk_application.finish_run(entry)
     except Exception as exc:  # noqa: BLE001 - the refNo must still reach the caller
         log_event({"event": "hk_application_db_failed", "passport": a.passport_no, "status": status,
                    "error": f"{exc.__class__.__name__}: {exc}"})
@@ -293,6 +306,9 @@ def run(req: RunHkRequest, store: HkSessionStore) -> dict:
     uploads = plan_uploads(case, blobs)
     signature = signature_b64(case, blobs)
     summary = [{"name": u.name, "kind": u.kind, "file_type": u.file_type, "bytes": len(u.data)} for u in uploads]
+
+    if req.edit:
+        return _run_edit(req, store, case, uploads, signature, warnings, summary, itin)
 
     if req.dry_run:
         trn, alt_trn = "0" * 16, "0" * 16
@@ -351,6 +367,181 @@ def run(req: RunHkRequest, store: HkSessionStore) -> dict:
         result["warnings"] = [*warnings, "Đã lưu trên ImmD nhưng KHÔNG ghi được hk_applications: chép ref_no lại"]
     log_event({"event": "hk_run_saved", "session": s.session_id, "user": s.username, "ref_no": result["ref_no"],
                "trn": s.trn, "passport": case.applicant.passport_no, "job_id": case.job_id})
+    return result
+
+
+# ---- edit a saved application (docs/hk_spec.md 6.7.2) ----
+
+def _dob_yyyymmdd(dob: str) -> str:
+    day, month, year = dob.split("/")
+    return year + month + day
+
+
+def plan_edit_files(saved_docs: list[dict], uploads: list[Upload], reupload: list[str]) -> tuple[list, list[dict]]:
+    """(plan, dropped). plan = one item per upload, in form order: ("keep", saved entry) when ImmD already has
+    a file with the same slot + name (and it is not in reupload), else ("upload", Upload).
+    dropped = files on ImmD no longer in the case (deleted after the save)."""
+    force = {n.strip().lower() for n in reupload}
+    free = list(saved_docs)
+    plan = []
+    for u in uploads:
+        match = None
+        if u.name.lower() not in force:
+            match = next((d for d in free if d.get("docType") == u.file_type and d.get("filename") == u.name), None)
+        if match:
+            free.remove(match)
+            plan.append(("keep", match))
+        else:
+            plan.append(("upload", u))
+    return plan, free
+
+
+def _edit_body(case: HkCase, saved: dict, docs: list[dict]) -> dict:
+    """drawFormA body of the edited application: the form from the case, numbers and state of the saved one."""
+    info = saved["applicationInfo"]
+    trn, alt_trn = saved.get("trn") or info.get("trn", ""), info.get("altTrn", "")
+    body = _build(case, trn, alt_trn, docs)
+    f, old = body["form1003A"], saved["form1003A"]
+    for key in ("ern", "depCnt", "depDeclaredCnt"):
+        if key in old:
+            f[key] = old[key]
+    merged = {**body.get("applicationInfo", {}), **info}
+    merged.update({"trn": trn, "altTrn": alt_trn, "submissionEmail": case.applicant.email,
+                   "appDob": _dob_yyyymmdd(case.applicant.dob), "newReference": False, "readyToSave": False})
+    body["applicationInfo"] = merged
+    body["trn"] = trn
+    for key in ("partyRole", "appType", "appVer"):
+        if saved.get(key):
+            body[key] = saved[key]
+    return body
+
+
+def _changes(before: list[dict], after: list[dict]) -> list[dict]:
+    """Rows of the preview whose value differs between the saved application and the case."""
+    skip = {"trn", "dtDeclared", "signature", "suppDocList"}
+    old = {r["key"]: r["value"] for sec in before for r in sec["rows"] if r["key"] not in skip}
+    out = []
+    for sec in after:
+        for r in sec["rows"]:
+            if r["key"] in skip:
+                continue
+            if old.get(r["key"], "") != r["value"]:
+                out.append({"section": sec["title"], "label": r["label"], "key": r["key"],
+                            "before": old.get(r["key"], ""), "after": r["value"]})
+    return out
+
+
+def _retrieve(client, ref_no: str, dob: str) -> dict:
+    trn = client.search_saved_app(ref_no, dob)
+    saved = client.retrieve_app(trn, _dob_yyyymmdd(dob))
+    saved.setdefault("trn", trn)
+    return saved
+
+
+def _files_view(plan: list, dropped: list[dict]) -> dict:
+    return {"keep": [d.get("filename") for kind, d in plan if kind == "keep"],
+            "upload": [u.name for kind, u in plan if kind == "upload"],
+            "delete": [d.get("filename") for d in dropped]}
+
+
+def _run_edit(req: RunHkRequest, store: HkSessionStore, case: HkCase, uploads: list[Upload], signature: str,
+              warnings: list[str], summary: list[dict], itin: dict) -> dict:
+    ref_no = req.edit.ref_no
+    if req.dry_run and not req.session_id:
+        docs = [{"fullFilename": f"{u.file_type}#DRYRUN#{u.name}", "filename": u.name, "thumb": "",
+                 "filesize": len(u.data), "docType": u.file_type} for u in uploads]
+        body = _build(case, "0" * 16, "0" * 16, docs)
+        return {"dry_run": True, "edit": {"ref_no": ref_no, "checked": False}, "itinerary": itin, "uploads": summary,
+                "warnings": [*warnings, "Chưa so với đơn đang lưu trên ImmD: thêm session_id (phiên đã qua captcha) để xem thay đổi"],
+                "preview": preview.build(body), "body": _strip_thumbs(body)}
+
+    s = store.claim_for_run(req.session_id)
+    uploaded = False
+    try:
+        client = s.client
+        saved = _retrieve(client, ref_no, case.applicant.dob)
+        # ticket + hotel + itinerary are made by the server from the trip: always sent again (dates may have changed)
+        force = [*req.edit.reupload, *(u.name for u in uploads if u.kind in TRAVEL_MERGE)]
+        plan, dropped = plan_edit_files(saved["form1003A"].get("suppDocList") or [], uploads, force)
+        before = preview.build({"form1003A": saved["form1003A"], "applicationInfo": saved["applicationInfo"],
+                                "trn": saved["trn"]})
+        if req.dry_run:
+            docs = [d if kind == "keep" else {"fullFilename": f"{d.file_type}#DRYRUN#{d.name}", "filename": d.name,
+                                              "thumb": "", "filesize": len(d.data), "docType": d.file_type}
+                    for kind, d in plan]
+            body = _edit_body(case, saved, docs)
+            body["form1003A"]["signature"] = signature
+            after = preview.build(body)
+            store.finish_run(s, close=False)
+            return {"dry_run": True, "warnings": warnings, "uploads": summary, "itinerary": itin,
+                    "edit": {"ref_no": ref_no, "checked": True, "trn": saved["trn"],
+                             "save_expired_on": saved.get("saveExpiredOn", ""),
+                             "save_count": saved["applicationInfo"].get("saveCnt"),
+                             "files": _files_view(plan, dropped), "changes": _changes(before, after)},
+                    "saved_preview": before, "preview": after, "body": _strip_thumbs(body)}
+
+        info = saved["applicationInfo"]
+        trn, alt_trn = saved["trn"], info.get("altTrn", "")
+        docs = []
+        for kind, d in plan:
+            if kind == "keep":
+                docs.append(d)
+                continue
+            slot_id, max_files = SLOTS[d.file_type]
+            docs.append(client.upload_file(trn, alt_trn, filename=d.name, data=d.data, file_type=d.file_type,
+                                           slot_id=slot_id, max_files=max_files))
+            uploaded = True
+        body = _edit_body(case, saved, docs)
+        client.draw_form_a(body)
+        signing = copy.deepcopy(body)
+        signing["form1003A"]["signature"] = signature
+        signed = client.signing_form_a(signing)
+        save_body = copy.deepcopy(signed)
+        save_body.setdefault("applicationInfo", {})
+        save_body["applicationInfo"].update({"readyToSave": True, "newReference": False, "refNo": info["refNo"]})
+        result_saved = client.save_case(save_body)
+    except ImmdError as exc:
+        store.finish_run(s, close=uploaded)
+        log_event({"event": "hk_edit_failed", "session": s.session_id, "step": exc.step, "error": exc.message,
+                   "ref_no": ref_no, "passport": case.applicant.passport_no})
+        status = 400 if exc.step == "searchSavedAppInfo" and exc.status == 400 else 502
+        raise RunHkError(f"ImmD lỗi ở bước {exc.step}: {exc.message}"
+                         + (" (phiên đã đóng, mở phiên mới để chạy lại)" if uploaded else "")
+                         + " Đơn đang lưu trên ImmD chưa bị đổi.", status, step=exc.step) from exc
+    except RunHkError:
+        store.finish_run(s, close=uploaded)
+        raise
+    except Exception:
+        store.finish_run(s, close=uploaded)
+        raise
+
+    not_deleted = []
+    for d in dropped:          # after the save: the saved version no longer points at them
+        try:
+            client.delete_file(trn, alt_trn, d.get("fullFilename", ""))
+        except ImmdError:
+            not_deleted.append(d.get("filename"))
+    store.finish_run(s, close=True)
+    new_info = result_saved.get("applicationInfo", {})
+    new_ref = result_saved.get("refNo") or ref_no
+    result = {
+        "dry_run": False, "edited": True, "ref_no": new_ref, "ref_no_before": ref_no,
+        "save_expired_on": result_saved.get("saveExpiredOn", ""), "trn": trn,
+        "ern": new_info.get("ern") or signed.get("form1003A", {}).get("ern", ""),
+        "email": new_info.get("notificationEmail") or case.applicant.email,
+        "save_count": new_info.get("saveCnt"), "files": _files_view(plan, dropped),
+        "warnings": list(warnings), "uploads": summary, "itinerary": itin,
+    }
+    if new_ref != ref_no:
+        result["warnings"].append(f"ImmD đổi số tham chiếu: {ref_no} → {new_ref}. Dùng số mới để Retrieve / Submit")
+    if not_deleted:
+        result["warnings"].append(f"Không xoá được file cũ trên ImmD: {', '.join(not_deleted)} (đơn đã lưu không còn dùng)")
+    result["db_id"] = _save_row(req, s.username, "saved", ref_no, trn=trn, ern=result["ern"], ref_no=new_ref,
+                                save_expired_at=result["save_expired_on"])
+    if result["db_id"] is None:
+        result["warnings"].append("Đã lưu trên ImmD nhưng KHÔNG ghi được hk_applications: chép ref_no lại")
+    log_event({"event": "hk_edit_saved", "session": s.session_id, "user": s.username, "ref_no": new_ref,
+               "ref_no_before": ref_no, "trn": trn, "passport": case.applicant.passport_no, "job_id": case.job_id})
     return result
 
 

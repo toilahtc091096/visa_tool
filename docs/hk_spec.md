@@ -19,11 +19,10 @@
 > lịch sử đi từ visa cũ → `previous_hk` / `previous_visits` (mục 5.1); vé + phòng + lịch trình gộp 1 PDF vào ô vé (mục 3); tiền tố viết khác (`chu_ki`…).
 > **E-2930 đã rõ (mục 6.7):** ImmD trả `selectedvalueCompansion` -1 khi Retrieve đơn 0 người đi cùng. Edit tay: chọn lại "0".
 >
-> **ĐANG DỪNG Ở (15/12, làm tiếp hôm sau): sửa đơn đã lưu (Edit) qua `/run-hk` = HK-C4, mục 6.7.2.**
-> Hiện `/run-hk` chỉ tạo đơn mới. Tạm thời (cách 1): sửa body → phiên mới + captcha → chạy lại → ImmD cấp `ref_no` mới, đơn cũ chưa Submit để tự hết hạn.
-> Cách 2 (sẽ làm): body thêm `"edit": {"ref_no": …}` → searchSavedAppInfo + retrieveApp → giữ `trn` / `altTrn` / `ern` / `suppDocList` cũ → drawFormA → signingFormA → saveCase.
-> **Chờ người dùng:** HAR "Retrieve → Edit (sửa 1 ô) → tới trang ký → Save and Exit (không Submit)" đặt vào `resources/hongkong/` (gitignore).
-> Chờ người dùng bảo code.
+> **16/12: HK-C4 code xong (cách 2, mục 6.7.2)**: body `/run-hk` thêm `"edit": {"ref_no": …}` → lưu đè CÙNG đơn trên ImmD.
+> HAR người dùng đưa 16/12 vẫn chỉ có phần Retrieve; phần lưu lại dựa vào JS của trang ImmD (nhánh "existing reference":
+> `newReference=false`, giữ `refNo`). **Chờ người dùng thử thật** với 1 đơn mẫu đã lưu (mục 6.7.2 "Cách thử"); nếu ImmD
+> trả lỗi ở drawFormA / signingFormA / saveCase thì cần HAR "Retrieve → Edit → Save and Exit" để so.
 > HAR có trong `resources/hongkong/` (gitignore, không commit): `webapp.es2.immd.gov.hk.har` (khai tay tới saveCase), `2_webapp.es2.immd.gov.hk.har`
 > (mở phiên, đủ JS), `edit+webapp.es2.immd.gov.hk.har` (Retrieve: searchSavedAppInfo + retrieveApp, mục 6.7.1; có dữ liệu khách thật, xoá khi xong HK-C4).
 >
@@ -420,7 +419,7 @@ Model trả về (top: `partyRole`, `appType` `2VT4`, `dob`, `appVer`, `saveExpi
 Chưa biết: `newReference` / `readyToSave` khi lưu lại, mã `refNo` có đổi không, đổi file thì `deleteFileWithTrn` + `uploadGetThumbTrn`
 dùng `trn` / `altTrn` nào. **Cần HAR:** Retrieve → Edit (sửa 1 ô) → tới Declaration / ký → **Save and Exit** (không Submit).
 
-#### 6.7.2 Sửa đơn đã lưu qua `/run-hk` (HK-C4, kế hoạch 15/12, chưa code)
+#### 6.7.2 Sửa đơn đã lưu qua `/run-hk` (HK-C4, code xong 16/12, chờ thử thật)
 
 **Cách 1 (dùng ngay, không code):** sửa body → `/web/hk` mở phiên mới + gõ captcha → thay `session_id` → chạy lại `dry_run: false`.
 ImmD tạo đơn mới, `ref_no` mới, email mới cho khách; tải lại toàn bộ file. Đơn cũ chưa Submit thì bỏ (ImmD xoá sau 14 ngày);
@@ -432,8 +431,29 @@ dòng cũ trong lịch sử đánh dấu bỏ, chỉ dùng `ref_no` mới để 
 3. Dựng `form1003A` từ `case` (phần đã sửa) bằng `form_builder`, nhưng dùng `trn` / `altTrn` / `ern` của đơn cũ và `suppDocList` cũ
    (không tải lại file; nếu `case.files` đổi thì mới xoá / tải file đó). `selectedvalueCompansion` -1 → `"0"` (E-2930).
 4. `drawFormA` → `signingFormA` (ký lại bằng `chu_ky` của job) → `saveCase` → ghi `ref_no` vào **cùng dòng** `hk_applications`.
-Bước 1–2 đã có HAR (6.7.1). Bước 3–4 cần HAR "Retrieve → Edit → Save and Exit" để biết: `newReference` / `readyToSave` khi lưu lại,
-`refNo` có đổi không, đổi file dùng `trn` / `altTrn` nào. Đoán sai có thể hỏng đơn đang lưu, nên chờ HAR mới code bước 3–4.
+Bước 1–2 đã có HAR (6.7.1). Bước 3–4: HAR Edit chưa có (file người dùng đưa 16/12 chỉ có Retrieve), nên dựa vào JS trang ImmD
+(`doSaveDialog*`): đơn có `applicationInfo.refNo` thì trang đi nhánh **"existing reference"**: `setRetrievedReference(refNo)`,
+`newReference=false`, `readyToSave=true`, rồi `saveCase`; kết quả `saveCnt` tăng. Server làm giống vậy.
+
+**Đã code (16/12):**
+- `hk/immd_client.py`: `search_saved_app(ref_no, dob)` (400 → "sai ref_no / ngày sinh, hoặc đã nộp / hết hạn"), `retrieve_app(trn, dob YYYYMMDD)`.
+- `hk/models.py`: `RunHkRequest.edit = {ref_no, reupload[]}`.
+- `hk/run.py` `_run_edit`: form dựng lại từ `case`; giữ `trn`, `altTrn`, `ern`, `applicationInfo` của đơn cũ (thêm
+  `submissionEmail`, `appDob`); `selectedvalueCompansion` theo case (sửa luôn lỗi -1 / E-2930). File: cùng mục + cùng tên → giữ
+  mục cũ trong `suppDocList`; khác → tải mới vào `trn` / `altTrn` cũ; **file gộp vé + phòng + lịch trình luôn tải lại**;
+  `reupload` ép tải lại; file cũ không còn dùng thì `deleteFileWithTrn` **sau khi** saveCase xong (lỗi xoá chỉ báo cảnh báo).
+  Lỗi trước saveCase → đơn trên ImmD giữ nguyên bản cũ. `ref_no` đổi (nếu ImmD đổi) → cảnh báo.
+- Dry run + `edit` + `session_id`: chỉ đọc (searchSavedAppInfo + retrieveApp), trả `edit.changes` (ô đổi: trước / sau),
+  `edit.files` (giữ / tải mới / xoá), `saved_preview`; phiên vẫn `ready`. Không `session_id`: không so, có cảnh báo.
+- DB: `hk_application.finish_edit(ref_no cũ, …)` cập nhật dòng mới nhất có `ref_no` đó (không có thì thêm dòng).
+- `/web/hk`: ô "Sửa đơn đã lưu, ref_no" ở thẻ Xem trước; thẻ "Sửa đơn …" (bảng ô đổi + file); danh sách hồ sơ có nút **Sửa đơn**
+  (`GET /web/hk/applications/{id}/edit-body` nạp body lần chạy cuối + `edit.ref_no`). `curl.txt` phần 4).
+
+**Cách thử (người dùng, dùng đơn mẫu đã lưu, không Submit):**
+1. `/web/hk` → Bắt đầu khai → captcha. 2. Danh sách hồ sơ → **Sửa đơn** ở dòng đơn mẫu → sửa 1 ô trong `case` (vd. `job.occupation`).
+3. Xem trước (tick "Dùng phiên đang mở") → thẻ "Sửa đơn" phải hiện đúng ô vừa đổi. 4. Bấm "Chép lệnh" → chạy curl trên server.
+5. Kết quả `edited: true`, `ref_no` → Retrieve tay trên ImmD bằng `ref_no` + ngày sinh, xem ô đã đổi.
+Lỗi ở drawFormA / signingFormA / saveCase → ghi HAR "Retrieve → Edit 1 ô → Save and Exit" trên ImmD để so body.
 
 ## 7. JSON hồ sơ HK (n8n → server)
 
@@ -597,6 +617,11 @@ Tạo bằng `database/schema.sql` khi server khởi động (`CREATE TABLE IF N
 **Lưu sớm (15/12, người dùng yêu cầu):** n8n gửi kết quả job (`hk/jobs.py` `save_customer`) là có ngay 1 dòng `status = draft` theo `job_id`: tên, số hộ chiếu, **ngày sinh**, hạn hộ chiếu (hộ chiếu khách chính) + email của form. Lần đọc sau chỉ điền ô còn trống (`save_draft`). Chạy thật `/run-hk` (`finish_run`) cập nhật chính dòng `draft` / `error` chưa có `ref_no` của job đó thành `saved` / `error`; không có thì thêm dòng mới. Trên web dòng `draft` hiện "Chưa lưu ImmD" + ngày sinh (nút Chép); nhân viên tự lưu trên ImmD rồi bấm Sửa mã thì dòng thành `saved`.
 
 ### 9.4 Trang `/web/hk`
+**Bố cục (16/12, người dùng chọn "Tab + thanh phiên"):** trên cùng là **thanh phiên ImmD** (dính khi cuộn): Bắt đầu khai →
+ô captcha mở ngay trong thanh → "● Sẵn sàng · TRN · còn mm:ss · Chép session_id · Đóng phiên"; "Phiên đang mở (n)" thu gọn.
+Dưới là 3 tab (link `#moi`, `#chay`, `#da-luu`, giữ phiên + dữ liệu khi chuyển): **① Hồ sơ mới** (thả thư mục, hỏi khách,
+kết quả phân loại + đọc) · **② Xem trước & chạy** (body / ref_no sửa đơn, bảng form ImmD, thay đổi, lệnh chạy thật) ·
+**③ Hồ sơ đã lưu** (danh sách, nhãn đỏ "n sắp hết hạn" trên tab). "Dựng body" ở ① và "Sửa đơn" ở ③ tự chuyển sang ②.
 **Đã có (15/12):** mở phiên (captcha → TRN, `session_id` + nút Chép) và **Xem trước hồ sơ**: chọn file body `/run-hk`
 (hoặc dán JSON), tick "Dùng phiên đang mở" → `POST /web/hk/preview` → hiện:
 cảnh báo + số ô trống bắt buộc; lịch trình theo ngày + nút mở PDF; bảng file → mục ImmD; 6 bảng theo thứ tự form ImmD
@@ -640,7 +665,7 @@ tiến độ, kết quả `refNo` + hạn, và danh sách hồ sơ HK.
 | HK-C3a | Trang `/web/hk` phần mở phiên: Bắt đầu khai → ảnh captcha → gõ mã → TRN; danh sách phiên; link 🇭🇰 Visa HK trên `/web` (`web/hk.html`, `web/js/hk.js`, `web/css/hk.css`) | C2a | Test endpoint + `node --check`; người dùng thử tay | **Xong** 15/12 (chờ người dùng thử với captcha thật) |
 | HK-C3b | Trang `/web/hk` phần còn lại (mục 9.4): thả thư mục, form hỏi khách, kết quả n8n, chạy `/run-hk`, `refNo`, danh sách hồ sơ HK | C2b, D3 | Chạy tay trên máy dev | **Một phần** 15/12: bảng xem trước (`hk/preview.py`, `POST /web/hk/preview`) + lệnh curl chạy thật; còn thả thư mục, form hỏi khách, nút chạy, danh sách hồ sơ |
 | HK-C3c | `/web/hk`: danh sách hồ sơ đã lưu (`GET /web/hk/applications`, CRUD `list_applications` có sẵn): tên, hộ chiếu, `ref_no`, ngày sinh, hạn lưu (còn N ngày, sắp hết tô đỏ), người chạy, trạng thái, lỗi; nút Chép `ref_no` / ngày sinh; sửa `ref_no` khi lưu lại trên ImmD; đánh dấu Đã nộp (`submitted`) | C1 | Test endpoint + `node --check`; người dùng thử | **Xong** 15/12 (`tests/test_hk_web.py`; chờ người dùng thử trên server có DB) |
-| HK-C4 | Server tự mở lại đơn: từ phiên đã qua captcha gọi `searchSavedAppInfo` + `retrieveApp` (`ref_no` + ngày sinh) → bảng "đang lưu trên ImmD" như bảng xem trước, để đối chiếu; sau đó sửa + lưu lại | C2a, C3c | HAR Retrieve đã có (mục 6.7.1); phần sửa + lưu lại chờ HAR Edit → Save and Exit | Chưa làm (mở được phần Retrieve) |
+| HK-C4 | Server tự mở lại đơn: từ phiên đã qua captcha gọi `searchSavedAppInfo` + `retrieveApp` (`ref_no` + ngày sinh) → bảng "đang lưu trên ImmD" như bảng xem trước, để đối chiếu; sau đó sửa + lưu lại | C2a, C3c | HAR Retrieve đã có (mục 6.7.1); phần sửa + lưu lại chờ HAR Edit → Save and Exit | **Code xong** 16/12 (`_run_edit`, `edit.ref_no`; 92 test HK). Chờ người dùng thử thật với đơn mẫu (mục 6.7.2 "Cách thử") |
 | **HK-F1** | Chốt bộ file ban đầu: tiền tố bắt buộc / AI tự phân loại / kiểm tra trên trình duyệt / đổi tên sau phân loại (mục 3.1) | — | Người dùng duyệt mục 3.1 | **Xong** 15/12 (đã duyệt) |
 | HK-F2 | `/web/hk` thả thư mục: đọc tên file theo mục 3.1, kiểm tra C (định dạng, ≤ 5MB, 1 `anh_the` JPEG, 1 `chu_ky`, số `cv_*`), bảng "file → loại (tiền tố / chờ AI)" + form hỏi khách (mục 4). Chưa gửi đi đâu | F1 | Test + `node --check`; người dùng thả thư mục mẫu | **Xong** 15/12 (`web/js/hk_file_check.js` + `hk_new.js`, `tests/hk_file_check_cases.js` 15/15; chờ người dùng thử) |
 | HK-F3 | Phân loại + đọc thông tin bằng AI ở **n8n** (chốt 15/12): WF phân loại + mỗi loại giấy một WF đọc (hộ chiếu, CCCD, CMCV, CMTC, visa cũ; vé + phòng không đọc), câu lệnh mục 5.1; đổi ảnh thẻ sang JPEG. Làm theo quy ước n8n (`docs/n8n-improvement-tracker.md` mục 0) | F2 | Thư mục mẫu ra đúng loại + đúng thông tin | **Code xong** 15/12 (mục 5.2; test giả lập 67 test HK). Bỏ WF đọc vé / phòng 15/12. **Chờ người dùng:** import n8n + `.env` + chạy thử 1 thư mục thật |
@@ -682,3 +707,5 @@ tiến độ, kết quả `refNo` + hạn, và danh sách hồ sơ HK.
 | 2026-12-15 | Phân tích HAR Retrieve (mục 6.7.1): `searchSavedAppInfo` (ngày sinh + ref_no → `trn`) → `retrieveApp` (`trn` + `dob` YYYYMMDD → model đơn, file đã tải giữ nguyên, chữ ký rỗng). E-2930 xác nhận: ImmD trả `selectedvalueCompansion` -1. Phần sửa + lưu lại chờ HAR Edit → Save and Exit |
 | 2026-12-15 | Người dùng hỏi sửa đơn đã lưu qua `/run-hk`: ghi kế hoạch mục 6.7.2 (cách 1 chạy lại → `ref_no` mới; cách 2 = HK-C4 `edit.ref_no`, chờ HAR Edit → Save and Exit). Dừng ngày, làm tiếp hôm sau |
 | 2026-12-15 | Gộp vé + phòng + lịch trình: bỏ trang trắng (không chữ, < 0,1% điểm ảnh tối khi vẽ nhỏ; `hk/run.py` `is_blank_page`), cả file đều trắng thì giữ nguyên. Thử 3 file thật (vé, phòng `he_thong`, lịch trình 5 ngày Word) = 3 trang 625KB. Test HK 83/83 |
+| 2026-12-16 | HK-C4 code xong: sửa đơn đã lưu, lưu đè cùng `ref_no` (`edit.ref_no`; searchSavedAppInfo + retrieveApp + drawFormA + signingFormA + saveCase với `newReference=false`, giữ `trn` / `ern` / file cũ, chỉ tải file mới, file gộp vé + phòng luôn tải lại, xoá file thừa sau khi lưu). Dry run + phiên = bảng ô thay đổi. `/web/hk`: nút Sửa đơn + ô ref_no. HAR mới chỉ có Retrieve; phần lưu lại theo JS trang ImmD. Test HK 92/92. Chờ thử thật |
+| 2026-12-16 | `/web/hk` chia bố cục: thanh phiên ImmD dính trên cùng (captcha trong thanh) + 3 tab ① Hồ sơ mới ② Xem trước & chạy ③ Hồ sơ đã lưu (hash `#moi` / `#chay` / `#da-luu`, nhãn "sắp hết hạn"). Giữ nguyên id, không đổi API. Chụp thử Edge headless 3 tab |

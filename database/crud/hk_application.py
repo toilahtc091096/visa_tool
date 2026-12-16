@@ -166,3 +166,29 @@ def update_application(app_id: int, changes: dict[str, Any]) -> dict[str, Any] |
         finally:
             conn.close()
     return get_application(app_id)
+
+
+def finish_edit(old_ref_no: str, entry: dict[str, Any]) -> int:
+    """Edit of a saved application (/run-hk with edit.ref_no): update the newest row with that ref_no
+    (ref_no may change if ImmD gives a new one), else insert a new row."""
+    conn = get_connection()
+    try:
+        with conn:
+            with conn.cursor(cursor_factory=RealDictCursor) as cursor:
+                cursor.execute("SELECT id, job_id FROM hk_applications WHERE ref_no = %s ORDER BY id DESC LIMIT 1",
+                               [str(old_ref_no)])
+                found = cursor.fetchone()
+                if found:
+                    row = {c: str(entry.get(c) or "") for c in _COLUMNS}
+                    row["job_id"] = row["job_id"] or found["job_id"] or ""
+                    row["passport_no"], row["house"] = row["passport_no"].upper(), row["house"].upper()
+                    row["error"] = row["error"][:2000]
+                    row["payload_json"] = Json(entry.get("payload_json") or {})
+                    cols = list(_COLUMNS) + ["payload_json"]
+                    sets = ", ".join(f"{c} = %({c})s" for c in cols)
+                    cursor.execute(f"UPDATE hk_applications SET {sets}, updated_at = NOW() WHERE id = %(id)s",
+                                   {**row, "id": found["id"]})
+                    return int(found["id"])
+    finally:
+        conn.close()
+    return add_application(entry)

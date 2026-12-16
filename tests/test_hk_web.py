@@ -162,6 +162,24 @@ class HkWebTest(unittest.TestCase):
         # draft row: typing the code saved by hand on ImmD makes it "saved"
         self.assertEqual(self.post("/web/hk/applications/4", {"ref_no": "100000044"}).json()["application"]["status"], "saved")
 
+    def test_edit_body_from_last_run(self):
+        self._apps_db()
+        import hk.web_routes as wr
+        case = {"applicant": {"surname": "NGUYEN"}}
+        with mock.patch.object(wr.hk_application, "get_application",
+                               side_effect=lambda i: {1: {"id": 1, "ref_no": "100000001",
+                                                          "payload_json": {"case": case, "r2_folder": "hk_jobs/j1", "local_folder": ""}},
+                                                      3: {"id": 3, "ref_no": "", "payload_json": {"case": case}}}.get(i)):
+            r = self.client.get("/web/hk/applications/1/edit-body", headers={"X-Api-Key": "user-key"})
+            self.assertEqual(r.status_code, 200, r.text)
+            body = r.json()["body"]
+            self.assertEqual((body["edit"], body["dry_run"], body["r2_folder"], body["case"]),
+                             ({"ref_no": "100000001"}, True, "hk_jobs/j1", case))
+            self.assertNotIn("local_folder", body)
+            self.assertEqual(self.client.get("/web/hk/applications/3/edit-body", headers={"X-Api-Key": "user-key"}).status_code, 400)
+            self.assertEqual(self.client.get("/web/hk/applications/9/edit-body", headers={"X-Api-Key": "user-key"}).status_code, 404)
+            self.assertEqual(self.client.get("/web/hk/applications/1/edit-body").status_code, 401)
+
     def test_update_application_rejects_unknown_status(self):
         from database.crud import hk_application
         with mock.patch.object(hk_application, "get_connection") as conn:

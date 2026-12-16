@@ -197,6 +197,23 @@ def hk_application_update(request: Request, app_id: int, payload: dict[str, Any]
     return {"ok": True, "application": _with_expiry(updated, date.today())}
 
 
+@router.get("/web/hk/applications/{app_id}/edit-body")
+def hk_application_edit_body(request: Request, app_id: int):
+    """/run-hk body to edit this saved application (docs/hk_spec.md 6.7.2): the case of its last run
+    + "edit": {"ref_no"}, dry run. Staff changes the case, previews (with a session: what changes), then runs."""
+    _user(request)
+    row = hk_application.get_application(app_id)
+    if not row:
+        raise HTTPException(status_code=404, detail={"ok": False, "error": "Không có hồ sơ này"})
+    payload = row.get("payload_json") or {}
+    if not row.get("ref_no") or not payload.get("case"):
+        raise HTTPException(status_code=400, detail={"ok": False, "error": "Hồ sơ chưa lưu trên ImmD (chưa có ref_no) hoặc không có body cũ"})
+    body = {"session_id": "", "dry_run": True, "edit": {"ref_no": row["ref_no"]}}
+    body.update({k: payload[k] for k in ("r2_folder", "local_folder") if payload.get(k)})
+    body["case"] = payload["case"]
+    return {"ok": True, "body": body}
+
+
 # ---- classify jobs: /web/hk folder -> R2 -> n8n (hk/jobs.py, docs/hk_spec.md HK-F3) ----
 
 def _job_call(fn, *args):

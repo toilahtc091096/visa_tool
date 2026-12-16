@@ -187,12 +187,29 @@ class HkCase(BaseModel):
     signature: SignatureFile
 
 
+class EditInfo(BaseModel):
+    """Edit an application saved on ImmD (Save and Exit, not submitted) instead of making a new one
+    (docs/hk_spec.md 6.7.2). Found with ref_no + case.applicant.dob; files already on ImmD with the same
+    name and slot are kept, unless listed in reupload."""
+    ref_no: str
+    reupload: list[str] = Field(default_factory=list)
+
+    @field_validator("ref_no")
+    @classmethod
+    def _ref(cls, v: str) -> str:
+        v = (v or "").strip()
+        if not (v.isdigit() and 6 <= len(v) <= 12):
+            raise ValueError("ref_no là dãy số ImmD trả khi lưu (Temporary Application Reference Number)")
+        return v
+
+
 class RunHkRequest(BaseModel):
     """Body of POST /run-hk. Files come from r2_folder (bucket of this instance) or, to test, local_folder."""
     session_id: str = ""
     dry_run: bool = True
     r2_folder: str = ""
     local_folder: str = ""
+    edit: EditInfo | None = None
     case: HkCase
 
     @model_validator(mode="after")

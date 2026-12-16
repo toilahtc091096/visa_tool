@@ -99,9 +99,10 @@ class ImmdClient:
         except ValueError as exc:
             raise ImmdError(step, f"ImmD trả dữ liệu không phải JSON: {res.text[:200]}") from exc
 
-    def _post_json(self, step: str, path: str, body: Any, *, raw: bool = False, retries: int = 0) -> Any:
+    def _post_json(self, step: str, path: str, body: Any, *, raw: bool = False, retries: int = 0,
+                   page: str = "form1003A") -> Any:
         data = body if raw else json.dumps(body, ensure_ascii=False)
-        res = self._request(step, "POST", API + path, data=data.encode("utf-8"), headers=self._headers(), retries=retries)
+        res = self._request(step, "POST", API + path, data=data.encode("utf-8"), headers=self._headers(page), retries=retries)
         return self._json(step, res) if res.content else {}
 
     # ---- ticket (surge-control gate) ----
@@ -168,6 +169,40 @@ class ImmdClient:
         if not (trn.isdigit() and len(trn) == 16 and alt_trn.isdigit()):
             raise ImmdError("getSecureTrn", "ImmD không cấp số hồ sơ (captcha chưa qua hoặc ticket hết hạn?)")
         return trn, alt_trn
+
+    # ---- saved application (Save and Exit -> Retrieve), docs/hk_spec.md 6.7 ----
+
+    def search_saved_app(self, ref_no: str, dob: str) -> str:
+        """trn of a saved, not yet submitted application. ref_no = Temporary Application Reference Number,
+        dob = applicant's date of birth DD/MM/YYYY. Needs a ticket that passed the captcha."""
+        day, month, year = dob.split("/")
+        body = {"lang": "", "dobDay": day, "dobMonth": month, "dobYear": year, "flowType": "2VT", "previousArn": "",
+                "tdExpDay": "", "tdExpMonth": "", "tdExpYear": "", "option1": "", "option2": "", "option3": "",
+                "option4": "", "option5": "", "extraInfo": "", "altTrn": "", "companyKey": "", "needPassword": False,
+                "newReference": False, "inputInfo": False, "readyToSave": False, "emailDifferent": False,
+                "emailInvalid": False, "saveCompleted": False, "saveError": False, "savedExpDate": None,
+                "saveVer": 2, "refNo": ref_no}
+        try:
+            result = self._post_json("searchSavedAppInfo", "pnv/common/searchSavedAppInfo", body, page="declaration")
+        except ImmdError as exc:
+            if exc.status == 400:
+                raise ImmdError("searchSavedAppInfo", f"ImmD không tìm thấy đơn {ref_no}: sai ref_no / ngày sinh, "
+                                "hoặc đơn đã nộp / hết hạn lưu", 400) from exc
+            raise
+        trn = str((result or {}).get("trn", ""))
+        if not (trn.isdigit() and len(trn) == 16):
+            raise ImmdError("searchSavedAppInfo", f"ImmD không trả số hồ sơ của đơn {ref_no}")
+        return trn
+
+    def retrieve_app(self, trn: str, dob_yyyymmdd: str) -> dict:
+        """The saved application: applicationInfo (refNo, altTrn, saveCnt…) + form1003A (ern, suppDocList…)."""
+        body = {"depDobDay": "", "depDobMonth": "", "depDobYear": "", "depPob": "", "depDeclaredCnt": 0,
+                "companyKey": "", "engGivenName": "", "applicationCount": 0, "trn": trn, "dob": dob_yyyymmdd}
+        result = self._post_json("retrieveApp", "pnv/visit/retrieveApp", body, page="startFlow")
+        if not (isinstance(result, dict) and isinstance(result.get("form1003A"), dict)
+                and result.get("applicationInfo", {}).get("refNo")):
+            raise ImmdError("retrieveApp", "ImmD không trả nội dung đơn đã lưu")
+        return result
 
     # ---- supporting documents ----
 
