@@ -253,7 +253,7 @@ Code các node Code = `hk/n8n_src/hk_lib.js` + `hk/n8n_src/nodes/*.js`; sửa �
 ### 5.3 Đã làm ở HK-F4 (15/12): body /run-hk từ job
 
 - `hk/travel.py`: nguồn vé + phòng. `SOURCE` tạm = file gốc người dùng đưa (chốt 15/12): `resources/hongkong/he_thong/ve.pdf`
-  (từ `Ve_VNA_KhanhAnh_LE_TUAN_ANH.docx`) và `dat_phong.pdf` (từ `ve_bandau_LE_TUAN_ANH.docx`), chuyến cố định VN592 HAN 10:25 → HKG 13:30,
+  và `dat_phong.pdf` (2 file .docx gốc đã xoá khỏi repo 16/12), chuyến cố định VN592 HAN 10:25 → HKG 13:30,
   VN593 HKG 14:30 → HAN 15:35, khách sạn HARBOUR GRAND KOWLOON, 20 TAK FUNG STREET, WHAMPOA GARDEN, HUNG HOM, KOWLOON.
   Ngày bay = ngày đến / ngày đến + số ngày − 1. **Hai file này mang tên + ngày của khách khác: chỉ dùng để thử, không Submit.**
   Khi có hệ thống sinh vé / phòng thật: thay `SOURCE` + `file_bytes()` (giữ nguyên `trip_fields()` trả về).

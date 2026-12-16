@@ -168,6 +168,19 @@ button.mini {
   border-color: var(--accent);
   box-shadow: 0 0 0 2px var(--accent);
 }
+/* loading (base.css puts an inline spinner before the text): on the round ⭐ / 📝 / 🔔 buttons it pushed the
+   icon out of the circle, so spin a ring around the button instead and keep the icon in place */
+button.bell-btn.ui-busy:not(.reload)::before {
+  position: absolute;
+  inset: -4px;
+  width: auto;
+  height: auto;
+  margin: 0;
+  border: 2px solid var(--accent);
+  border-right-color: transparent;
+  box-sizing: border-box;
+  pointer-events: none;
+}
 .todo-panel {
   position: fixed;
   /* left of the 📝 / 🔔 buttons (2 x 44px + 10px gap + 16px), never over them */
