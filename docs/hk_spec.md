@@ -566,6 +566,7 @@ Không import gì từ `flows/`, `visa_types/`, `api/` của TQ. Được dùng 
 | `POST /run-hk` | Khoá chung `X-Api-Key` (như `/run`). Body ở mục 9.5. `dry_run` (mặc định `true`): kiểm tra + dựng body, **không gửi ImmD**. `dry_run:false` + `session_id` đã qua captcha: upload → drawFormA → signingFormA → saveCase → `ref_no`, rồi đóng phiên |
 | `POST /web/hk/preview` | Khoá người dùng `/web`. Cùng body `/run-hk`, luôn dry run; `session_id` (nếu có) phải là phiên của người đó. Trả thêm `preview` cho bảng xem trước |
 | `GET /web/hk/itinerary/{số hộ chiếu}` | PDF lịch trình của lần xem trước / chạy gần nhất (`resources/hongkong/output/`) |
+| `GET /web/hk/immd` | Link "Mở trang ImmD": 302 tới cổng ticket (`TICKET_URL`), `no-store`: mỗi lần mở là **ticketId mới** (cổng nhận link mở thẳng, không cần Referer gov.hk, thử 16/12). Dùng để Retrieve tay bằng ref_no + ngày sinh |
 | `GET /web/hk/applications` | Danh sách hồ sơ HK đã lưu (HK-C3c). `POST /web/hk/applications/{id}` sửa `ref_no` / hạn / trạng thái |
 | `POST /web/hk/jobs` · `GET /web/hk/jobs` | Tạo job phân loại (danh sách file + loại theo tên + form hỏi khách) · job gần đây (HK-F3, mục 5.2) |
 | `POST /web/hk/jobs/{id}/files` · `/start` · `GET /web/hk/jobs/{id}` | Tải 1 file lên R2 `hk_jobs/<job>/` · gửi n8n (`N8N_HK_START_WEBHOOK_URL`) · trạng thái + kết quả |
@@ -713,3 +714,4 @@ tiến độ, kết quả `refNo` + hạn, và danh sách hồ sơ HK.
 | 2026-12-16 | HK-C4 code xong: sửa đơn đã lưu, lưu đè cùng `ref_no` (`edit.ref_no`; searchSavedAppInfo + retrieveApp + drawFormA + signingFormA + saveCase với `newReference=false`, giữ `trn` / `ern` / file cũ, chỉ tải file mới, file gộp vé + phòng luôn tải lại, xoá file thừa sau khi lưu). Dry run + phiên = bảng ô thay đổi. `/web/hk`: nút Sửa đơn + ô ref_no. HAR mới chỉ có Retrieve; phần lưu lại theo JS trang ImmD. Test HK 92/92. Chờ thử thật |
 | 2026-12-16 | `/web/hk` chia bố cục: thanh phiên ImmD dính trên cùng (captcha trong thanh) + 3 tab ① Hồ sơ mới ② Xem trước & chạy ③ Hồ sơ đã lưu (hash `#moi` / `#chay` / `#da-luu`, nhãn "sắp hết hạn"). Giữ nguyên id, không đổi API. Chụp thử Edge headless 3 tab |
 | 2026-12-16 | Kết quả Xem trước chia tab con: Tổng quan · Thay đổi (sửa đơn) · 1–6 mục form ImmD (nhãn đỏ số ô trống) · Chạy thật. Chụp thử Edge headless |
+| 2026-12-16 | Link mở trang ImmD với ticket mới mỗi lần: `GET /web/hk/immd` (302 → cổng ticket, không lưu đệm). Tab ③: nút "↗ Mở trang ImmD" + nút "Mở trên ImmD" từng dòng (chép ref_no, mở tab ImmD, nhắc ngày sinh); cột nút xếp dọc |

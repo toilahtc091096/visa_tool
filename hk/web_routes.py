@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Body, File, HTTPException, Request, UploadFile
-from fastapi.responses import HTMLResponse, Response
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from pydantic import ValidationError
 
@@ -20,6 +20,7 @@ from hk import case_builder
 from hk import jobs as hk_jobs
 from hk import run as hk_run
 from hk import session as hk_session
+from hk.immd_client import TICKET_URL
 from hk.models import RunHkRequest
 from utils.app_logging import log_event
 
@@ -48,6 +49,13 @@ def _call(fn, *args):
 @router.get("/web/hk")
 def hk_page():
     return HTMLResponse(_PAGE.read_text(encoding="utf-8"))
+
+
+@router.get("/web/hk/immd")
+def hk_immd_open():
+    """Link "Mở trang ImmD": the ImmD ticket gate, which gives a NEW ticketId on every visit and sends the
+    browser to the 1003A page (then Retrieve Saved Application with ref_no + date of birth). Never cached."""
+    return RedirectResponse(TICKET_URL, status_code=302, headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
 
 
 @router.get("/web/hk/sessions")

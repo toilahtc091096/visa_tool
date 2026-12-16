@@ -161,3 +161,6 @@ table.hk-files td:nth-child(2), table.hk-files td:nth-child(4) { white-space: no
 .sub-tabs .tab-badge { margin-left: 3px; padding: 0 6px; }
 .tab-badge.neutral { background: var(--axis); color: var(--text); }
 #pvResult { scroll-margin-top: 90px; }
+.apps td.acts { white-space: normal; }
+.apps td.acts .btn { display: block; width: 100%; text-align: left; margin: 0 0 2px; }
+a.btn { display: inline-flex; align-items: center; text-decoration: none; }

@@ -303,6 +303,7 @@ function renderApps() {
         <td>${esc(r.created_by)}<small>${fmtTime(r.created_at)}${r.house ? ' · ' + esc(r.house) : ''}</small></td>
         <td>${statusCell(r)}</td>
         <td class="acts">${mine && r.status !== 'error' ? `<button class="btn ghost mini" type="button" data-ref="${r.id}">Sửa mã</button>` : ''}${
+          r.ref_no && r.status !== 'submitted' ? `<button class="btn ghost mini" type="button" data-immd="${r.id}" title="Chép ref_no rồi mở trang ImmD với ticket mới">Mở trên ImmD</button>` : ''}${
           mine && r.status === 'saved' ? `<button class="btn ghost mini" type="button" data-edit="${r.id}" title="Sửa và lưu đè đơn này trên ImmD (không tạo đơn mới)">Sửa đơn</button>` : ''}${
           mine && r.status === 'saved' ? `<button class="btn ghost mini" type="button" data-status="submitted" data-id="${r.id}">Đã nộp</button>` : ''}${
           mine && r.status === 'submitted' ? `<button class="btn ghost mini" type="button" data-status="saved" data-id="${r.id}">Chưa nộp</button>` : ''}</td>
@@ -338,6 +339,14 @@ $('apps').addEventListener('click', async (ev) => {
       const row = apps.rows.find((r) => String(r.id) === ref.dataset.ref);
       const val = window.prompt(`Mã ref_no mới của ${row.full_name} (sau lần Save and Exit cuối trên ImmD).\nHạn lưu tính lại từ hôm nay + 14 ngày.`, row.ref_no || '');
       if (val !== null && val.trim() && val.trim() !== row.ref_no) { await updateApp(row.id, { ref_no: val.trim() }); message('Đã cập nhật ref_no'); }
+    }
+    const immd = ev.target.closest('[data-immd]');
+    if (immd) {
+      const row = apps.rows.find((r) => String(r.id) === immd.dataset.immd);
+      window.open('/web/hk/immd', '_blank', 'noopener,noreferrer');      // new ticketId on every open
+      await navigator.clipboard?.writeText(row.ref_no).catch(() => {});
+      message(`Đã mở trang ImmD (ticket mới) và chép ref_no <b>${esc(row.ref_no)}</b>. Trên ImmD: tick đồng ý + gõ captcha → `
+        + `<b>Retrieve Saved Application</b> → dán ref_no, ngày sinh <b>${esc(row.dob)}</b>.`);
     }
     const edit = ev.target.closest('[data-edit]');
     if (edit) {

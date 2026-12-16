@@ -71,6 +71,12 @@ class HkWebTest(unittest.TestCase):
         sid = self.post("/web/hk/session/start", key="long-key").json()["session_id"]
         self.assertEqual(self.post("/web/hk/preview", {**body, "session_id": sid}).status_code, 404)   # not his session
 
+    def test_immd_link_redirects_to_ticket_gate_uncached(self):
+        r = self.client.get("/web/hk/immd", follow_redirects=False)
+        self.assertEqual(r.status_code, 302)
+        self.assertIn("surgecontrolgate/ticket/getTicketGet", r.headers["location"])
+        self.assertEqual(r.headers["cache-control"], "no-store")
+
     def test_endpoints_need_user_key(self):
         self.assertEqual(self.client.get("/web/hk/sessions").status_code, 401)
         self.assertEqual(self.post("/web/hk/session/start", key="shared").status_code, 401)
