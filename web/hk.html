@@ -19,6 +19,48 @@
   <div id="msg" class="msg hidden" role="alert"></div>
 
   <section id="app" class="hidden">
+    <div id="sessionBar" class="session-bar" aria-label="Phiên khai ImmD">
+      <div class="bar-row">
+        <span class="bar-title" title="Server lấy phiên trên trang ImmD, bạn gõ captcha, server mở hồ sơ khai (đơn ID 1003A). Bỏ không 30 phút thì phiên tự đóng.">Phiên ImmD</span>
+        <span id="barIdle" class="sub">Chưa mở phiên: cần cho Xem trước có TRN thật, sửa đơn đã lưu, và chạy thật.</span>
+        <button id="btnStart" class="btn primary" type="button">Bắt đầu khai</button>
+        <div id="readyCard" class="ready-inline hidden">
+          <span class="good">● Sẵn sàng</span>
+          <span>TRN <b id="readyTrn"></b></span>
+          <span class="sub" title="Phiên tự đóng khi không dùng quá 30 phút">còn <b id="readyExpire"></b></span>
+          <code id="readySid" hidden></code>
+          <button id="btnCopySid" class="btn ghost mini" type="button">Chép session_id</button>
+          <button id="btnClose" class="btn ghost mini" type="button">Đóng phiên</button>
+        </div>
+      </div>
+      <div id="captchaCard" class="bar-panel hidden">
+      <b>Gõ mã captcha ImmD</b>
+      <div class="captcha-row">
+        <img id="captchaImg" alt="Ảnh captcha ImmD" width="200" height="50">
+        <button id="btnReload" class="btn ghost" type="button" title="Lấy ảnh khác">↻ Đổi ảnh</button>
+      </div>
+      <form id="captchaForm" class="captcha-form" autocomplete="off">
+        <label for="captchaCode">Mã trong ảnh</label>
+        <input id="captchaCode" maxlength="8" spellcheck="false" autocapitalize="characters" required>
+        <button id="btnSubmit" class="btn primary" type="submit">Xác nhận</button>
+        <button id="btnCancel" class="btn ghost" type="button">Huỷ phiên</button>
+      </form>
+      <div id="captchaErr" class="err hidden" role="alert"></div>
+    </div>
+
+      <details id="sessionsBox" class="bar-sessions">
+        <summary class="sub">Phiên đang mở</summary>
+        <div id="sessions" class="sub">Chưa có phiên nào.</div>
+      </details>
+    </div>
+
+    <nav class="tabs" role="tablist" aria-label="Các bước">
+      <button class="tab" type="button" role="tab" data-tab="moi">① Hồ sơ mới</button>
+      <button class="tab" type="button" role="tab" data-tab="chay">② Xem trước &amp; chạy</button>
+      <button class="tab" type="button" role="tab" data-tab="da-luu">③ Hồ sơ đã lưu <span id="tabSoon" class="tab-badge hidden"></span></button>
+    </nav>
+
+    <div class="tab-panel" role="tabpanel" data-panel="moi">
     <div class="card" id="newCard">
       <h2>Hồ sơ mới: thả thư mục + hỏi khách</h2>
       <p class="sub">Bỏ mọi file của <b>1 khách</b> vào <b>1 thư mục</b> (không thư mục con). Trang chỉ đọc tên và cỡ file để kiểm tra trước;
@@ -87,7 +129,7 @@
         <h3>Body /run-hk</h3>
         <ul id="hkCaseMissing" class="issue-list"></ul>
         <ul id="hkCaseNotes" class="issue-list"></ul>
-        <p class="sub">Body đã được đưa xuống ô "Xem trước hồ sơ" bên dưới và tự bấm Xem trước (dry run, không gửi ImmD).</p>
+        <p class="sub">Body đã được đưa sang tab <b>② Xem trước &amp; chạy</b> và tự bấm Xem trước (dry run, không gửi ImmD).</p>
         <a id="hkCaseDownload" class="btn ghost" download>Tải body JSON</a>
         <p class="sub">Curl dry run (lưu body thành file trên server rồi gọi; cùng body dùng để sinh lịch trình, form ImmD):</p>
         <pre id="hkCaseCurl" class="code"></pre>
@@ -98,39 +140,9 @@
       </div>
     </div>
 
-    <div class="card">
-      <h2>Mở phiên khai ImmD</h2>
-      <p class="sub">Server lấy phiên trên trang ImmD và hiện ảnh captcha. Bạn gõ mã, server mở hồ sơ khai (đơn ID 1003A).
-        Phiên tự giữ khi đang dùng; bỏ không 30 phút thì tự đóng.</p>
-      <button id="btnStart" class="btn primary" type="button">Bắt đầu khai</button>
     </div>
 
-    <div id="captchaCard" class="card hidden">
-      <h2>Gõ mã captcha</h2>
-      <div class="captcha-row">
-        <img id="captchaImg" alt="Ảnh captcha ImmD" width="200" height="50">
-        <button id="btnReload" class="btn ghost" type="button" title="Lấy ảnh khác">↻ Đổi ảnh</button>
-      </div>
-      <form id="captchaForm" class="captcha-form" autocomplete="off">
-        <label for="captchaCode">Mã trong ảnh</label>
-        <input id="captchaCode" maxlength="8" spellcheck="false" autocapitalize="characters" required>
-        <button id="btnSubmit" class="btn primary" type="submit">Xác nhận</button>
-        <button id="btnCancel" class="btn ghost" type="button">Huỷ phiên</button>
-      </form>
-      <div id="captchaErr" class="err hidden" role="alert"></div>
-    </div>
-
-    <div id="readyCard" class="card hidden">
-      <h2 class="good">✓ Đã mở phiên khai</h2>
-      <dl class="kv">
-        <dt>Số hồ sơ tạm (TRN)</dt><dd id="readyTrn"></dd>
-        <dt>Phiên tự đóng sau</dt><dd id="readyExpire"></dd>
-        <dt>session_id (cho curl /run-hk)</dt><dd><code id="readySid"></code> <button id="btnCopySid" class="btn ghost" type="button">Chép</button></dd>
-      </dl>
-      <p class="sub">Chạy hồ sơ: gọi <code>POST /run-hk</code> với <code>"session_id"</code> ở trên và <code>"dry_run": false</code> (docs/hk_spec.md mục 9.5).</p>
-      <button id="btnClose" class="btn ghost" type="button">Đóng phiên</button>
-    </div>
-
+    <div class="tab-panel hidden" role="tabpanel" data-panel="chay">
     <div class="card">
       <h2>Xem trước hồ sơ (không gửi ImmD)</h2>
       <p class="sub">Chọn file body của <code>/run-hk</code> (vd. <code>resources/hongkong/mock_case/run_hk_local_dry.json</code>) hoặc dán JSON.
@@ -139,6 +151,10 @@
         <input id="pvFile" type="file" accept=".json,application/json">
         <textarea id="pvText" rows="4" spellcheck="false" placeholder='{"local_folder": "resources/hongkong/...", "case": {...}}'></textarea>
         <label class="check"><input id="pvUseSession" type="checkbox" checked> Dùng phiên đang mở (điền TRN thật vào form xem trước)</label>
+        <label class="check">Sửa đơn đã lưu trên ImmD, ref_no:
+          <input id="pvEditRef" class="ref-input" inputmode="numeric" placeholder="để trống = tạo đơn mới" spellcheck="false"></label>
+        <p class="sub">Có ref_no: không tạo đơn mới, server mở lại đơn đó (ref_no + ngày sinh khách) và lưu đè, giữ số đơn và file đã tải.
+          Kèm phiên đang mở thì Xem trước hiện các ô sẽ đổi so với đơn đang lưu.</p>
         <button id="btnPreview" class="btn primary" type="button">Xem trước</button>
       </div>
       <div id="pvErr" class="err hidden" role="alert"></div>
@@ -152,6 +168,7 @@
         <h3>File sẽ tải lên ImmD</h3>
         <div id="pvUploads"></div>
       </div>
+      <div id="pvEdit" class="card hidden"></div>
       <div id="pvSections"></div>
       <div class="card">
         <h2>Lệnh chạy thật</h2>
@@ -162,6 +179,9 @@
       </div>
     </div>
 
+    </div>
+
+    <div class="tab-panel hidden" role="tabpanel" data-panel="da-luu">
     <div class="card">
       <h2>Hồ sơ đã lưu trên ImmD</h2>
       <p class="sub">Mỗi khách một dòng: n8n đọc được hộ chiếu là có dòng (tên, số hộ chiếu, <b>ngày sinh</b>, "Chưa lưu ImmD"),
@@ -177,9 +197,6 @@
       <div id="apps" class="sub">Đang tải…</div>
     </div>
 
-    <div class="card">
-      <h2>Phiên đang mở</h2>
-      <div id="sessions" class="sub">Chưa có phiên nào.</div>
     </div>
   </section>
 </main>

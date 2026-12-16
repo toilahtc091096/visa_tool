@@ -25,34 +25,53 @@ function show(id, on) { $(id).classList.toggle('hidden', !on); }
 function busy(btn, on) { btn.disabled = on; if (on) btn.dataset.label = btn.textContent; btn.textContent = on ? 'Đang xử lý…' : (btn.dataset.label || btn.textContent); }
 function remember(id) { current = id; try { id ? sessionStorage.setItem(SESSION_KEY, id) : sessionStorage.removeItem(SESSION_KEY); } catch (e) {} }
 function captchaError(text) { $('captchaErr').textContent = text || ''; show('captchaErr', !!text); }
-function fmtSeconds(s) { const m = Math.floor(s / 60); return m > 0 ? `${m} phút ${s % 60} giây` : `${s} giây`; }
+
+// ---- tabs: ① Hồ sơ mới  ② Xem trước & chạy  ③ Hồ sơ đã lưu (hash #moi / #chay / #da-luu) ----
+const TABS = ['moi', 'chay', 'da-luu'];
+function showTab(name, updateHash = true) {
+  if (!TABS.includes(name)) name = 'moi';
+  document.querySelectorAll('[data-panel]').forEach((p) => p.classList.toggle('hidden', p.dataset.panel !== name));
+  document.querySelectorAll('[data-tab]').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.tab === name)));
+  if (updateHash && location.hash !== '#' + name) history.replaceState(null, '', '#' + name);
+}
+window.hkShowTab = showTab;
+document.querySelectorAll('[data-tab]').forEach((t) => t.addEventListener('click', () => showTab(t.dataset.tab)));
+window.addEventListener('hashchange', () => showTab(location.hash.slice(1), false));
+
+// session bar: "Bắt đầu khai" only when there is nothing open in this tab
+function barState(state) {          // '' | 'captcha' | 'ready'
+  show('btnStart', !state); show('barIdle', !state);
+  show('captchaCard', state === 'captcha'); show('readyCard', state === 'ready');
+}
 
 function showCaptcha(d) {
   remember(d.session_id);
   $('captchaImg').src = d.captcha_image;
   $('captchaCode').value = '';
-  show('readyCard', false); show('captchaCard', true);
+  barState('captcha');
   $('captchaCode').focus();
 }
 
 function showReady(d) {
   remember(d.session_id);
-  show('captchaCard', false); show('readyCard', true);
+  barState('ready');
   $('readyTrn').textContent = d.trn || '—';
   $('readySid').textContent = d.session_id || '';
+  $('btnCopySid').title = d.session_id || '';
   let left = d.expires_in ?? 0;
   clearInterval(expireTimer);
-  const paint = () => { $('readyExpire').textContent = left > 0 ? fmtSeconds(left) + ' không dùng' : 'đã hết hạn'; };
+  const paint = () => { $('readyExpire').textContent = left > 0 ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : 'đã hết hạn'; };
   paint();
   expireTimer = setInterval(() => { left = Math.max(0, left - 1); paint(); }, 1000);
 }
 
-function clearCards() { remember(''); clearInterval(expireTimer); show('captchaCard', false); show('readyCard', false); captchaError(''); }
+function clearCards() { remember(''); clearInterval(expireTimer); barState(''); captchaError(''); }
 
 async function loadSessions() {
   const d = await api('/web/hk/sessions');
   $('who').textContent = d.user ? `Đăng nhập: ${d.user}` : '';
   const rows = d.sessions || [];
+  $('sessionsBox').querySelector('summary').textContent = `Phiên đang mở (${rows.length})`;
   $('sessions').innerHTML = rows.length ? `<table><thead><tr><th>Mở lúc</th><th>Người</th><th>Trạng thái</th><th>TRN</th><th></th></tr></thead><tbody>${
     rows.map((s) => `<tr><td>${new Date(s.created_at * 1000).toLocaleTimeString('vi-VN')}</td><td>${esc(s.username)}</td>`
       + `<td>${s.state === 'ready' ? '<span class="good">Sẵn sàng khai</span>' : s.state === 'running' ? 'Đang chạy hồ sơ' : 'Chờ captcha'}</td><td>${esc(s.trn || '—')}</td>`
@@ -116,6 +135,27 @@ async function readBody() {
 
 function kb(n) { return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.round(n / 1024) + ' KB'; }
 
+function renderEdit(d) {
+  const e = d.edit;
+  show('pvEdit', !!e);
+  if (!e) return;
+  if (!e.checked) {
+    $('pvEdit').innerHTML = `<h2>Sửa đơn ${esc(e.ref_no)}</h2><p class="sub">Chưa so với đơn đang lưu: mở phiên (captcha) và tick "Dùng phiên đang mở" rồi Xem trước lại.</p>`;
+    return;
+  }
+  const f = e.files || {};
+  const list = (xs) => (xs && xs.length ? xs.map(esc).join(', ') : '—');
+  const ch = e.changes || [];
+  $('pvEdit').innerHTML = `<h2>Sửa đơn ${esc(e.ref_no)} <span class="pill">đã lưu ${esc(e.save_count ?? '?')} lần · hạn ${esc(e.save_expired_on || '?')}</span></h2>
+    <p class="sub">Chạy thật sẽ lưu đè đơn này (không tạo đơn mới). ${ch.length ? `${ch.length} ô thay đổi:` : '<span class="good">Không ô nào khác đơn đang lưu.</span>'}</p>
+    ${ch.length ? `<table class="form-table diff"><thead><tr><th>Ô</th><th>Đang lưu trên ImmD</th><th>Sau khi sửa</th></tr></thead><tbody>${
+      ch.map((c) => `<tr><td class="lbl">${esc(c.label)}<small>${esc(c.section)}</small></td><td class="old">${esc(c.before)}</td><td class="new">${esc(c.after)}</td></tr>`).join('')
+    }</tbody></table>` : ''}
+    <h3>File</h3>
+    <dl class="kv"><dt>Giữ (đã có trên ImmD)</dt><dd>${list(f.keep)}</dd><dt>Tải lên mới</dt><dd>${list(f.upload)}</dd>
+      <dt>Xoá khỏi đơn</dt><dd>${list(f.delete)}</dd></dl>`;
+}
+
 function renderPreview(d, body) {
   const nWarn = (d.warnings || []).length;
   const empty = (d.preview || []).reduce((n, s) => n + s.rows.filter((r) => r.warn).length, 0);
@@ -138,6 +178,7 @@ function renderPreview(d, body) {
       <td class="lbl">${esc(r.label)}${r.immd ? `<small>${esc(r.immd)}</small>` : ''}</td>
       <td class="val">${esc(r.value)}</td><td class="key">${esc(r.key)}</td></tr>`).join('')}</tbody></table></div>`).join('');
 
+  renderEdit(d);
   const real = { ...body, session_id: current || '<session_id trên trang này>', dry_run: false };
   $('pvCurl').textContent = '# body chạy thật: lưu đoạn JSON dưới thành run_hk_real.json trên server rồi gọi\n'
     + 'curl -sS -X POST "http://127.0.0.1:10000/run-hk" -H "X-Api-Key: $VISA_API_KEY" \\\n'
@@ -152,6 +193,8 @@ $('btnPreview').addEventListener('click', async () => {
   try {
     const body = await readBody();
     pvBody = { ...body };
+    const editRef = $('pvEditRef').value.trim();
+    if (editRef) pvBody.edit = { ...(pvBody.edit || {}), ref_no: editRef }; else delete pvBody.edit;
     if ($('pvUseSession').checked && current) pvBody.session_id = current; else delete pvBody.session_id;
     const res = await fetch('/web/hk/preview', { method: 'POST', headers: { 'X-Api-Key': key, 'Content-Type': 'application/json' }, body: JSON.stringify(pvBody) });
     const data = await res.json().catch(() => ({}));
@@ -168,7 +211,12 @@ $('btnPreview').addEventListener('click', async () => {
   finally { busy(btn, false); }
 });
 
-$('pvFile').addEventListener('change', () => { if ($('pvFile').files[0]) $('pvText').value = ''; });
+$('pvFile').addEventListener('change', async () => {
+  const file = $('pvFile').files[0];
+  if (!file) return;
+  $('pvText').value = '';
+  try { const b = JSON.parse(await file.text()); $('pvEditRef').value = b.edit?.ref_no || ''; } catch (e) {}
+});
 
 $('pvItin').addEventListener('click', async (ev) => {
   const b = ev.target.closest('[data-pdf]');
@@ -223,6 +271,7 @@ function renderApps() {
         <td>${esc(r.created_by)}<small>${fmtTime(r.created_at)}${r.house ? ' · ' + esc(r.house) : ''}</small></td>
         <td>${statusCell(r)}</td>
         <td class="acts">${mine && r.status !== 'error' ? `<button class="btn ghost mini" type="button" data-ref="${r.id}">Sửa mã</button>` : ''}${
+          mine && r.status === 'saved' ? `<button class="btn ghost mini" type="button" data-edit="${r.id}" title="Sửa và lưu đè đơn này trên ImmD (không tạo đơn mới)">Sửa đơn</button>` : ''}${
           mine && r.status === 'saved' ? `<button class="btn ghost mini" type="button" data-status="submitted" data-id="${r.id}">Đã nộp</button>` : ''}${
           mine && r.status === 'submitted' ? `<button class="btn ghost mini" type="button" data-status="saved" data-id="${r.id}">Chưa nộp</button>` : ''}</td>
       </tr>`;
@@ -235,6 +284,9 @@ async function loadApps() {
     const d = await api(`/web/hk/applications?q=${encodeURIComponent($('appQ').value.trim())}`);
     apps = { rows: d.applications || [], user: d.user, isAdmin: !!d.is_admin, soon: d.soon_days ?? 3 };
     renderApps();
+    const soon = apps.rows.filter((r) => r.status === 'saved' && r.days_left !== null && r.days_left <= apps.soon).length;
+    $('tabSoon').textContent = soon ? `${soon} sắp hết hạn` : '';
+    show('tabSoon', soon > 0);
   } catch (e) { $('appErr').textContent = e.message; show('appErr', true); }
 }
 
@@ -254,6 +306,16 @@ $('apps').addEventListener('click', async (ev) => {
       const row = apps.rows.find((r) => String(r.id) === ref.dataset.ref);
       const val = window.prompt(`Mã ref_no mới của ${row.full_name} (sau lần Save and Exit cuối trên ImmD).\nHạn lưu tính lại từ hôm nay + 14 ngày.`, row.ref_no || '');
       if (val !== null && val.trim() && val.trim() !== row.ref_no) { await updateApp(row.id, { ref_no: val.trim() }); message('Đã cập nhật ref_no'); }
+    }
+    const edit = ev.target.closest('[data-edit]');
+    if (edit) {
+      const d = await api(`/web/hk/applications/${edit.dataset.edit}/edit-body`);
+      $('pvText').value = JSON.stringify(d.body, null, 2);
+      $('pvFile').value = '';
+      $('pvEditRef').value = d.body.edit.ref_no;
+      showTab('chay');
+      $('pvText').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      message('Đã nạp body cũ vào ô Xem trước: sửa phần case cần đổi, mở phiên (captcha) rồi bấm Xem trước để thấy các ô thay đổi.');
     }
     if (st) {
       if (st.dataset.status === 'submitted' && !window.confirm('Đánh dấu hồ sơ này đã Submit trên ImmD?')) return;
@@ -278,6 +340,7 @@ $('sessions').addEventListener('click', (ev) => {
   try {
     const rows = await loadSessions();
     show('app', true);
+    showTab(location.hash.slice(1), false);
     loadApps();
     let saved = '';
     try { saved = sessionStorage.getItem(SESSION_KEY) || ''; } catch (e) {}

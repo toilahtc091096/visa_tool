@@ -129,3 +129,28 @@ table.hk-files tr.src-skip td { color: var(--muted); }
 .hk-form .row select, .hk-form .row input { flex: 1 1 180px; }
 .send-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
 table.hk-files td:nth-child(2), table.hk-files td:nth-child(4) { white-space: nowrap; }
+
+/* edit a saved application */
+.ref-input { width: 200px; height: 30px; padding: 0 8px; border: 1px solid var(--axis); border-radius: 6px; background: var(--surface);
+             color: var(--text); font: 14px ui-monospace, Consolas, monospace; }
+.diff td.old { color: var(--muted); text-decoration: line-through; white-space: pre-line; }
+.diff td.new { font-weight: 600; white-space: pre-line; }
+
+/* layout: session bar on top (sticky) + 3 tabs */
+.session-bar { position: sticky; top: 0; z-index: 5; background: var(--surface); border: 1px solid var(--ring); border-radius: 12px;
+               padding: 10px 14px; margin-bottom: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.06); }
+.bar-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-height: 38px; }
+.bar-title { font-weight: 700; margin-right: 4px; cursor: help; }
+.ready-inline { display: flex; align-items: center; gap: 4px 12px; flex-wrap: wrap; font-size: 14px; flex: 1; }
+.ready-inline code { font-size: 12px; }
+.bar-panel { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--grid); }
+.bar-panel > b { display: block; margin-bottom: 8px; font-size: 14px; }
+.bar-sessions { margin-top: 6px; }
+.bar-sessions summary { cursor: pointer; }
+.bar-sessions[open] #sessions { margin-top: 6px; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--axis); margin-bottom: 14px; overflow-x: auto; }
+.tab { border: 1px solid transparent; border-bottom: none; background: none; color: var(--text-2); font: inherit; font-weight: 600;
+       padding: 9px 14px; border-radius: 8px 8px 0 0; cursor: pointer; white-space: nowrap; margin-bottom: -1px; }
+.tab:hover { color: var(--text); }
+.tab[aria-selected="true"] { color: var(--accent); background: var(--surface); border-color: var(--axis); border-bottom: 1px solid var(--surface); }
+.tab-badge { margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: var(--bad); color: #fff; font-size: 11px; font-weight: 600; }

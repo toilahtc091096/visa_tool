@@ -192,6 +192,8 @@
       $('hkCaseCurl').textContent = d.curl || '';
       $('pvFile').value = '';
       $('pvText').value = text;
+      $('pvEditRef').value = '';
+      window.hkShowTab?.('chay');
       if (!d.missing.length) $('btnPreview').click();
     } catch (e) {
       show2('hkCase', true);
