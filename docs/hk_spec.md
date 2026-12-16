@@ -622,6 +622,9 @@ Tạo bằng `database/schema.sql` khi server khởi động (`CREATE TABLE IF N
 Dưới là 3 tab (link `#moi`, `#chay`, `#da-luu`, giữ phiên + dữ liệu khi chuyển): **① Hồ sơ mới** (thả thư mục, hỏi khách,
 kết quả phân loại + đọc) · **② Xem trước & chạy** (body / ref_no sửa đơn, bảng form ImmD, thay đổi, lệnh chạy thật) ·
 **③ Hồ sơ đã lưu** (danh sách, nhãn đỏ "n sắp hết hạn" trên tab). "Dựng body" ở ① và "Sửa đơn" ở ③ tự chuyển sang ②.
+Kết quả Xem trước ở ② cũng chia tab con: **Tổng quan** (cảnh báo, lịch trình + PDF, file → mục ImmD) · **Thay đổi** (chỉ khi sửa đơn;
+mặc định mở tab này) · **1. Người xin … 6. File** (mỗi mục form ImmD một tab, nhãn đỏ = số ô bắt buộc trống) · **Chạy thật** (curl).
+Xem trước lại thì giữ tab đang mở.
 **Đã có (15/12):** mở phiên (captcha → TRN, `session_id` + nút Chép) và **Xem trước hồ sơ**: chọn file body `/run-hk`
 (hoặc dán JSON), tick "Dùng phiên đang mở" → `POST /web/hk/preview` → hiện:
 cảnh báo + số ô trống bắt buộc; lịch trình theo ngày + nút mở PDF; bảng file → mục ImmD; 6 bảng theo thứ tự form ImmD
@@ -709,3 +712,4 @@ tiến độ, kết quả `refNo` + hạn, và danh sách hồ sơ HK.
 | 2026-12-15 | Gộp vé + phòng + lịch trình: bỏ trang trắng (không chữ, < 0,1% điểm ảnh tối khi vẽ nhỏ; `hk/run.py` `is_blank_page`), cả file đều trắng thì giữ nguyên. Thử 3 file thật (vé, phòng `he_thong`, lịch trình 5 ngày Word) = 3 trang 625KB. Test HK 83/83 |
 | 2026-12-16 | HK-C4 code xong: sửa đơn đã lưu, lưu đè cùng `ref_no` (`edit.ref_no`; searchSavedAppInfo + retrieveApp + drawFormA + signingFormA + saveCase với `newReference=false`, giữ `trn` / `ern` / file cũ, chỉ tải file mới, file gộp vé + phòng luôn tải lại, xoá file thừa sau khi lưu). Dry run + phiên = bảng ô thay đổi. `/web/hk`: nút Sửa đơn + ô ref_no. HAR mới chỉ có Retrieve; phần lưu lại theo JS trang ImmD. Test HK 92/92. Chờ thử thật |
 | 2026-12-16 | `/web/hk` chia bố cục: thanh phiên ImmD dính trên cùng (captcha trong thanh) + 3 tab ① Hồ sơ mới ② Xem trước & chạy ③ Hồ sơ đã lưu (hash `#moi` / `#chay` / `#da-luu`, nhãn "sắp hết hạn"). Giữ nguyên id, không đổi API. Chụp thử Edge headless 3 tab |
+| 2026-12-16 | Kết quả Xem trước chia tab con: Tổng quan · Thay đổi (sửa đơn) · 1–6 mục form ImmD (nhãn đỏ số ô trống) · Chạy thật. Chụp thử Edge headless |

@@ -161,16 +161,17 @@
     </div>
 
     <div id="pvResult" class="hidden">
-      <div class="card">
+      <nav id="pvTabs" class="tabs sub-tabs" role="tablist" aria-label="Các phần của bản xem trước"></nav>
+      <div class="card pv-panel" data-pv="tong-quan">
         <h2 id="pvHead"></h2>
         <ul id="pvWarnings" class="warn-list"></ul>
         <div id="pvItin"></div>
         <h3>File sẽ tải lên ImmD</h3>
         <div id="pvUploads"></div>
       </div>
-      <div id="pvEdit" class="card hidden"></div>
+      <div id="pvEdit" class="card pv-panel hidden" data-pv="sua"></div>
       <div id="pvSections"></div>
-      <div class="card">
+      <div class="card pv-panel hidden" data-pv="chay">
         <h2>Lệnh chạy thật</h2>
         <p class="sub">Soát xong, chạy trên server bằng lệnh dưới (body như file vừa xem, thêm <code>session_id</code> và <code>"dry_run": false</code>).
           Mỗi phiên chạy thật được 1 lần; kết quả là <code>ref_no</code> và dòng mới trong <code>hk_applications</code>.</p>

@@ -154,3 +154,10 @@ table.hk-files td:nth-child(2), table.hk-files td:nth-child(4) { white-space: no
 .tab:hover { color: var(--text); }
 .tab[aria-selected="true"] { color: var(--accent); background: var(--surface); border-color: var(--axis); border-bottom: 1px solid var(--surface); }
 .tab-badge { margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: var(--bad); color: #fff; font-size: 11px; font-weight: 600; }
+
+/* sub-tabs of the preview result */
+.sub-tabs { margin-top: 4px; border-bottom-color: var(--grid); flex-wrap: wrap; overflow: visible; gap: 0; }
+.sub-tabs .tab { font-size: 13px; padding: 7px 7px; }
+.sub-tabs .tab-badge { margin-left: 3px; padding: 0 6px; }
+.tab-badge.neutral { background: var(--axis); color: var(--text); }
+#pvResult { scroll-margin-top: 90px; }

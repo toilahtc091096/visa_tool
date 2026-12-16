@@ -135,10 +135,41 @@ async function readBody() {
 
 function kb(n) { return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.round(n / 1024) + ' KB'; }
 
+// sub-tabs of the preview result: Tổng quan · Thay đổi · 1…6 (form ImmD) · Lệnh chạy thật
+let pvTab = '';
+const PV_SHORT = ['1. Người xin', '2. Đi lại', '3. Chuyến đi', '4. Du lịch', '5. Cam đoan', '6. File'];   // hk/preview.py order
+function showPv(id) {
+  pvTab = id;
+  document.querySelectorAll('#pvResult .pv-panel').forEach((p) => p.classList.toggle('hidden', p.dataset.pv !== id));
+  document.querySelectorAll('#pvTabs [data-pv-tab]').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.pvTab === id)));
+}
+
+function renderPvTabs(d) {
+  const nWarn = (d.warnings || []).length;
+  const tabs = [{ id: 'tong-quan', label: 'Tổng quan', badge: nWarn, bad: nWarn > 0 }];
+  if (d.edit) {
+    const n = d.edit.checked ? (d.edit.changes || []).length : '?';
+    tabs.push({ id: 'sua', label: 'Thay đổi', badge: n, bad: false });
+  }
+  (d.preview || []).forEach((s, i) => {
+    const empty = s.rows.filter((r) => r.warn).length;
+    tabs.push({ id: `s${i + 1}`, label: PV_SHORT[i] || s.title.replace(/\s*\(.*\)\s*$/, ''), badge: empty, bad: empty > 0, title: s.title });
+  });
+  tabs.push({ id: 'chay', label: 'Chạy thật', badge: 0, title: 'Lệnh curl chạy thật' });
+  $('pvTabs').innerHTML = tabs.map((t) => `<button class="tab" type="button" role="tab" data-pv-tab="${t.id}" title="${esc(t.title || t.label)}">${esc(t.label)}${
+    t.badge ? ` <span class="tab-badge${t.bad ? '' : ' neutral'}" title="${t.bad ? 'cảnh báo / ô trống' : 'số ô thay đổi'}">${esc(t.badge)}</span>` : ''}</button>`).join('');
+  const ids = tabs.map((t) => t.id);
+  showPv(ids.includes(pvTab) ? pvTab : (d.edit?.checked ? 'sua' : 'tong-quan'));
+}
+
+$('pvTabs').addEventListener('click', (ev) => {
+  const t = ev.target.closest('[data-pv-tab]');
+  if (t) showPv(t.dataset.pvTab);
+});
+
 function renderEdit(d) {
   const e = d.edit;
-  show('pvEdit', !!e);
-  if (!e) return;
+  if (!e) { $('pvEdit').innerHTML = ''; return; }
   if (!e.checked) {
     $('pvEdit').innerHTML = `<h2>Sửa đơn ${esc(e.ref_no)}</h2><p class="sub">Chưa so với đơn đang lưu: mở phiên (captcha) và tick "Dùng phiên đang mở" rồi Xem trước lại.</p>`;
     return;
@@ -173,7 +204,7 @@ function renderPreview(d, body) {
     (d.uploads || []).map((u, i) => `<tr><td>${i + 1}</td><td>${esc(u.name)}</td><td>${esc(u.kind)}</td><td>${esc(u.file_type)}</td><td>${kb(u.bytes)}</td></tr>`).join('')
   }</tbody></table>`;
 
-  $('pvSections').innerHTML = (d.preview || []).map((s) => `<div class="card"><h2>${esc(s.title)}</h2>
+  $('pvSections').innerHTML = (d.preview || []).map((s, i) => `<div class="card pv-panel hidden" data-pv="s${i + 1}"><h2>${esc(s.title)}</h2>
     <table class="form-table"><tbody>${s.rows.map((r) => `<tr class="${r.warn ? 'warn' : ''}">
       <td class="lbl">${esc(r.label)}${r.immd ? `<small>${esc(r.immd)}</small>` : ''}</td>
       <td class="val">${esc(r.value)}</td><td class="key">${esc(r.key)}</td></tr>`).join('')}</tbody></table></div>`).join('');
@@ -184,6 +215,7 @@ function renderPreview(d, body) {
     + 'curl -sS -X POST "http://127.0.0.1:10000/run-hk" -H "X-Api-Key: $VISA_API_KEY" \\\n'
     + '     -H "Content-Type: application/json" --data @run_hk_real.json\n\n'
     + JSON.stringify(real, null, 2);
+  renderPvTabs(d);
   show('pvResult', true);
 }
 
