@@ -225,7 +225,7 @@ def build(job: dict[str, Any], today: date | None = None) -> dict[str, Any]:
             case_files.append({"name": travel.CASE_FILE[kind], "kind": kind})
             system_files.append(kind)
     if system_files:
-        notes.append(f"Vé + phòng lấy từ hệ thống ({travel.SOURCE['label']}): chỉ để thử, KHÔNG Submit đơn này")
+        notes.append("System ticket + hotel selected from " + str(len(travel.SOURCES)) + " hotel sources; test only, do not submit")
 
     job_part = _job(files, form)
     if leave and not job_part["occupation"]:          # no CMCV read: position / employer of the leave request

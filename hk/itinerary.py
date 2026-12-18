@@ -5,8 +5,8 @@
 - render_pdf(case)-> PDF bytes from hk/templates/itinerary.docx (made from init_5N4D.docx by
                      scripts/hk_make_itinerary_template.py), uploaded to ImmD as OTHER "lich_trinh.pdf"
 
-Day 1 = arrival + hotel, last day = check-out + flight back, the days between take the
-activity days below in order (then again from the start for long trips).
+Day 1 = arrival + hotel, last day = check-out + flight back. Each activity day groups nearby areas,
+and Day 1's evening is chosen for the selected hotel neighborhood.
 """
 from __future__ import annotations
 
@@ -26,46 +26,40 @@ HOME_BY_AIRPORT = {"HAN": "HANOI", "SGN": "HO CHI MINH CITY", "DAD": "DA NANG", 
 
 # (heading, short name for the summary, lines)
 ACTIVITY_DAYS = [
-    ("CITY TOUR", "Repulse Bay, Victoria Harbour, Avenue of Stars", [
-        ("Morning", "Visit Repulse Bay."),
-        ("Noon", "Lunch at a local restaurant."),
-        ("Sightseeing", "Victoria Harbour, Tsim Sha Tsui Clock Tower, Hong Kong Museum of Art, Avenue of Stars."),
-        ("Evening", "Dinner and shopping at Ladies' Market."),
+    ("KOWLOON", "Wong Tai Sin, Chi Lin, Mong Kok, Temple Street", [
+        ("Morning", "Visit Wong Tai Sin Temple and Chi Lin Nunnery."),
+        ("Noon", "Have lunch and visit Nan Lian Garden."),
+        ("Afternoon", "Continue south to Mong Kok for shopping."),
+        ("Evening", "Have dinner at Temple Street Night Market."),
     ]),
     ("LANTAU ISLAND", "Ngong Ping 360, Big Buddha", [
         ("Morning", "Ride the Ngong Ping 360 cable car to Lantau Island and visit the Tian Tan Buddha."),
         ("Noon", "Vegetarian lunch at Po Lin Monastery."),
-        ("Afternoon", "Visit Tai O fishing village, then shopping at Citygate Outlets."),
-        ("Evening", "Seafood dinner, return to the hotel and rest."),
+        ("Afternoon", "Visit Tai O fishing village if time permits, then return to Tung Chung."),
+        ("Evening", "Have dinner near Tung Chung or return to the hotel and rest."),
     ]),
     ("DISNEYLAND", "Disneyland", [
         ("08:30", "Breakfast at the hotel, then take the MTR to Hong Kong Disneyland."),
         ("Daytime", "Enjoy the rides, parades and shows of the theme park."),
         ("Evening", "Watch the night show at the castle, return to the hotel and rest."),
     ]),
-    ("THE PEAK - CENTRAL", "The Peak, Central", [
+    ("CENTRAL - THE PEAK", "Central, The Peak", [
         ("Morning", "Take the Peak Tram to Victoria Peak and the Sky Terrace."),
         ("Noon", "Lunch in Central."),
-        ("Afternoon", "Walk the Central - Mid-Levels Escalator, Man Mo Temple and Hollywood Road."),
-        ("Evening", "Watch the Symphony of Lights from the Tsim Sha Tsui waterfront."),
+        ("Afternoon", "Visit Man Mo Temple and walk along Hollywood Road and the Central - Mid-Levels Escalator."),
+        ("Evening", "Return to Kowloon for dinner, or watch the Symphony of Lights from the Tsim Sha Tsui waterfront."),
     ]),
-    ("OCEAN PARK", "Ocean Park", [
-        ("Morning", "Visit Ocean Park in Aberdeen."),
-        ("Noon", "Lunch inside the park."),
-        ("Afternoon", "Continue the rides and the aquarium."),
-        ("Evening", "Dinner at a restaurant, return to the hotel and rest."),
+    ("SOUTHERN HONG KONG", "Ocean Park, Repulse Bay", [
+        ("Morning", "Visit Ocean Park on Hong Kong Island's south side."),
+        ("Noon", "Have lunch inside the park."),
+        ("Afternoon", "Continue the park visit; if time permits, take a bus or taxi to Repulse Bay."),
+        ("Evening", "Have dinner in the south side or return to the hotel and rest."),
     ]),
     ("STANLEY - ABERDEEN", "Stanley, Aberdeen", [
         ("Morning", "Visit Stanley Market and Stanley waterfront."),
         ("Noon", "Lunch at Stanley Plaza."),
         ("Afternoon", "Sampan ride in Aberdeen Harbour."),
         ("Evening", "Dinner in Causeway Bay and shopping."),
-    ]),
-    ("KOWLOON", "Wong Tai Sin, Temple Street", [
-        ("Morning", "Visit Wong Tai Sin Temple and Chi Lin Nunnery."),
-        ("Noon", "Lunch at Nan Lian Garden."),
-        ("Afternoon", "Shopping in Mong Kok."),
-        ("Evening", "Street food at Temple Street Night Market."),
     ]),
     ("SAI KUNG", "Sai Kung", [
         ("Morning", "Visit Sai Kung town and the waterfront."),
@@ -74,6 +68,22 @@ ACTIVITY_DAYS = [
         ("Evening", "Return to the hotel and rest."),
     ]),
 ]
+
+
+def _arrival_evening(hotel: str, address: str) -> str:
+    """Suggest dinner and a short walk close to the selected Kowloon hotel."""
+    location = f"{hotel} {address}".upper()
+    if "THE KOWLOON HOTEL" in location or "NATHAN ROAD" in location:
+        return "Have dinner in Tsim Sha Tsui and take a short walk along the Victoria Harbour waterfront."
+    if "HARBOUR PLAZA 8 DEGREES" in location or "KOWLOON CITY ROAD" in location:
+        return "Have dinner around Kowloon City and explore the nearby local food streets."
+    if "HARBOUR PLAZA METROPOLIS" in location or "METROPOLIS DRIVE" in location:
+        return "Have dinner near Hung Hom Station and take a short walk along the waterfront."
+    if "KERRY HOTEL" in location or "HUNG LUEN ROAD" in location:
+        return "Have dinner around Hung Hom Bay and rest after checking in."
+    if "HARBOUR GRAND KOWLOON" in location or "TAK FUNG STREET" in location:
+        return "Have dinner in Whampoa Garden and take a short walk along the Hung Hom waterfront."
+    return "Have dinner near the hotel and rest after checking in."
 
 
 def _flight(text: str) -> dict:
@@ -136,7 +146,7 @@ def plan(case: HkCase) -> dict:
         days.append({"title": f"DAY 1: {home} - HONG KONG", "items": [
             ("Morning", f"Fly to Hong Kong{arr_no}{arr_time}."),
             ("Afternoon", f"Check in at {hotel}, {hotel_addr}, and rest."),
-            ("Evening", "Try Hong Kong street food in Tsim Sha Tsui."),
+            ("Evening", _arrival_evening(t.accommodation, t.accommodation_address)),
         ]})
         for i in range(t.days - 2):
             head, short, items = ACTIVITY_DAYS[i % len(ACTIVITY_DAYS)]
@@ -158,7 +168,7 @@ def plan(case: HkCase) -> dict:
         "return_flight": _flight_line(dep, home, False, f"{end:%d/%m/%Y}"),
         "days": days,
         "start": f"{start:%d/%m/%Y}", "end": f"{end:%d/%m/%Y}",
-        "arr_no": arr["no"], "dep_no": dep["no"], "hotel": hotel, "shorts": shorts,
+        "arr_no": arr["no"], "dep_no": dep["no"], "hotel": hotel, "hotel_address": hotel_addr, "shorts": shorts,
     }
 
 

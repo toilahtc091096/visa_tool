@@ -10,21 +10,44 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 from pathlib import Path
+from secrets import choice
 
 from hk.models import parse_date
 
 ROOT = Path(__file__).resolve().parent.parent
 FILES_DIR = ROOT / "resources" / "hongkong" / "he_thong"
 
-# What the system gives for one trip. Flights are the same every day; the dates are the trip's.
-SOURCE = {
-    "label": "file gốc tạm (resources/hongkong/he_thong)",
-    "files": {"ve": "ve.pdf", "dat_phong": "dat_phong.pdf"},          # in FILES_DIR
-    "arr": {"no": "VN592", "from": "HAN", "dep_time": "10:25", "arr_time": "13:30"},
-    "dep": {"no": "VN593", "to": "HAN", "dep_time": "14:30", "arr_time": "15:35"},
-    "hotel": "HARBOUR GRAND KOWLOON",
-    "hotel_address": "20 TAK FUNG STREET, WHAMPOA GARDEN, HUNG HOM, KOWLOON",
-}
+# What the system gives for one trip. Hotel names/addresses are resolved through ImmD addresslookup.
+_FILES = {"ve": "ve.pdf", "dat_phong": "dat_phong.pdf"}  # in FILES_DIR
+_FLIGHTS = [
+    {
+        "arr": {"no": "VN592", "from": "HAN", "dep_time": "10:25", "arr_time": "13:30"},
+        "dep": {"no": "VN593", "to": "HAN", "dep_time": "14:30", "arr_time": "15:35"},
+    },
+    {
+        "arr": {"no": "VN594", "from": "HAN", "dep_time": "12:45", "arr_time": "15:50"},
+        "dep": {"no": "VN595", "to": "HAN", "dep_time": "16:50", "arr_time": "17:55"},
+    },
+    {
+        "arr": {"no": "VN596", "from": "HAN", "dep_time": "08:15", "arr_time": "11:20"},
+        "dep": {"no": "VN597", "to": "HAN", "dep_time": "18:10", "arr_time": "19:15"},
+    },
+]
+FLIGHT = choice(_FLIGHTS)
+SOURCES = [
+    {"label": "file goc tam (resources/hongkong/he_thong)", "files": _FILES, **FLIGHT,
+     "hotel": "HARBOUR GRAND KOWLOON", "hotel_address": "20 TAK FUNG STREET, WHAMPOA GARDEN, HUNG HOM, KOWLOON"},
+    {"label": "khach san tra cuu Hong Kong", "files": _FILES, **FLIGHT,
+     "hotel": "HARBOUR PLAZA METROPOLIS", "hotel_address": "7 METROPOLIS DRIVE, HUNG HOM, KOWLOON"},
+    {"label": "khach san tra cuu Hong Kong", "files": _FILES, **FLIGHT,
+     "hotel": "HARBOUR PLAZA 8 DEGREES", "hotel_address": "199 KOWLOON CITY ROAD, TOKWAWAN, KOWLOON"},
+    {"label": "khach san tra cuu Hong Kong", "files": _FILES, **FLIGHT,
+     "hotel": "KERRY HOTEL HONG KONG", "hotel_address": "38 HUNG LUEN ROAD, HUNG HOM BAY, KOWLOON"},
+    {"label": "khach san tra cuu Hong Kong", "files": _FILES, **FLIGHT,
+     "hotel": "THE KOWLOON HOTEL", "hotel_address": "19-21 NATHAN ROAD, TSIM SHA TSUI, KOWLOON"},
+]
+SOURCE = choice(SOURCES)
+
 # Name of the system's files inside the case folder (r2 prefix of the job): never clashes with a customer file.
 CASE_FILE = {"ve": "ve_he_thong.pdf", "dat_phong": "dat_phong_he_thong.pdf"}
 
