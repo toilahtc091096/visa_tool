@@ -113,6 +113,26 @@ def hk_preview(request: Request, payload: dict[str, Any] = Body(...)):
                                                             "step": exc.step})
 
 
+@router.post("/web/hk/run")
+def hk_run_real(request: Request, payload: dict[str, Any] = Body(...)):
+    """Tab "Chạy thật" of /web/hk: the same body as the curl to /run-hk, run with the user's own key
+    (like /web/run for China), always a real run, on a session of this user."""
+    user = _user(request)
+    if not str(payload.get("session_id") or "").strip():
+        raise HTTPException(status_code=400, detail={"ok": False, "error": "Chưa có session_id: mở phiên ImmD (Bắt đầu khai + captcha) rồi chạy"})
+    req = _request({**payload, "dry_run": False})
+    _call(hk_session.store.get, req.session_id, user["username"], _is_admin(user))
+    log_event({"event": "web_hk_run", "user": user["username"], "session": req.session_id,
+               "passport": req.case.applicant.passport_no, "edit": bool(req.edit)})
+    try:
+        return {"ok": True, **hk_run.run(req, hk_session.store)}
+    except hk_run.RunHkError as exc:
+        raise HTTPException(status_code=exc.status, detail={"ok": False, "error": exc.message, "errors": exc.errors,
+                                                            "step": exc.step})
+    except hk_session.HkSessionError as exc:
+        raise HTTPException(status_code=exc.status, detail={"ok": False, "error": exc.message})
+
+
 @router.get("/web/hk/itinerary/{passport_no}")
 def hk_itinerary_pdf(request: Request, passport_no: str):
     """The itinerary PDF made by the last /run-hk of this passport (resources/hongkong/output/)."""

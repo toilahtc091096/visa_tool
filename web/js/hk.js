@@ -155,7 +155,7 @@ function renderPvTabs(d) {
     const empty = s.rows.filter((r) => r.warn).length;
     tabs.push({ id: `s${i + 1}`, label: PV_SHORT[i] || s.title.replace(/\s*\(.*\)\s*$/, ''), badge: empty, bad: empty > 0, title: s.title });
   });
-  tabs.push({ id: 'chay', label: 'Chạy thật', badge: 0, title: 'Lệnh curl chạy thật' });
+  tabs.push({ id: 'chay', label: 'Chạy thật', badge: 0, title: 'Chạy thật: lưu đơn trên ImmD' });
   $('pvTabs').innerHTML = tabs.map((t) => `<button class="tab" type="button" role="tab" data-pv-tab="${t.id}" title="${esc(t.title || t.label)}">${esc(t.label)}${
     t.badge ? ` <span class="tab-badge${t.bad ? '' : ' neutral'}" title="${t.bad ? 'cảnh báo / ô trống' : 'số ô thay đổi'}">${esc(t.badge)}</span>` : ''}</button>`).join('');
   const ids = tabs.map((t) => t.id);
@@ -215,6 +215,7 @@ function renderPreview(d, body) {
     + 'curl -sS -X POST "http://127.0.0.1:10000/run-hk" -H "X-Api-Key: $VISA_API_KEY" \\\n'
     + '     -H "Content-Type: application/json" --data @run_hk_real.json\n\n'
     + JSON.stringify(real, null, 2);
+  fillRunBody();
   renderPvTabs(d);
   show('pvResult', true);
 }
@@ -258,6 +259,78 @@ $('pvItin').addEventListener('click', async (ev) => {
     if (!res.ok) throw new Error(((await res.json().catch(() => ({}))).detail || {}).error || `Lỗi ${res.status}`);
     window.open(URL.createObjectURL(await res.blob()), '_blank');
   } catch (e) { message(esc(e.message)); }
+});
+
+// ---- run for real from the page (POST /web/hk/run, the user's own key, like /web/run for China) ----
+function realBody() {
+  const b = { ...(pvBody || {}), dry_run: false };
+  if (current) b.session_id = current; else delete b.session_id;
+  return b;
+}
+function fillRunBody() { $('runBody').value = JSON.stringify(realBody(), null, 2); show('runResult', false); }
+
+// JSON, or a curl to /run-hk with the body inline (-d / --data / --data-raw '...')
+function parseRunInput(text) {
+  text = text.trim();
+  if (!text) throw new Error('Chưa có body để chạy');
+  if (/^curl\b/.test(text)) {
+    if (!/\/run-hk\b/.test(text)) throw new Error('Curl không gọi /run-hk');
+    if (/--data(-binary|-raw)?\s+@|-d\s+@/.test(text)) throw new Error('Curl đọc body từ file (@...): dán nội dung JSON thay cho lệnh');
+    const m = text.match(/(?:-d|--data(?:-raw|-binary)?)\s+'([\s\S]*)'/);
+    if (!m) throw new Error("Không thấy phần -d '{...}' trong curl");
+    text = m[1].replace(/'\\''/g, "'");
+  }
+  let body;
+  try { body = JSON.parse(text); } catch (e) { throw new Error('JSON không đọc được: ' + e.message); }
+  if (!body || typeof body !== 'object' || !body.case) throw new Error('Body thiếu "case"');
+  if (!body.session_id || String(body.session_id).startsWith('<')) {
+    if (!current) throw new Error('Chưa mở phiên ImmD: bấm Bắt đầu khai + gõ captcha rồi chạy');
+    body.session_id = current;
+  }
+  return { ...body, dry_run: false };
+}
+
+function renderRunResult(ok, d) {
+  const box = $('runResult');
+  box.className = ok ? 'ok' : 'err';
+  if (ok) {
+    const w = (d.warnings || []).map((x) => `<li>${esc(x)}</li>`).join('');
+    box.innerHTML = `<b class="good">✓ Đã lưu trên ImmD</b> · ref_no <code>${esc(d.ref_no)}</code>${copyBtn(d.ref_no, 'ref_no')}`
+      + (d.save_expired_on ? ` · hạn lưu ${esc(d.save_expired_on)}` : '')
+      + (d.ern ? ` · ERN ${esc(d.ern)}` : '') + (d.email ? ` · email ${esc(d.email)}` : '')
+      + (w ? `<ul class="warn-list">${w}</ul>` : '')
+      + '<p class="sub">Phiên đã đóng. Mở đơn trên ImmD (nút ↗ Mở trang ImmD) bằng ref_no + ngày sinh để soát rồi Submit.</p>';
+  } else {
+    box.innerHTML = `<b class="bad">✗ ${esc(d.error || 'Lỗi')}</b>${d.step ? ` <span class="pill">bước ${esc(d.step)}</span>` : ''}`
+      + (d.errors?.length ? `<ul>${d.errors.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '');
+  }
+  show('runResult', true);
+}
+
+$('btnRunReset').addEventListener('click', fillRunBody);
+$('runResult').addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-copy]');
+  if (b) navigator.clipboard?.writeText(b.dataset.copy).then(() => message(`Đã chép ${esc(b.dataset.what)}`)).catch(() => {});
+});
+$('btnRunReal').addEventListener('click', async () => {
+  const btn = $('btnRunReal');
+  let body;
+  try { body = parseRunInput($('runBody').value); } catch (e) { renderRunResult(false, { error: e.message }); return; }
+  const who = body.case?.applicant ? `${body.case.applicant.surname || ''} ${body.case.applicant.given_names || ''}`.trim() : '';
+  const what = body.edit?.ref_no ? `lưu đè đơn ${body.edit.ref_no}` : 'tạo và lưu đơn mới';
+  if (!window.confirm(`Chạy thật: ${what} trên ImmD${who ? ` cho ${who}` : ''}?\nTải file lên ImmD, dùng hết phiên đang mở.`)) return;
+  busy(btn, true); show('runResult', false);
+  try {
+    const res = await fetch('/web/hk/run', { method: 'POST', headers: { 'X-Api-Key': key, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const data = await res.json().catch(() => ({}));
+    const d = data.detail || data;
+    renderRunResult(res.ok && d.ok !== false, res.ok ? d : { ...d, error: d.error || `Lỗi ${res.status}` });
+    if (res.ok) loadApps().catch(() => {});
+  } catch (e) { renderRunResult(false, { error: e.message }); }
+  finally {
+    busy(btn, false);
+    try { const rows = await loadSessions(); if (current && !rows.some((s) => s.session_id === current)) clearCards(); } catch (e) {}
+  }
 });
 
 $('btnCopyCurl').addEventListener('click', () => { navigator.clipboard?.writeText($('pvCurl').textContent).then(() => message('Đã chép lệnh chạy thật')).catch(() => {}); });

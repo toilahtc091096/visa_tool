@@ -164,3 +164,10 @@ table.hk-files td:nth-child(2), table.hk-files td:nth-child(4) { white-space: no
 .apps td.acts { white-space: normal; }
 .apps td.acts .btn { display: block; width: 100%; text-align: left; margin: 0 0 2px; }
 a.btn { display: inline-flex; align-items: center; text-decoration: none; }
+.bar-immd { margin-left: auto; }
+.run-body { width: 100%; box-sizing: border-box; font-family: ui-monospace, Consolas, monospace; font-size: 12px; resize: vertical; }
+.run-actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+#runResult { margin: 8px 0; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--grid); }
+#runResult.ok { border-color: var(--ring); }
+.run-curl { margin-top: 10px; }
+.run-curl summary { cursor: pointer; margin-bottom: 6px; }

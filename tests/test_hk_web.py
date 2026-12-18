@@ -57,6 +57,7 @@ class HkWebTest(unittest.TestCase):
         self.addCleanup(out.cleanup)
         for x in (mock.patch.object(hk_run.itinerary, "render_pdf", return_value=_one_page_pdf()),
                   mock.patch.object(hk_run.hk_application, "finish_run"),
+                  mock.patch.object(hk_run.address, "find_hotel", return_value=None),
                   mock.patch.object(hk_run, "OUTPUT_ROOT", Path(out.name))):
             x.start()
             self.addCleanup(x.stop)
@@ -70,6 +71,30 @@ class HkWebTest(unittest.TestCase):
         self.assertEqual(self.client.get("/web/hk/itinerary/X1", headers={"X-Api-Key": "user-key"}).status_code, 404)
         sid = self.post("/web/hk/session/start", key="long-key").json()["session_id"]
         self.assertEqual(self.post("/web/hk/preview", {**body, "session_id": sid}).status_code, 404)   # not his session
+
+    def test_run_from_page_is_real_with_users_own_session(self):
+        import json
+        from hk import run as hk_run
+        tmp = Path(self.server.__file__).resolve().parent / "resources" / "hongkong" / "mock_case" / "run_hk_local_dry.json"
+        body = json.loads(tmp.read_text(encoding="utf-8"))
+        with mock.patch.object(hk_run, "run", return_value={"dry_run": False, "ref_no": "100000001"}) as run, \
+                mock.patch.object(self.routes, "log_event"):
+            self.assertEqual(self.post("/web/hk/run", body, key="shared").status_code, 401)
+            r = self.post("/web/hk/run", {**body, "dry_run": True})
+            self.assertEqual(r.status_code, 400)                                  # no session
+            self.assertIn("session_id", r.json()["detail"]["error"])
+            other = self.post("/web/hk/session/start", key="long-key").json()["session_id"]
+            self.assertEqual(self.post("/web/hk/run", {**body, "session_id": other}).status_code, 404)
+            run.assert_not_called()
+            mine = self.post("/web/hk/session/start").json()["session_id"]
+            r = self.post("/web/hk/run", {**body, "session_id": mine, "dry_run": True})
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertEqual(r.json()["ref_no"], "100000001")
+            req = run.call_args.args[0]
+            self.assertEqual((req.dry_run, req.session_id), (False, mine))
+            run.side_effect = hk_run.RunHkError("ImmD lỗi ở bước upload: x", 502, step="upload")
+            r = self.post("/web/hk/run", {**body, "session_id": mine})
+            self.assertEqual((r.status_code, r.json()["detail"]["step"]), (502, "upload"))
 
     def test_immd_link_redirects_to_ticket_gate_uncached(self):
         r = self.client.get("/web/hk/immd", follow_redirects=False)
