@@ -1,0 +1,284 @@
+{
+ "structuredAddressDetails": [
+  {
+   "geoAddress": "3786518209T20050430",
+   "refCSUid": "3786518209T20050430",
+   "engPremisesAddress": {
+    "engBlock": {
+     "blockDescriptor": "",
+     "blockNo": ""
+    },
+    "buildingName": "HARBOUR GRAND KOWLOON",
+    "engEstate": {
+     "estateName": "",
+     "engPhase": {
+      "phaseName": "",
+      "phaseNo": ""
+     }
+    },
+    "engStreet": {
+     "streetName": "TAK FUNG STREET",
+     "buildingNoFrom": "20",
+     "buildingNoTo": ""
+    },
+    "engVillage": {
+     "villageName": "",
+     "buildingNoFrom": "",
+     "buildingNoTo": ""
+    },
+    "engDistrict": {
+     "districtCode": "KLC",
+     "district": "KOWLOON CITY DISTRICT"
+    },
+    "engRegion": {
+     "regionCode": "KLN",
+     "region": "KOWLOON"
+    },
+    "fullAddress": "HARBOUR GRAND KOWLOON, 20 TAK FUNG STREET, KOWLOON CITY DISTRICT, KOWLOON"
+   },
+   "chiPremisesAddress": {
+    "chiBlock": {
+     "blockDescriptor": "",
+     "blockNo": ""
+    },
+    "buildingName": "九龍海逸君綽酒店",
+    "chiEstate": {
+     "estateName": "",
+     "chiPhase": {
+      "phaseName": "",
+      "phaseNo": ""
+     }
+    },
+    "chiStreet": {
+     "streetName": "德豐街",
+     "buildingNoFrom": "20",
+     "buildingNoTo": ""
+    },
+    "chiVillage": {
+     "villageName": "",
+     "buildingNoFrom": "",
+     "buildingNoTo": ""
+    },
+    "chiDistrict": {
+     "districtCode": "KLC",
+     "district": "九龍城區"
+    },
+    "chiRegion": {
+     "regionCode": "KLN",
+     "region": "九龍"
+    },
+    "fullAddress": "九龍 九龍城區 德豐街 20號 九龍海逸君綽酒店"
+   }
+  },
+  {
+   "geoAddress": "3538319749P20060311",
+   "refCSUid": "3538319749P20060311",
+   "engPremisesAddress": {
+    "engBlock": {
+     "blockDescriptor": "",
+     "blockNo": ""
+    },
+    "buildingName": "TAK FUNG BUILDING",
+    "engEstate": {
+     "estateName": "",
+     "engPhase": {
+      "phaseName": "",
+      "phaseNo": ""
+     }
+    },
+    "engStreet": {
+     "streetName": "RECLAMATION STREET",
+     "buildingNoFrom": "374",
+     "buildingNoTo": ""
+    },
+    "engVillage": {
+     "villageName": "",
+     "buildingNoFrom": "",
+     "buildingNoTo": ""
+    },
+    "engDistrict": {
+     "districtCode": "YTM",
+     "district": "YAU TSIM MONG DISTRICT"
+    },
+    "engRegion": {
+     "regionCode": "KLN",
+     "region": "KOWLOON"
+    },
+    "fullAddress": "TAK FUNG BUILDING, 374 RECLAMATION STREET, YAU TSIM MONG DISTRICT, KOWLOON"
+   },
+   "chiPremisesAddress": {
+    "chiBlock": {
+     "blockDescriptor": "",
+     "blockNo": ""
+    },
+    "buildingName": "德豐大廈",
+    "chiEstate": {
+     "estateName": "",
+     "chiPhase": {
+      "phaseName": "",
+      "phaseNo": ""
+     }
+    },
+    "chiStreet": {
+     "streetName": "新填地街",
+     "buildingNoFrom": "374",
+     "buildingNoTo": ""
+    },
+    "chiVillage": {
+     "villageName": "",
+     "buildingNoFrom": "",
+     "buildingNoTo": ""
+    },
+    "chiDistrict": {
+     "districtCode": "YTM",
+     "district": "油尖旺區"
+    },
+    "chiRegion": {
+     "regionCode": "KLN",
+     "region": "九龍"
+    },
+    "fullAddress": "九龍 油尖旺區 新填地街 374號 德豐大廈"
+   }
+  },
+  {
+   "geoAddress": "3538319749T20050430",
+   "refCSUid": "3538319749T20050430",
+   "engPremisesAddress": {
+    "engBlock": {
+     "blockDescriptor": "",
+     "blockNo": ""
+    },
+    "buildingName": "TAK FUNG BUILDING",
+    "engEstate": {
+     "estateName": "",
+     "engPhase": {
+      "phaseName": "",
+      "phaseNo": ""
+     }
+    },
+    "engStreet": {
+     "streetName": "RECLAMATION STREET",
+     "buildingNoFrom": "374",
+     "buildingNoTo": "388"
+    },
+    "engVillage": {
+     "villageName": "",
+     "buildingNoFrom": "",
+     "buildingNoTo": ""
+    },
+    "engDistrict": {
+     "districtCode": "YTM",
+     "district": "YAU TSIM MONG DISTRICT"
+    },
+    "engRegion": {
+     "regionCode": "KLN",
+     "region": "KOWLOON"
+    },
+    "fullAddress": "TAK FUNG BUILDING, 374-388 RECLAMATION STREET, YAU TSIM MONG DISTRICT, KOWLOON"
+   },
+   "chiPremisesAddress": {
+    "chiBlock": {
+     "blockDescriptor": "",
+     "blockNo": ""
+    },
+    "buildingName": "德豐大廈",
+    "chiEstate": {
+     "estateName": "",
+     "chiPhase": {
+      "phaseName": "",
+      "phaseNo": ""
+     }
+    },
+    "chiStreet": {
+     "streetName": "新填地街",
+     "buildingNoFrom": "374",
+     "buildingNoTo": "388"
+    },
+    "chiVillage": {
+     "villageName": "",
+     "buildingNoFrom": "",
+     "buildingNoTo": ""
+    },
+    "chiDistrict": {
+     "districtCode": "YTM",
+     "district": "油尖旺區"
+    },
+    "chiRegion": {
+     "regionCode": "KLN",
+     "region": "九龍"
+    },
+    "fullAddress": "九龍 油尖旺區 新填地街 374-388號 德豐大廈"
+   }
+  },
+  {
+   "geoAddress": "3538319749P20060311",
+   "refCSUid": "3538319749P20060311",
+   "engPremisesAddress": {
+    "engBlock": {
+     "blockDescriptor": "",
+     "blockNo": ""
+    },
+    "buildingName": "TAK FUNG BUILDING",
+    "engEstate": {
+     "estateName": "",
+     "engPhase": {
+      "phaseName": "",
+      "phaseNo": ""
+     }
+    },
+    "engStreet": {
+     "streetName": "RECLAMATION STREET",
+     "buildingNoFrom": "376",
+     "buildingNoTo": ""
+    },
+    "engVillage": {
+     "villageName": "",
+     "buildingNoFrom": "",
+     "buildingNoTo": ""
+    },
+    "engDistrict": {
+     "districtCode": "YTM",
+     "district": "YAU TSIM MONG DISTRICT"
+    },
+    "engRegion": {
+     "regionCode": "KLN",
+     "region": "KOWLOON"
+    },
+    "fullAddress": "TAK FUNG BUILDING, 376 RECLAMATION STREET, YAU TSIM MONG DISTRICT, KOWLOON"
+   },
+   "chiPremisesAddress": {
+    "chiBlock": {
+     "blockDescriptor": "",
+     "blockNo": ""
+    },
+    "buildingName": "德豐大廈",
+    "chiEstate": {
+     "estateName": "",
+     "chiPhase": {
+      "phaseName": "",
+      "phaseNo": ""
+     }
+    },
+    "chiStreet": {
+     "streetName": "新填地街",
+     "buildingNoFrom": "376",
+     "buildingNoTo": ""
+    },
+    "chiVillage": {
+     "villageName": "",
+     "buildingNoFrom": "",
+     "buildingNoTo": ""
+    },
+    "chiDistrict": {
+     "districtCode": "YTM",
+     "district": "油尖旺區"
+    },
+    "chiRegion": {
+     "regionCode": "KLN",
+     "region": "九龍"
+    },
+    "fullAddress": "九龍 油尖旺區 新填地街 376號 德豐大廈"
+   }
+  }
+ ]
+}

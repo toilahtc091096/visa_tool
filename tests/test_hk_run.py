@@ -128,6 +128,7 @@ def patch_side_effects(test):
     for x in (mock.patch.object(run.itinerary, "render_pdf", return_value=_one_page_pdf()),
               mock.patch.object(run.travel, "render", side_effect=lambda kind, case, output_dir=None: _one_page_pdf(kind.upper())),
               mock.patch.object(run.hk_application, "finish_run", db),
+              mock.patch.object(run.address, "find_hotel", return_value=None),     # no network in tests
               mock.patch.object(run, "OUTPUT_ROOT", Path(tmp.name))):
         x.start()
         test.addCleanup(x.stop)

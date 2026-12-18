@@ -9,7 +9,7 @@ import copy
 import os
 from datetime import date, timedelta
 
-from hk import immd_codes
+from hk import address, immd_codes
 from hk.models import HkCase, parse_date
 
 DEFAULT_HKD_VND = 3370
@@ -149,8 +149,11 @@ def build_draw_body(case: HkCase, trn: str, alt_trn: str, supp_docs: list[dict],
     f["travelPurpose"] = "V"
     f["proposedNoVisit"] = t.journeys
     f["accommodation"] = t.accommodation
-    f["accommodationAddress"]["addrLine1"] = t.accommodation_address
-    f["accommodationAddress"]["addrDisplay"] = t.accommodation_address
+    if t.accommodation_adi:          # "Within Hong Kong": the address chosen in the address service
+        f["accommodationAddress"] = address.standard_address(copy.deepcopy(t.accommodation_adi))
+    else:                             # "Other Address": free text
+        f["accommodationAddress"]["addrLine1"] = t.accommodation_address
+        f["accommodationAddress"]["addrDisplay"] = t.accommodation_address
     f["flightInfoArr"] = t.flight_arr
     f["flightInfoDep"] = t.flight_dep
 

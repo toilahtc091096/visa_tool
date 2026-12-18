@@ -35,6 +35,8 @@ def _date(f: dict, d: str, m: str, y: str) -> str:
 
 
 def _addr(a: dict) -> str:
+    if a.get("addrFmt") == "S":
+        return f"{a.get('addrDisplay') or ''} (Within Hong Kong)" if a.get("addrDisplay") else ""
     return "\n".join(x for x in (a.get("addrLine1"), a.get("addrLine2"), a.get("addrLine3")) if x)
 
 

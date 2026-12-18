@@ -1,6 +1,7 @@
 """POST /run-hk: case JSON + files -> ImmD saved application (refNo). docs/hk_spec.md sections 6.2 and 9.
 
-dry_run (default): fetch the files, check them, build the form body and return it. Nothing is sent to ImmD.
+dry_run (default): fetch the files, check them, build the form body and return it. Nothing is sent to ImmD
+(only the hotel address is looked up in the public address service, hk/address.py).
 Real run: needs a session that passed the captcha on /web/hk; uploads the files, drawFormA,
 signingFormA, saveCase, then closes the session (releases the ticket) and saves a row in
 hk_applications (status saved with the refNo, or error with the failed step).
@@ -25,7 +26,7 @@ from pathlib import Path
 
 from database.crud import hk_application
 from database.house import current_house
-from hk import images, itinerary, preview, travel
+from hk import address, images, itinerary, preview, travel
 from hk.form_builder import FormError, build_draw_body, full_name, warnings_for
 from hk.immd_client import ImmdError
 from hk.models import DEPOSIT_KINDS, INCOME_KINDS, LEAVE_KINDS, VISIT_KINDS, CaseFile, HkCase, RunHkRequest
@@ -257,6 +258,22 @@ def add_travel(case: HkCase, blobs: dict[str, bytes]) -> HkCase:
     return case.model_copy(update={"files": files})
 
 
+def add_hotel_address(case: HkCase) -> tuple[HkCase, str | None]:
+    """Hotel address as ImmD's "Within Hong Kong" standard address (hk/address.py). Not found or the address
+    service down -> (case unchanged, warning): the form sends it as "Other Address", which ImmD also takes."""
+    t = case.trip
+    if t.accommodation_adi:
+        return case, None
+    try:
+        adi = address.find_hotel(t.accommodation, t.accommodation_address)
+    except address.AddressLookupError as exc:
+        return case, f"Không tra được địa chỉ chuẩn của khách sạn ({exc}): gửi dạng Other Address"
+    if not adi:
+        return case, (f"Không thấy {t.accommodation} / {t.accommodation_address} trong danh sách địa chỉ chuẩn "
+                      "của ImmD: gửi dạng Other Address")
+    return case.model_copy(update={"trip": t.model_copy(update={"accommodation_adi": adi})}), None
+
+
 def add_itinerary(case: HkCase, blobs: dict[str, bytes]) -> tuple[HkCase, dict]:
     """Make the itinerary PDF unless the case has one. Returns (case with the file added, info)."""
     p = itinerary.plan(case)
@@ -329,6 +346,9 @@ def run(req: RunHkRequest, store: HkSessionStore) -> dict:
     warnings = warnings_for(case)
     blobs = fetch_files(req)
     case = add_travel(case, blobs)
+    case, addr_warning = add_hotel_address(case)
+    if addr_warning:
+        warnings = [*warnings, addr_warning]
     case, itin = add_itinerary(case, blobs)
     uploads = plan_uploads(case, blobs)
     signature = signature_b64(case, blobs)

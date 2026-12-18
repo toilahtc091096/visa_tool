@@ -141,6 +141,8 @@ class Trip(BaseModel):
     tour: bool = False
     accommodation: str
     accommodation_address: str
+    # Standard address of the hotel (hk/address.py), set by /run-hk; None -> sent as "Other Address"
+    accommodation_adi: dict | None = None
     flight_arr: str = ""
     flight_dep: str = ""
     itinerary: str = ""
