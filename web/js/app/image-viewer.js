@@ -53,13 +53,28 @@ function openImgView(url, title, side, save) {
 }
 // The viewer is fixed over one side of the page: make the page leave that much room, so the
 // form / JSON beside it stays readable (compare with the passport, nothing covered).
+// Curl tab with the case-image column beside the form: the viewer instead lies over the
+// history column and the right 2/3 of the image column (its first third stays clickable);
+// the form keeps its place and size.
 function ivMakeRoom() {
   const v = $("imgView"),
     b = document.body;
   b.classList.remove("iv-room-right", "iv-room-left");
+  v.style.left = v.style.width = "";
   if (v.classList.contains("hidden") || window.innerWidth <= 900) return;
-  const r = v.getBoundingClientRect();
   const left = v.classList.contains("left");
+  const imgs = $("curlImages");
+  if (!left && !v.classList.contains("half") && window.innerWidth > 1300 &&
+      document.querySelector("main.wide.curl") && imgs && !imgs.classList.contains("hidden")) {
+    const c = imgs.getBoundingClientRect();
+    if (c.width) {
+      const x = Math.min(Math.round(c.left + c.width / 3), window.innerWidth - 12 - 460); // at least 460px wide (history closed)
+      v.style.left = `${x}px`;
+      v.style.width = "auto";
+      return;
+    }
+  }
+  const r = v.getBoundingClientRect();
   b.style.setProperty("--iv-room", `${Math.round(left ? r.right : window.innerWidth - r.left) + 12}px`);
   b.classList.add(left ? "iv-room-left" : "iv-room-right");
 }

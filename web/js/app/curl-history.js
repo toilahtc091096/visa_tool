@@ -297,6 +297,7 @@ function setCurlSide(which, open) {
   btn.setAttribute("aria-expanded", open);
   btn.classList.toggle("on", open);
   if (open && !left) $("histQ").focus({ preventScroll: true });
+  ivMakeRoom(); // the image column moved: the viewer follows it
 }
 $("leftToggle").onclick = () => setCurlSide("left", !$("curlLayout").classList.contains("left-open"));
 $("histToggle").onclick = () => setCurlSide("right", !$("curlLayout").classList.contains("right-open"));
