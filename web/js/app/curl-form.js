@@ -1,4 +1,4 @@
-// ---------- curl JSON as a form (the default view of "Thông tin gửi lên /run") ----------
+// ---------- curl JSON as a form ("Dạng form" of "Thông tin gửi lên /run"; JSON gốc is the default) ----------
 // Staff read labelled boxes grouped by topic instead of raw JSON. Every field /run understands is
 // shown, even when the curl does not carry it (father's birth date, nationality…), so it can be
 // filled in. Under each box: what the field is used for, and what the server does when it is empty
@@ -315,7 +315,7 @@ for (const g of CF_GROUPS)
 
 let cfRows = new Map(); // key -> {row, input, msg, spec}
 let cfBodyErr = "";
-let cfView = localStorage.getItem("curlView") === "json" ? "json" : "form";
+let cfView = "json"; // every page load starts on the raw JSON; "Dạng form" is opened by hand
 
 function cfReadBody() {
   try {
@@ -572,7 +572,6 @@ function cfWrite(key, value) {
 
 function setCurlView(view) {
   cfView = view;
-  localStorage.setItem("curlView", view);
   const form = view === "form";
   $("curlForm").classList.toggle("hidden", !form);
   $("cfSummary").classList.toggle("hidden", !form);
