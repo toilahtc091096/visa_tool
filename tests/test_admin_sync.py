@@ -200,6 +200,14 @@ class NotFoundRecordsTest(unittest.TestCase):
             r = self.client.post("/web/admin/sync/HAI/not-found/delete", json={"ids": [99]})
         self.assertEqual(r.status_code, 400)
 
+    def test_delete_refused_when_not_in_another_house(self):
+        # the DB deletes nothing when the passport has no record in another house
+        with self._status(), \
+             mock.patch.object(self.server.admin_report, "delete_records_by_ids", return_value=[]):
+            r = self.client.post("/web/admin/sync/HAI/not-found/delete", json={"ids": [11]})
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("nhà khác", r.json()["detail"]["error"])
+
 
 class WebPortalSyncTest(unittest.TestCase):
     def test_status_never_raises(self):

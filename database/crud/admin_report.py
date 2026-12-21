@@ -413,7 +413,8 @@ def list_records_by_ids(ids: list[int], house: str) -> list[dict[str, Any]]:
         SELECT vr.id, vr.created_at, vr.house, vr.staff_code, vr.full_name, vr.passport_number,
                vr.visa_type, vr.status, vr.application_code, vr.first_applyid,
                COALESCE((SELECT string_agg(DISTINCT o.house, ',') FROM visa_registrations o
-                         WHERE o.passport_number = vr.passport_number AND o.house <> vr.house), '')
+                         WHERE o.passport_number = vr.passport_number AND o.house <> vr.house
+                           AND COALESCE(vr.passport_number, '') <> ''), '')
                    AS other_houses
         FROM visa_registrations vr
         WHERE vr.id = ANY(%s) AND vr.house = %s
@@ -426,8 +427,16 @@ def list_records_by_ids(ids: list[int], house: str) -> list[dict[str, Any]]:
 
 
 def delete_records_by_ids(ids: list[int], house: str) -> list[dict[str, Any]]:
-    """Delete these records (only those still tagged with `house`); returns the deleted rows, whole."""
+    """Delete these records (only those still tagged with `house`, and only when the same passport
+    already has a record in another house: the copy that is kept); returns the deleted rows, whole."""
     if not ids:
         return []
-    sql = "DELETE FROM visa_registrations WHERE id = ANY(%s) AND house = %s RETURNING *"
+    sql = """
+        DELETE FROM visa_registrations vr
+        WHERE vr.id = ANY(%s) AND vr.house = %s
+          AND COALESCE(vr.passport_number, '') <> ''
+          AND EXISTS (SELECT 1 FROM visa_registrations o
+                      WHERE o.passport_number = vr.passport_number AND o.house <> vr.house)
+        RETURNING vr.*
+    """
     return _fetch_all(sql, [list(ids), str(house).upper()])

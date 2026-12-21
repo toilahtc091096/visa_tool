@@ -902,6 +902,8 @@ async def web_admin_sync_not_found_delete(house: str, request: Request, payload:
     if not ids:
         raise HTTPException(status_code=400, detail={"ok": False, "error": "Các hồ sơ này không nằm trong danh sách bỏ qua của lần đồng bộ cuối"})
     deleted = await asyncio.to_thread(admin_report.delete_records_by_ids, ids, house)
+    if not deleted:
+        raise HTTPException(status_code=400, detail={"ok": False, "error": "Chỉ xoá được hồ sơ đã có ở nhà khác (cột \"Có ở nhà khác\" có giá trị)"})
     backup = ""
     if deleted:
         _DELETED_DIR.mkdir(exist_ok=True)
