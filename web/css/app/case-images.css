@@ -256,3 +256,18 @@ body:is(.iv-room-right, .iv-room-left) .curl-imgs figcaption {
   font-size: 13px;
   flex-wrap: wrap;
 }
+/* curl tab: a narrower viewer, so the form beside it keeps at least half the screen
+   (50vw minus the thumbnails column, card padding and gaps) */
+body:has(main.wide.curl) .imgview:not(.half) {
+  width: max(380px, calc(50vw - 330px));
+}
+body:has(main.wide.curl) .imgview.left:not(.half) {
+  width: max(380px, calc(50vw - 330px));
+}
+body:is(.iv-room-right, .iv-room-left) .curl-check {
+  grid-template-columns: minmax(0, 1fr) 160px;
+}
+body:is(.iv-room-right, .iv-room-left) .curl-imgs .img-box,
+body:is(.iv-room-right, .iv-room-left) .curl-imgs #img-passport .img-box {
+  height: 120px;
+}
