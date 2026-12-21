@@ -150,22 +150,21 @@ async function nfOpen(house) {
   nfIds = [];
   try {
     const d = await api(`/web/admin/sync/${encodeURIComponent(house)}/not-found`);
-    nfIds = d.items.map((r) => r.id);
+    // only records that also exist in another house are listed (those are the ones that can go)
+    const items = d.items.filter((r) => String(r.other_houses || "").trim());
+    const hiddenN = d.items.length - items.length;
+    nfIds = items.map((r) => r.id);
     $("nfHint").textContent =
       `Lần đồng bộ ${d.finished_at}: tài khoản nhà ${house} không thấy các hồ sơ này trên web visa ` +
-      `(lý do "api need new token"), thường là hồ sơ ghi sai nhà. Cột "Có ở nhà khác": cùng số hộ chiếu đã có bản ghi ở nhà đó. ` +
-      `Chỉ hồ sơ đã có ở nhà khác mới xoá được: tích chọn rồi bấm Xoá.`;
+      `(lý do "api need new token"), thường là hồ sơ ghi sai nhà. Chỉ hiện hồ sơ cùng số hộ chiếu đã có bản ghi ở nhà khác` +
+      (hiddenN ? ` (${hiddenN} hồ sơ không có ở nhà khác: không hiện)` : "") +
+      `. Tích chọn hồ sơ cần xoá rồi bấm Xoá.`;
     $("nfTable").innerHTML =
       '<tr><th>#</th><th data-nosort class="nf-col"><input type="checkbox" id="nfAll" title="Chọn / bỏ chọn tất cả" aria-label="Chọn tất cả" /></th>' +
       "<th>Họ tên</th><th>Hộ chiếu</th><th>Visa</th><th>Trạng thái</th><th>Nhân viên</th><th data-desc>Tạo lúc</th><th>Có ở nhà khác</th></tr>" +
-      d.items
+      items
         .map(
-          (r, i) => `<tr><td>${i + 1}</td><td class="nf-col">${
-            // only a record that also exists in another house can go (that copy is kept)
-            String(r.other_houses || "").trim()
-              ? `<input type="checkbox" class="nf-pick" value="${esc(r.id)}" aria-label="Chọn ${esc(r.full_name)}" />`
-              : '<span class="hint" title="Không có ở nhà khác: không xoá">—</span>'
-          }</td>
+          (r, i) => `<tr><td>${i + 1}</td><td class="nf-col"><input type="checkbox" class="nf-pick" value="${esc(r.id)}" aria-label="Chọn ${esc(r.full_name)}" /></td>
                   <td>${esc(r.full_name)}</td><td>${esc(r.passport_number)}</td>
                   <td>${esc(r.visa_type)}</td><td>${esc(STATUS_LABEL[r.status] || r.status)}</td>
                   <td>${esc(staffName(r.staff_code))}</td><td data-v="${esc(r.created_at)}">${esc(r.created_at ? new Date(r.created_at).toLocaleString("vi-VN") : "")}</td>
@@ -175,7 +174,7 @@ async function nfOpen(house) {
     sortTable("nfTable");
     nfMark();
     $("nfBox").scrollIntoView({ block: "nearest" });
-    if (!nfIds.length) show($("nfMsg"), "Không còn hồ sơ nào (đã xoá hoặc đã chuyển nhà).", true);
+    if (!nfIds.length) show($("nfMsg"), "Không có hồ sơ nào đã có ở nhà khác để xoá.", true);
   } catch (e) {
     show($("nfMsg"), e.message, false);
   }
