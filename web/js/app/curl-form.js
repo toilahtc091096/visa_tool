@@ -69,7 +69,7 @@ const CF_GROUPS = [
       }],
       ["id_card_number", "Số CCCD", {
         check: (v) => {
-          if (!cfStr(v)) return lv("warn", "Trống: ô số CCCD trên tờ khai sẽ để trống.");
+          if (!cfStr(v)) return lv("info", "Trống: ô số CCCD trên tờ khai sẽ để trống.");
           return /^\d{12}$/.test(cfStr(v)) ? null : lv("warn", "CCCD thường có 12 chữ số, kiểm tra lại.");
         },
       }],
@@ -77,7 +77,7 @@ const CF_GROUPS = [
       ["email", "Email", { check: (v) => (!cfStr(v) ? lv("info", "Trống: hệ thống tự tạo email theo số điện thoại và tên.") : /^\S+@\S+\.\S+$/.test(cfStr(v)) ? null : lv("warn", "Không giống email: server sẽ bỏ và tự tạo email.")) }],
       ["province_city_code", "Tỉnh / thành phố", {
         help: "Không dấu, viết hoa (VD: HAI PHONG). Dùng làm nơi sinh trên tờ khai và tỉnh mặc định cho các địa chỉ khác.",
-        check: (v) => (cfStr(v) ? null : lv("warn", "Trống: nơi sinh trên tờ khai sẽ để trống, các địa chỉ tự điền không có tỉnh.")),
+        check: emptyInfo("Trống: nơi sinh trên tờ khai sẽ để trống, các địa chỉ tự điền không có tỉnh."),
       }],
       ["ct08_province_city_code", "Địa chỉ thường trú (CT08)", { help: "Địa chỉ đầy đủ theo giấy CT08, không dấu.", check: emptyInfo("Trống: dùng ô Tỉnh / thành phố ở trên.") }],
       ["guest_name", "Tên khách (guest_name)", { type: "json", when: () => false }],
@@ -109,16 +109,16 @@ const CF_GROUPS = [
   },
   {
     title: "Bố mẹ",
-    note: "Có tên bố / mẹ thì điền đúng như giấy tờ. Bỏ trống thì hệ thống tự tạo người ngẫu nhiên.",
+    note: "Có tên bố / mẹ thì điền đúng như giấy tờ. Bỏ trống cả bố / mẹ thì hệ thống tự tạo người ngẫu nhiên (người xin trên 50 tuổi: bố ghi \"không áp dụng\").",
     fields: [
       ["fatherFamilyName", "Họ của bố", { check: (v, b) => parentNameCheck(b, "father", "bố") }],
       ["fatherGivenName", "Tên đệm + tên của bố", { check: (v, b) => parentGivenCheck(b, "father", "bố") }],
       ["fatherBirthDate", "Ngày sinh của bố", { type: "date", check: (v, b) => parentDateCheck(b, "father", "bố") }],
-      ["fatherNationality", "Quốc tịch của bố", { help: "Mã 3 chữ (VNM, CHN…).", check: () => lv("info", "Lưu ý: hiện server điền quốc tịch bố mẹ theo quốc tịch người xin visa, ô này chưa được dùng.") }],
+      ["fatherNationality", "Quốc tịch của bố", { help: "Mã 3 chữ (VNM, CHN…).", check: (v) => (cfStr(v) ? lv("info", "Lưu ý: hiện server điền quốc tịch bố mẹ theo quốc tịch người xin visa, ô này chưa được dùng.") : null) }],
       ["motherFamilyName", "Họ của mẹ", { check: (v, b) => parentNameCheck(b, "mother", "mẹ") }],
       ["motherGivenName", "Tên đệm + tên của mẹ", { check: (v, b) => parentGivenCheck(b, "mother", "mẹ") }],
       ["motherBirthDate", "Ngày sinh của mẹ", { type: "date", check: (v, b) => parentDateCheck(b, "mother", "mẹ") }],
-      ["motherNationality", "Quốc tịch của mẹ", { help: "Mã 3 chữ (VNM, CHN…).", check: () => lv("info", "Lưu ý: hiện server điền quốc tịch bố mẹ theo quốc tịch người xin visa, ô này chưa được dùng.") }],
+      ["motherNationality", "Quốc tịch của mẹ", { help: "Mã 3 chữ (VNM, CHN…).", check: (v) => (cfStr(v) ? lv("info", "Lưu ý: hiện server điền quốc tịch bố mẹ theo quốc tịch người xin visa, ô này chưa được dùng.") : null) }],
     ],
   },
   {
@@ -177,7 +177,7 @@ const CF_GROUPS = [
     title: "Công ty mời (visa M)",
     when: cfIsM,
     fields: [
-      ["inviteCompanyName", "Tên công ty mời", { check: (v, b) => (cfIsM(b) && !cfStr(v) ? lv("warn", "Visa M nên có tên công ty mời, kiểm tra lại thư mời.") : null) }],
+      ["inviteCompanyName", "Tên công ty mời", { check: (v, b) => (!cfStr(v) && cfAnyOther(b, "Công ty mời (visa M)", "inviteCompanyName") ? lv("warn", "Có thông tin công ty mời nhưng thiếu tên công ty.") : null) }],
       ["company_address", "Địa chỉ công ty mời"],
       ["inviteCompanyPhone", "SĐT công ty mời"],
       ["inviteZipCode", "Mã bưu chính công ty mời"],
@@ -192,7 +192,7 @@ const CF_GROUPS = [
     title: "Trường mời (visa F, X1, X2)",
     when: cfIsFX,
     fields: [
-      ["inviteSchoolName", "Tên trường mời", { check: (v, b) => (cfIsFX(b) && !cfStr(v) ? lv("warn", "Visa du học nên có tên trường mời, kiểm tra lại giấy báo nhập học.") : null) }],
+      ["inviteSchoolName", "Tên trường mời", { check: (v, b) => (!cfStr(v) && cfAnyOther(b, "Trường mời (visa F, X1, X2)", "inviteSchoolName") ? lv("warn", "Có thông tin trường mời nhưng thiếu tên trường.") : null) }],
       ["school_address", "Địa chỉ trường mời"],
       ["school_passport", "Hộ chiếu dùng chung giấy tờ trường"],
     ],
@@ -201,7 +201,7 @@ const CF_GROUPS = [
     title: "Người mời (visa Q1, Q2, S2)",
     when: cfIsQS,
     fields: [
-      ["inviterFamilyName", "Họ người mời", { check: (v, b) => (cfIsQS(b) && !cfStr(v) && !cfStr(b.inviterName) ? lv("warn", "Visa thăm thân nên có tên người mời.") : null) }],
+      ["inviterFamilyName", "Họ người mời", { check: (v, b) => (!cfStr(v) && !cfStr(b.inviterName) && cfAnyOther(b, "Người mời (visa Q1, Q2, S2)", "inviterFamilyName", "inviterGivenName") ? lv("warn", "Có thông tin người mời nhưng thiếu họ tên người mời.") : null) }],
       ["inviterGivenName", "Tên người mời"],
       ["inviterName", "Họ tên đầy đủ người mời", { check: emptyInfo("Trống: ghép từ họ + tên ở trên.") }],
       ["inviterRelation", "Quan hệ với người xin visa"],
@@ -286,13 +286,17 @@ const CF_GROUPS = [
   },
 ];
 
+// Something else of that group is filled in (so a missing name is worth a warning).
+function cfAnyOther(b, title, ...skip) {
+  const g = CF_GROUPS.find((x) => x.title === title);
+  return !!g && g.fields.some(([k]) => !skip.includes(k) && cfHasValue(b[k]));
+}
 function parentNameCheck(b, who, vi) {
   const fam = cfStr(b[who + "FamilyName"]), giv = cfStr(b[who + "GivenName"]);
   if (fam || giv) return fam ? null : lv("warn", `Có tên ${vi} nhưng thiếu họ.`);
-  const extra = cfHasOld(b) ? cfOldNote : "";
-  return who === "father"
-    ? lv("warn", `Trống: hệ thống tự tạo bố với họ theo hộ chiếu, tên ngẫu nhiên, ngày sinh ngẫu nhiên (trước người xin 20–25 năm). Người xin trên 50 tuổi: ghi "không áp dụng".${extra}`)
-    : lv("warn", `Trống: hệ thống tự tạo mẹ với họ tên ngẫu nhiên, ngày sinh ngẫu nhiên.${extra}`);
+  // nothing about this parent: fine, the group note says the system makes one up
+  if (cfStr(b[who + "BirthDate"])) return lv("warn", `Có ngày sinh ${vi} nhưng chưa có họ tên: hệ thống sẽ tự tạo tên.`);
+  return null;
 }
 function parentGivenCheck(b, who, vi) {
   const fam = cfStr(b[who + "FamilyName"]), giv = cfStr(b[who + "GivenName"]);
@@ -302,9 +306,7 @@ function parentDateCheck(b, who, vi) {
   const v = b[who + "BirthDate"];
   const named = cfStr(b[who + "FamilyName"]) || cfStr(b[who + "GivenName"]);
   if (!cfStr(v))
-    return named
-      ? lv("warn", `Có tên ${vi} nhưng trống ngày sinh: ngày sinh ${vi} trên tờ khai sẽ để trống.`)
-      : lv("info", "Trống: đi cùng tên tự tạo ở trên.");
+    return named ? lv("warn", `Có tên ${vi} nhưng trống ngày sinh: ngày sinh ${vi} trên tờ khai sẽ để trống.`) : null;
   return dateCheck()(v, b);
 }
 

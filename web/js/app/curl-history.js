@@ -288,11 +288,17 @@ $("histNext").onclick = () => {
   if (histList.go(1, onHistory)) histOpen = histSteps = null;
 };
 
-// The history column starts closed (more room for the form and the case images); open / close it here.
-function setHistSide(open) {
-  $("histSide").classList.toggle("collapsed", !open);
-  $("histOpenBtn").setAttribute("aria-expanded", open);
-  if (open) $("histQ").focus({ preventScroll: true });
+// The side columns start closed (more room for the form and the case images): the buttons above the
+// editor open / close them. Left: "Ảnh yêu cầu ban đầu" (+ "Curl lỗi" for ADMIN), right: "Lịch sử curl".
+function setCurlSide(which, open) {
+  const left = which === "left";
+  $("curlLayout").classList.toggle(left ? "left-open" : "right-open", open);
+  const btn = $(left ? "leftToggle" : "histToggle");
+  btn.setAttribute("aria-expanded", open);
+  btn.classList.toggle("on", open);
+  if (open && !left) $("histQ").focus({ preventScroll: true });
 }
-$("histOpenBtn").onclick = () => setHistSide(true);
-$("histCloseBtn").onclick = () => setHistSide(false);
+$("leftToggle").onclick = () => setCurlSide("left", !$("curlLayout").classList.contains("left-open"));
+$("histToggle").onclick = () => setCurlSide("right", !$("curlLayout").classList.contains("right-open"));
+$("leftCloseBtn").onclick = () => setCurlSide("left", false);
+$("histCloseBtn").onclick = () => setCurlSide("right", false);

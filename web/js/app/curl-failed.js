@@ -154,6 +154,7 @@ $("failReload").onclick = loadFailed;
 // left column: request image for everyone, the failed curls below it for ADMIN only (render() sets isAdmin)
 function showFailSide() {
   $("failBlock").classList.toggle("hidden", !isAdmin);
+  $("leftToggle").textContent = isAdmin ? "‹ Ảnh yêu cầu · Curl lỗi" : "‹ Ảnh yêu cầu ban đầu";
   $("curlLayout").classList.add("with-fail");
   const main = $("curlCard").closest("main");
   if (main) main.classList.add("with-fail");

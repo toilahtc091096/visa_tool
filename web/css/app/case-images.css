@@ -234,3 +234,25 @@
   align-items: center;
   font-size: 13px;
 }
+
+/* viewer open: the curl page moves out from under it (image-viewer.js ivMakeRoom) */
+body.iv-room-right main.wide.curl {
+  margin-right: var(--iv-room);
+  margin-left: 12px;
+}
+body.iv-room-left main.wide.curl {
+  margin-left: var(--iv-room);
+  margin-right: 12px;
+}
+/* less room beside the viewer: the case-image thumbnails get narrower */
+body:is(.iv-room-right, .iv-room-left) .curl-check {
+  grid-template-columns: minmax(0, 1fr) 200px;
+}
+body:is(.iv-room-right, .iv-room-left) .curl-imgs .img-box,
+body:is(.iv-room-right, .iv-room-left) .curl-imgs #img-passport .img-box {
+  height: 140px;
+}
+body:is(.iv-room-right, .iv-room-left) .curl-imgs figcaption {
+  font-size: 13px;
+  flex-wrap: wrap;
+}

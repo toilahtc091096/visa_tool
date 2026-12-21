@@ -392,7 +392,17 @@
               aria-label="Ảnh yêu cầu và curl lỗi"
             >
               <section class="req-view" id="reqView">
-                <div class="side-head"><h2>Ảnh yêu cầu ban đầu</h2></div>
+                <div class="side-head">
+                  <h2>Ảnh yêu cầu ban đầu</h2>
+                  <button
+                    type="button"
+                    id="leftCloseBtn"
+                    class="secondary"
+                    title="Đóng cột này"
+                  >
+                    ×
+                  </button>
+                </div>
                 <div class="hint" id="reqViewInfo">
                   Đọc curl để xem ảnh yêu cầu của hồ sơ.
                 </div>
@@ -433,6 +443,25 @@
               </div>
             </aside>
             <div class="curl-main">
+              <!-- the side columns start closed: these open / close them -->
+              <div class="curl-bar">
+                <button
+                  type="button"
+                  id="leftToggle"
+                  class="secondary side-toggle"
+                  aria-expanded="false"
+                >
+                  ‹ Ảnh yêu cầu ban đầu
+                </button>
+                <button
+                  type="button"
+                  id="histToggle"
+                  class="secondary side-toggle"
+                  aria-expanded="false"
+                >
+                  Lịch sử curl ›
+                </button>
+              </div>
               <p class="hint">
                 Dán lệnh curl nhận từ Telegram → <b>Đọc curl</b> → sửa JSON nếu
                 cần → <b>Chạy</b>. Nhà lấy theo cổng trong curl (10000 HAI,
@@ -617,17 +646,8 @@
               </div>
               <pre id="curlResult" class="result hidden"></pre>
             </div>
-            <!-- closed by default (more room for the form + case images): a thin bar with "Lịch sử curl", click to open -->
-            <aside class="curl-side collapsed" id="histSide" aria-label="Lịch sử curl">
-              <button
-                type="button"
-                id="histOpenBtn"
-                class="secondary hist-open"
-                title="Mở lịch sử curl"
-                aria-expanded="false"
-              >
-                <span aria-hidden="true">‹</span> Lịch sử curl
-              </button>
+            <!-- closed by default (more room for the form + case images): "Lịch sử curl ›" above the editor opens it -->
+            <aside class="curl-side" id="histSide" aria-label="Lịch sử curl">
               <div class="side-head">
                 <h2>Lịch sử curl</h2>
                 <span class="side-acts">
@@ -642,9 +662,9 @@
                     type="button"
                     id="histCloseBtn"
                     class="secondary"
-                    title="Thu gọn lịch sử curl"
+                    title="Đóng lịch sử curl"
                   >
-                    ›
+                    ×
                   </button>
                 </span>
               </div>

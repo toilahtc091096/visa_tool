@@ -48,10 +48,25 @@ function openImgView(url, title, side, save) {
   $("ivImg").onload = ivLayout;
   $("ivImg").src = url;
   $("imgView").classList.remove("hidden");
+  ivMakeRoom();
   ivLayout();
 }
+// The viewer is fixed over one side of the page: make the page leave that much room, so the
+// form / JSON beside it stays readable (compare with the passport, nothing covered).
+function ivMakeRoom() {
+  const v = $("imgView"),
+    b = document.body;
+  b.classList.remove("iv-room-right", "iv-room-left");
+  if (v.classList.contains("hidden") || window.innerWidth <= 900) return;
+  const r = v.getBoundingClientRect();
+  const left = v.classList.contains("left");
+  b.style.setProperty("--iv-room", `${Math.round(left ? r.right : window.innerWidth - r.left) + 12}px`);
+  b.classList.add(left ? "iv-room-left" : "iv-room-right");
+}
+window.addEventListener("resize", ivMakeRoom);
 function closeImgView() {
   $("imgView").classList.add("hidden");
+  ivMakeRoom();
   $("ivImg").removeAttribute("src");
   iv.save = null;
 }
