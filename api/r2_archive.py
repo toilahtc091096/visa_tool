@@ -1,7 +1,7 @@
 """Archive / restore an input folder on R2 instead of deleting it.
 
 WF14 (after the curl is sent) moves `<prefix>/` to `_archive/<stamp>/<prefix>/`.
-An R2 lifecycle rule on `_archive/` removes it after 7 days. To re-run a case,
+An R2 lifecycle rule on `_archive/` removes it after 30 days. To re-run a case,
 `restore` moves the latest archive back and clears the `<passport>/` output
 folder so files from the previous run cannot mix into the new one.
 """

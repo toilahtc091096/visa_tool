@@ -9,7 +9,7 @@ from psycopg2.extras import RealDictCursor
 
 from database.connection import get_connection
 
-KEEP_DAYS = 15
+KEEP_DAYS = 30
 _PURGE = f"DELETE FROM web_curl_history WHERE created_at < NOW() - INTERVAL '{KEEP_DAYS} days'"
 
 

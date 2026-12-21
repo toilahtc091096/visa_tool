@@ -300,8 +300,12 @@ def delete_visa_registrations_by_passport_except_status(
     return _execute(sql, (passport_number, status, current_house()))
 
 
+R2_KEEP_DAYS = 30  # an approved record's R2 folder is deleted this long after approval
+
+
 def list_approved_pending_r2_cleanup(limit: int = 200) -> list[dict[str, Any]]:
-    """Approved records (status in the DB) whose passport R2 folder was not deleted yet.
+    """Approved records (status in the DB) whose passport R2 folder was not deleted yet,
+    approved (last updated) at least R2_KEEP_DAYS days ago.
 
     Skipped while the same passport has a newer record still in progress (the R2
     folder is named by passport number: a new case would lose its files).
@@ -313,6 +317,7 @@ def list_approved_pending_r2_cleanup(limit: int = 200) -> list[dict[str, Any]]:
           AND vr.status = 'approved'
           AND vr.r2_deleted_at IS NULL
           AND vr.passport_number <> ''
+          AND vr.updated_at < NOW() - make_interval(days => %s)
           AND NOT EXISTS (
               SELECT 1 FROM visa_registrations o
               WHERE o.house = vr.house
@@ -324,7 +329,7 @@ def list_approved_pending_r2_cleanup(limit: int = 200) -> list[dict[str, Any]]:
         ORDER BY vr.updated_at DESC, vr.id DESC
         LIMIT %s
     """
-    return _execute(sql, (current_house(), max(1, int(limit))), fetch="all", dict_rows=True)
+    return _execute(sql, (current_house(), R2_KEEP_DAYS, max(1, int(limit))), fetch="all", dict_rows=True)
 
 
 def mark_r2_deleted(record_ids: list[int]) -> int:

@@ -172,7 +172,7 @@ R2_CLEANUP_LIMIT = 200  # records per sync run (the first run after deploy has a
 
 
 def cleanup_approved_r2(limit: int = R2_CLEANUP_LIMIT) -> dict[str, Any]:
-    """Delete the R2 folder (passport number) of approved records.
+    """Delete the R2 folder (passport number) of records approved R2_KEEP_DAYS (30) days ago.
 
     Decided from status = 'approved' in the DB, not from this run's API answer,
     so records approved earlier, or whose delete failed, are cleaned too. Each

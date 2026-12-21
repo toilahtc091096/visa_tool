@@ -428,7 +428,7 @@ class EndpointTest(unittest.TestCase):
         with mock.patch.object(self.server.web_curl, "list_curls", return_value=([], 0)) as lc:
             self.assertEqual(self.client.get("/web/curl-history").status_code, 401)
             r = self.client.get("/web/curl-history?q=E1", headers={"X-Api-Key": "user-key"})
-            self.assertEqual(r.json()["keep_days"], 15)
+            self.assertEqual(r.json()["keep_days"], 30)
             self.assertEqual(lc.call_args.args, ("bao", "E1", 10, 0, ""))
             r = self.client.get("/web/curl-history?page=3&house=TAI", headers={"X-Api-Key": "user-key"})
             self.assertEqual(lc.call_args.args, ("bao", "", 10, 20, "TAI"))

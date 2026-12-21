@@ -35,7 +35,7 @@ Trạng thái: `Chưa làm` · `Đang làm` · `Chờ test` · `Đạt` · `Khô
 - **Khởi chạy hồ sơ**, có 2 cách:
   - (cũ) Sửa node 2 của WF-01 theo người và nhà (`BAO-HAI`, `LONG_PHONG`…), rồi chạy tay.
   - (mới) Trang **`http://160.250.5.191:10000/web`**: đăng nhập → kéo thả thư mục hoặc gõ tên thư mục R2 → chọn loại visa, số ngày, quan hệ → Gửi. Server gọi webhook n8n **WF-00 Web Start**, WF-00 gọi WF01-GENERAL.
-- **Kết quả:** WF-13 dựng lệnh curl `/run` và gửi Telegram. Nhân viên chạy curl bằng Postman, hoặc ở tab **Chạy curl** trên web (chạy xong trang tự điền curl vào tab này). Sau khi gửi curl, WF14 chuyển thư mục gốc vào `_archive/<giờ>__<SỐ HỘ CHIẾU>/<thư mục>/`; quy tắc Lifecycle của R2 tự xoá sau 7 ngày. Chạy lại hồ sơ dùng tab **Chạy lại hồ sơ** trên web: **chỉ cần số hộ chiếu**, server tự dò cả 3 nhà để tìm bản lưu trữ và tên thư mục. Bản lưu trữ cũ (trước bản sửa này, tên không có số hộ chiếu) thì phải chọn nhà và nhập tên thư mục. Cũng có thể dùng WF-15.
+- **Kết quả:** WF-13 dựng lệnh curl `/run` và gửi Telegram. Nhân viên chạy curl bằng Postman, hoặc ở tab **Chạy curl** trên web (chạy xong trang tự điền curl vào tab này). Sau khi gửi curl, WF14 chuyển thư mục gốc vào `_archive/<giờ>__<SỐ HỘ CHIẾU>/<thư mục>/`; quy tắc Lifecycle của R2 tự xoá sau 30 ngày. Chạy lại hồ sơ dùng tab **Chạy lại hồ sơ** trên web: **chỉ cần số hộ chiếu**, server tự dò cả 3 nhà để tìm bản lưu trữ và tên thư mục. Bản lưu trữ cũ (trước bản sửa này, tên không có số hộ chiếu) thì phải chọn nhà và nhập tên thư mục. Cũng có thể dùng WF-15.
 
 ### Đã xong và đã kiểm tra trên hệ thống thật
 A1–A4, B1–B2, C1–C3, E1, E2, E4, E5, G1, G2 (chi tiết ở mục 5). D1 và E3 đã bỏ (lý do ở mục 5).
@@ -309,7 +309,7 @@ Cả 3 khác biệt đều là trường do AI đọc: WF-09 `Extract Old China 
 
 - [ ] Python có thêm endpoint chuyển thư mục: copy toàn bộ prefix nguồn sang prefix đích, so số file và tổng dung lượng, khớp thì mới xoá nguồn. Endpoint chỉ gọi được từ VPS (theo C1).
 - [ ] WF14 chuyển `<source_prefix>` sang `_archive/<YYYY-MM-DD_HHMMSS>/<source_prefix>`. Có cả giờ trong đường dẫn để chạy nhiều lần trong ngày không ghi đè lên nhau.
-- [ ] Mỗi bucket (`visa-data-phong`, `tai`, `hai`…) có quy tắc Cloudflare R2 Lifecycle: xoá object trong prefix `_archive/` sau 7 ngày.
+- [ ] Mỗi bucket (`visa-data-phong`, `tai`, `hai`…) có quy tắc Cloudflare R2 Lifecycle: xoá object trong prefix `_archive/` sau 30 ngày (đổi từ 7 ngày, 2026-12-21).
 - [ ] Chạy TC-01: thư mục gốc không còn, `_archive/<ngày>/<source_prefix>` có đủ số file như trước.
 - [ ] Chuyển lỗi giữa chừng (số file không khớp) thì thư mục nguồn không bị xoá và có báo lỗi lên Telegram.
 

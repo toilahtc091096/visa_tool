@@ -169,7 +169,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_agencies_house_code ON agencies (house, cod
 -- from status = 'approved' in this table). NULL = not cleaned yet.
 ALTER TABLE visa_registrations ADD COLUMN IF NOT EXISTS r2_deleted_at TIMESTAMPTZ;
 
--- Curls that ran OK from the /web curl tab: kept 15 days (older rows are deleted on each save / list).
+-- Curls that ran OK from the /web curl tab: kept 30 days (older rows are deleted on each save / list).
 CREATE TABLE IF NOT EXISTS web_curl_history (
     id BIGSERIAL PRIMARY KEY,
     username TEXT NOT NULL,

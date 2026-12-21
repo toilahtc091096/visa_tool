@@ -52,7 +52,9 @@ class CleanupApprovedR2Test(unittest.TestCase):
         self.assertIn("vr.house = %s", sql)
         # a newer case of the same passport still in progress keeps the folder
         self.assertIn("o.status NOT IN ('approved', 'rejected', 'cancelled') AND o.created_at > vr.created_at", sql)
-        self.assertEqual(captured["params"], ("TAI", 50))
+        # folder kept R2_KEEP_DAYS (30) days after approval
+        self.assertIn("vr.updated_at < NOW() - make_interval(days => %s)", sql)
+        self.assertEqual(captured["params"], ("TAI", 30, 50))
 
     def test_sync_no_longer_deletes_r2_inline(self):
         import inspect
