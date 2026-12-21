@@ -426,10 +426,15 @@ function renderCurlForm() {
   const rest = Object.keys(body).filter((k) => !known.has(k));
   if (rest.length)
     groups.push({ title: "Trường khác", note: "Trường hệ thống / ít dùng, giữ nguyên nếu không chắc.", closed: true, fields: rest.map((k) => [k, k, { type: typeof body[k] === "boolean" ? "bool" : body[k] !== null && typeof body[k] === "object" ? "json" : "text" }]) });
+  // Groups with something filled in come first (open), then the empty ones (closed), then the
+  // always-closed system / other groups; each part keeps the usual order. Done once per curl
+  // read, not while typing, so the boxes do not jump under the cursor.
+  const filled = (g) => !g.closed && g.fields.some(([k]) => cfHasValue(body[k]));
+  const rank = (g) => (g.closed ? 2 : filled(g) ? 0 : 1);
+  groups.sort((a, b) => rank(a) - rank(b)); // stable: same rank keeps the CF_GROUPS order
   for (const g of groups) {
     const sec = cfEl("details", "cf-group");
-    // open only a group that has something filled in (system / other fields stay closed)
-    sec.open = !g.closed && g.fields.some(([k]) => cfHasValue(body[k]));
+    sec.open = filled(g);
     const head = cfEl("summary", "", g.title);
     head.append(cfEl("span", "cf-badge"));
     sec.append(head);
