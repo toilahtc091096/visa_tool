@@ -65,7 +65,12 @@ function syncInfo(h) {
     `</div>`;
   if (l.error) out += note(`Lỗi: ${esc(l.error)}`, "err");
   const reasons = Object.entries(l.skip_reasons || {});
-  const missing = h.running ? 0 : (l.not_found_ids || []).length;
+  // the "Xem / xoá" list shows only records also in another house: count those (server: not_found_deletable)
+  const missing = h.running
+    ? 0
+    : typeof l.not_found_deletable === "number"
+      ? l.not_found_deletable
+      : (l.not_found_ids || []).length;
   if (reasons.length || missing)
     out += note(
       (reasons.length

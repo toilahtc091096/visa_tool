@@ -93,6 +93,21 @@ class SyncEndpointTest(unittest.TestCase):
         self.assertEqual([h["house"] for h in d["houses"]], list(self.server.WEB_HOUSES))
         self.assertTrue(next(h for h in d["houses"] if h["house"] == "TAI")["running"])
 
+    def test_admin_status_counts_deletable_not_found(self):
+        state = {"ok": True, "running": False, "last": {"matched": 5, "not_found_ids": [3, 4, 5]}}
+        with mock.patch.object(self.server, "_web_user", return_value={"staff_code": "ADMIN"}), \
+             mock.patch.object(self.server.admin_report, "ids_in_other_house", return_value={4}) as other, \
+             mock.patch.object(self.server.web_portal, "sync_status", return_value=state):
+            d = self.client.get("/web/admin/sync").json()
+        self.assertEqual(d["houses"][0]["last"]["not_found_deletable"], 1)
+        other.assert_any_call([3, 4, 5], d["houses"][0]["house"])
+        # DB down: the status still answers, without the count
+        with mock.patch.object(self.server, "_web_user", return_value={"staff_code": "ADMIN"}), \
+             mock.patch.object(self.server.admin_report, "ids_in_other_house", side_effect=RuntimeError("db")), \
+             mock.patch.object(self.server.web_portal, "sync_status", return_value=state):
+            d = self.client.get("/web/admin/sync").json()
+        self.assertNotIn("not_found_deletable", d["houses"][0]["last"])
+
     def test_web_admin_sync_start_and_bad_house(self):
         with mock.patch.object(self.server, "_web_user", return_value={"staff_code": "ADMIN"}), \
              mock.patch.object(self.server.web_portal, "sync_start", return_value={"ok": True, "started": True}) as start:

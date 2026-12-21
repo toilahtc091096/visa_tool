@@ -426,6 +426,20 @@ def list_records_by_ids(ids: list[int], house: str) -> list[dict[str, Any]]:
     return rows
 
 
+def ids_in_other_house(ids: list[int], house: str) -> set[int]:
+    """The ids among these (tagged with `house`) whose passport also has a record in another
+    house: the not-found records that can be deleted (see delete_records_by_ids)."""
+    if not ids:
+        return set()
+    sql = """
+        SELECT vr.id FROM visa_registrations vr
+        WHERE vr.id = ANY(%s) AND vr.house = %s AND COALESCE(vr.passport_number, '') <> ''
+          AND EXISTS (SELECT 1 FROM visa_registrations o
+                      WHERE o.passport_number = vr.passport_number AND o.house <> vr.house)
+    """
+    return {int(r["id"]) for r in _fetch_all(sql, [list(ids), str(house).upper()])}
+
+
 def delete_records_by_ids(ids: list[int], house: str) -> list[dict[str, Any]]:
     """Delete these records (only those still tagged with `house`, and only when the same passport
     already has a record in another house: the copy that is kept); returns the deleted rows, whole."""

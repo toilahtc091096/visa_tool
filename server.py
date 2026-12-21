@@ -836,7 +836,23 @@ async def web_admin_sync_status(request: Request):
     states = await asyncio.gather(*(asyncio.to_thread(web_portal.sync_status, h) for h in names))
     if own:
         states = await asyncio.to_thread(_sync_states_for_staff, list(states), own)
+    else:
+        states = await asyncio.gather(*(asyncio.to_thread(_with_deletable_count, h, s) for h, s in zip(names, states)))
     return {"ok": True, "houses": [{"house": h, **s} for h, s in zip(names, states)]}
+
+
+def _with_deletable_count(house: str, state: dict[str, Any]) -> dict[str, Any]:
+    """ADMIN: how many not-found records of the last sync also exist in another house (the ones the
+    "Xem / xoá" list shows and can delete) -> last.not_found_deletable. Left out when the DB fails."""
+    last = state.get("last") or {}
+    ids = [int(i) for i in last.get("not_found_ids") or []]
+    if not ids or state.get("running"):
+        return state
+    try:
+        n = len(admin_report.ids_in_other_house(ids, house))
+    except Exception:  # noqa: BLE001 - the status must still answer
+        return state
+    return {**state, "last": {**last, "not_found_deletable": n}}
 
 
 @app.post("/web/admin/sync/{house}")
