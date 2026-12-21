@@ -12,7 +12,8 @@
     "css/app/notices.css",
     "css/app/stars.css",
     "css/app/r2-delete.css",
-    "css/app/commitment.css"
+    "css/app/commitment.css",
+    "css/app/curl-form.css"
   ],
   "js/app.js": [
     "js/app/core.js",
@@ -32,6 +33,7 @@
     "js/app/stars.js",
     "js/app/curl-run.js",
     "js/app/curl-json.js",
+    "js/app/curl-form.js",
     "js/app/case-images.js",
     "js/app/image-viewer.js",
     "js/app/curl-history.js",

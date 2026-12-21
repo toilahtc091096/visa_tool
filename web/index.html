@@ -458,10 +458,23 @@
                 <!-- JSON on the left, the case images on the right: check the curl against the passport before Chạy -->
                 <div class="curl-check">
                   <div class="curl-json">
-                    <label for="curlBody"
-                      >JSON gửi lên /run
-                      <span class="hint" id="curlBodyInfo"></span
-                    ></label>
+                    <!-- default view: the JSON as a labelled form (curl-form.js); "JSON gốc" = the raw textarea -->
+                    <div class="cf-head">
+                      <label for="curlBody"
+                        >Thông tin gửi lên /run
+                        <span class="hint" id="curlBodyInfo"></span
+                      ></label>
+                      <div class="cf-switch" role="tablist">
+                        <button type="button" id="cfViewForm" class="secondary on" role="tab">
+                          Dạng form
+                        </button>
+                        <button type="button" id="cfViewJson" class="secondary" role="tab">
+                          JSON gốc
+                        </button>
+                      </div>
+                    </div>
+                    <div id="cfSummary" class="cf-summary"></div>
+                    <div id="curlForm" class="cf"></div>
                     <textarea
                       id="curlBody"
                       rows="22"

@@ -1,0 +1,188 @@
+/* curl tab: the /run JSON as a form (curl-form.js) */
+.cf-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.cf-head label {
+  margin-bottom: 6px;
+}
+.cf-switch {
+  display: flex;
+  margin-bottom: 6px;
+}
+.cf-switch button {
+  margin: 0;
+  padding: 7px 14px;
+  font-size: 14px;
+  border-radius: 0;
+}
+.cf-switch button:first-child {
+  border-radius: 7px 0 0 7px;
+}
+.cf-switch button:last-child {
+  border-radius: 0 7px 7px 0;
+  border-left: 0;
+}
+.cf-switch button.on {
+  background: var(--accent);
+  color: var(--accent-text);
+  border-color: var(--accent);
+}
+
+.cf-summary {
+  margin: 4px 0 10px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.cf-summary:empty {
+  display: none;
+}
+.cf-summary.ok {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+.cf-summary.warn {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+.cf-summary.err {
+  background: var(--err-bg);
+  color: var(--err);
+}
+.cf-summary .cf-jump {
+  margin: 2px 4px 2px 0;
+  padding: 2px 9px;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 999px;
+  background: var(--card);
+  border: 1px solid currentColor;
+}
+.cf-jump.err {
+  color: var(--err);
+}
+.cf-jump.warn {
+  color: var(--warn);
+}
+
+.cf {
+  max-height: 72vh;
+  overflow-y: auto;
+  padding-right: 6px;
+  scrollbar-gutter: stable;
+}
+.cf-group {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  margin: 0 0 10px;
+  padding: 0 14px;
+}
+.cf-group > summary {
+  margin: 0;
+  padding: 11px 0;
+  font-weight: 700;
+}
+.cf-group[open] > summary {
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 4px;
+}
+.cf-note {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.cf-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 16px;
+  padding-bottom: 12px;
+}
+@media (max-width: 700px) {
+  .cf-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.cf-row {
+  min-width: 0;
+}
+.cf-row.cf-wide {
+  grid-column: 1 / -1;
+}
+.cf-label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 10px 0 4px;
+  font-size: 14px;
+}
+.cf-key {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cf-row input[type="text"],
+.cf-row select,
+.cf-row textarea {
+  padding: 8px 10px;
+  font-size: 14px;
+}
+.cf-row textarea {
+  width: 100%;
+  resize: vertical;
+}
+.cf-row.cf-missing input[type="text"],
+.cf-row.cf-missing select {
+  border-style: dashed;
+}
+.cf-row.cf-row-err input,
+.cf-row.cf-row-err select {
+  border-color: var(--err);
+}
+.cf-row.cf-row-warn input,
+.cf-row.cf-row-warn select {
+  border-color: var(--warn);
+}
+.cf-bool {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 7px 0;
+  font-weight: 400;
+}
+.cf-bool input {
+  width: 18px;
+  height: 18px;
+}
+.cf-help {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.cf-msg {
+  margin-top: 3px;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.cf-msg:empty {
+  display: none;
+}
+.cf-msg.err {
+  color: var(--err);
+  font-weight: 600;
+}
+.cf-msg.warn {
+  color: var(--warn);
+}
+.cf-msg.info {
+  color: var(--info);
+}

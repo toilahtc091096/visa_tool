@@ -467,11 +467,17 @@ $("runBtn").onclick = async () => {
     return;
   }
   const sum = curlSummary(body);
+  const issues = curlFormIssues();
+  const issueRows =
+    issues && (issues.err || issues.warn)
+      ? [["Cần xem lại", [issues.err && `⛔ ${issues.err} ô sẽ làm chạy lỗi`, issues.warn && `⚠ ${issues.warn} ô cảnh báo`].filter(Boolean).join(" · ") + " (xem ở Dạng form)"]]
+      : [];
   const runOk = await ask({
     icon: "▶",
     title: "Chạy /run?",
     message: `Nhà ${PORT_HOUSE[curlPort]} — ${sum.line} Hồ sơ sẽ được tạo / cập nhật trên trang visa, mất khoảng 1–2 phút.`,
     details: [
+      ...issueRows,
       ["Nhà", `${PORT_HOUSE[curlPort]} (cổng ${curlPort})`],
       ["Hộ chiếu", body.passportNumber],
       ["Loại visa", body.visa_type],
