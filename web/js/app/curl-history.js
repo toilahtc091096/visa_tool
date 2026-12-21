@@ -287,3 +287,12 @@ $("histPrev").onclick = () => {
 $("histNext").onclick = () => {
   if (histList.go(1, onHistory)) histOpen = histSteps = null;
 };
+
+// The history column starts closed (more room for the form and the case images); open / close it here.
+function setHistSide(open) {
+  $("histSide").classList.toggle("collapsed", !open);
+  $("histOpenBtn").setAttribute("aria-expanded", open);
+  if (open) $("histQ").focus({ preventScroll: true });
+}
+$("histOpenBtn").onclick = () => setHistSide(true);
+$("histCloseBtn").onclick = () => setHistSide(false);

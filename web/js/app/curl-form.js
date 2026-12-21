@@ -51,24 +51,6 @@ const CF_GROUPS = [
           ["F", "F – trao đổi, học ngắn"], ["X1", "X1 – du học dài hạn"], ["X2", "X2 – du học ngắn hạn"]],
         check: (v) => (cfStr(v) ? null : lv("err", "Bắt buộc. Trống thì chạy dừng ngay: không biết loại visa.")),
       }],
-      ["type_of_visa_sub_value", "Mục đích chi tiết (mã con)", {
-        type: "select",
-        dropEmpty: true,
-        opts: (b) => {
-          const vt = cfVisa(b);
-          return (VISA_SUB_TYPES[/^L/.test(vt) ? "L" : vt] || []).map((s) => [s, s]);
-        },
-        check: (v, b) => {
-          const vt = cfVisa(b);
-          const list = VISA_SUB_TYPES[/^L/.test(vt) ? "L" : vt];
-          if (!list) return null;
-          if (!cfStr(v)) {
-            if (/^L/.test(vt) && !("type_of_visa_sub_value" in b)) return lv("info", "Trống: server dùng I.");
-            return lv("err", `Phải chọn (${list.join(", ")}). Trống thì chạy dừng ở bước kiểm tra.`);
-          }
-          return list.includes(cfStr(v).toUpperCase()) ? null : lv("err", `Visa ${vt} chỉ nhận ${list.join(", ")}: chạy sẽ dừng ở bước kiểm tra.`);
-        },
-      }],
       ["entries_type", "Số lần nhập cảnh", {
         type: "select",
         dropEmpty: true,
@@ -76,9 +58,6 @@ const CF_GROUPS = [
         check: (v, b) => (!("entries_type" in b) ? lv("info", "Trống: server dùng 1 lần.") : ["S", "D", "M"].includes(cfStr(v)) ? null : lv("err", "Chỉ nhận S / D / M: chạy sẽ dừng ở bước kiểm tra.")),
       }],
       ["apply_visa_validity", "Thời hạn visa xin (tháng)", { help: "Số tháng hiệu lực xin trên tờ khai.", check: emptyInfo("Trống: lấy theo mặc định của loại visa.") }],
-      ["visa_duration", "Thời gian lưu trú", { help: "Thường để trống, server tự suy ra từ loại visa." }],
-      ["service_type", "Loại dịch vụ", { type: "select", dropEmpty: true, opts: [["N", "Thường"], ["E", "Nhanh"]], check: (v, b) => (!("service_type" in b) ? lv("info", "Trống: server dùng Thường (N).") : ["N", "E"].includes(cfStr(v)) ? null : lv("warn", "Không phải N / E: loại dịch vụ gửi lên trang visa sẽ rỗng, chọn lại.")) }],
-      ["passport_type_code", "Loại hộ chiếu", { type: "select", dropEmpty: true, opts: [["P", "Phổ thông (P)"]], check: emptyInfo("Trống: server dùng hộ chiếu phổ thông.") }],
     ],
   },
   {
@@ -272,10 +251,31 @@ const CF_GROUPS = [
     ],
   },
   {
-    title: "Hệ thống",
+    title: "Thông tin hệ thống",
     closed: true,
-    note: "Ít khi phải sửa.",
+    note: "Ít khi phải sửa. Bấm vào tiêu đề để mở và sửa.",
     fields: [
+      ["type_of_visa_sub_value", "Mục đích chi tiết (mã con)", {
+        type: "select",
+        dropEmpty: true,
+        opts: (b) => {
+          const vt = cfVisa(b);
+          return (VISA_SUB_TYPES[/^L/.test(vt) ? "L" : vt] || []).map((s) => [s, s]);
+        },
+        check: (v, b) => {
+          const vt = cfVisa(b);
+          const list = VISA_SUB_TYPES[/^L/.test(vt) ? "L" : vt];
+          if (!list) return null;
+          if (!cfStr(v)) {
+            if (/^L/.test(vt) && !("type_of_visa_sub_value" in b)) return lv("info", "Trống: server dùng I.");
+            return lv("err", `Phải chọn (${list.join(", ")}). Trống thì chạy dừng ở bước kiểm tra.`);
+          }
+          return list.includes(cfStr(v).toUpperCase()) ? null : lv("err", `Visa ${vt} chỉ nhận ${list.join(", ")}: chạy sẽ dừng ở bước kiểm tra.`);
+        },
+      }],
+      ["service_type", "Loại dịch vụ", { type: "select", dropEmpty: true, opts: [["N", "Thường"], ["E", "Nhanh"]], check: (v, b) => (!("service_type" in b) ? lv("info", "Trống: server dùng Thường (N).") : ["N", "E"].includes(cfStr(v)) ? null : lv("warn", "Không phải N / E: loại dịch vụ gửi lên trang visa sẽ rỗng, chọn lại.")) }],
+      ["passport_type_code", "Loại hộ chiếu", { type: "select", dropEmpty: true, opts: [["P", "Phổ thông (P)"]], check: emptyInfo("Trống: server dùng hộ chiếu phổ thông.") }],
+      ["visa_duration", "Thời gian lưu trú", { help: "Thường để trống, server tự suy ra từ loại visa." }],
       ["first_applyid", "Mã hồ sơ cũ (first_applyid)", { help: "Có mã: sửa hồ sơ đã có, lấy lại thông tin từ hồ sơ đó.", check: emptyInfo("Trống: tạo hồ sơ mới.") }],
       ["register_date", "Ngày nộp", { type: "date", check: dateCheck(lv("info", "Trống: dùng ngày hôm nay.")) }],
       ["authorization", "Token trang visa", { help: "Tự điền token hiện tại của nhà.", check: emptyInfo("Trống: server dùng token đã lưu của nhà.") }],
@@ -427,7 +427,10 @@ function renderCurlForm() {
   for (const g of groups) {
     const sec = cfEl("details", "cf-group");
     sec.open = !g.closed;
-    sec.append(cfEl("summary", "", g.title));
+    const head = cfEl("summary", "", g.title);
+    head.append(cfEl("span", "cf-badge"));
+    sec.append(head);
+    sec._badge = head.lastChild;
     if (g.note) sec.append(cfEl("div", "cf-note", g.note));
     const grid = cfEl("div", "cf-grid");
     for (const [key, label, o] of g.fields) {
@@ -474,6 +477,20 @@ function cfRefresh(body) {
     if (res && counts[res[0]]) counts[res[0]].push(key);
   }
   for (const [sec, on] of secs) sec.classList.toggle("hidden", !on);
+  // closed groups: show on the title how many boxes inside need a look
+  const per = new Map();
+  for (const [key, r] of cfRows) {
+    const lvl = r.row.classList.contains("cf-row-err") ? "err" : r.row.classList.contains("cf-row-warn") ? "warn" : "";
+    if (!lvl) continue;
+    const c = per.get(r.sec) || { err: 0, warn: 0 };
+    c[lvl]++;
+    per.set(r.sec, c);
+  }
+  for (const sec of secs.keys()) {
+    const c = per.get(sec);
+    sec._badge.className = "cf-badge" + (c ? (c.err ? " err" : " warn") : "");
+    sec._badge.textContent = c ? [c.err && `⛔ ${c.err}`, c.warn && `⚠ ${c.warn}`].filter(Boolean).join(" ") : "";
+  }
   cfSummary(counts);
 }
 

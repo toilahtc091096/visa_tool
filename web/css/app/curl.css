@@ -400,3 +400,49 @@ button.reload:disabled {
   user-select: text;
   cursor: text;
 }
+
+/* "Lịch sử curl" closed (default): the column shrinks to a thin vertical bar with an open button */
+.curl-side .hist-open {
+  display: none;
+}
+.curl-side.collapsed > :not(.hist-open) {
+  display: none;
+}
+.curl-side.collapsed .hist-open {
+  display: block;
+  margin: 0;
+  padding: 14px 8px;
+  writing-mode: vertical-rl;
+  font-size: 15px;
+  white-space: nowrap;
+}
+.curl-side.collapsed {
+  padding-left: 12px;
+}
+.curl-layout:has(> .curl-side.collapsed) {
+  grid-template-columns: minmax(0, 1fr) 48px;
+}
+.curl-layout.with-fail:has(> .curl-side.collapsed) {
+  grid-template-columns: 320px minmax(0, 1fr) 48px;
+}
+.side-acts {
+  display: flex;
+  gap: 6px;
+}
+@media (max-width: 1400px) {
+  .curl-layout.with-fail:has(> .curl-side.collapsed) {
+    grid-template-columns: minmax(0, 1fr) 48px;
+  }
+}
+@media (max-width: 980px) {
+  .curl-layout:has(> .curl-side.collapsed),
+  .curl-layout.with-fail:has(> .curl-side.collapsed) {
+    grid-template-columns: 1fr;
+  }
+  .curl-side.collapsed {
+    padding-left: 0;
+  }
+  .curl-side.collapsed .hist-open {
+    writing-mode: horizontal-tb;
+  }
+}

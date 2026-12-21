@@ -617,16 +617,36 @@
               </div>
               <pre id="curlResult" class="result hidden"></pre>
             </div>
-            <aside class="curl-side" aria-label="Lịch sử curl">
+            <!-- closed by default (more room for the form + case images): a thin bar with "Lịch sử curl", click to open -->
+            <aside class="curl-side collapsed" id="histSide" aria-label="Lịch sử curl">
+              <button
+                type="button"
+                id="histOpenBtn"
+                class="secondary hist-open"
+                title="Mở lịch sử curl"
+                aria-expanded="false"
+              >
+                <span aria-hidden="true">‹</span> Lịch sử curl
+              </button>
               <div class="side-head">
                 <h2>Lịch sử curl</h2>
-                <button
-                  id="histReload"
-                  class="secondary reload"
-                  title="Tải lại"
-                >
-                  <span class="spin-icon">↻</span>
-                </button>
+                <span class="side-acts">
+                  <button
+                    id="histReload"
+                    class="secondary reload"
+                    title="Tải lại"
+                  >
+                    <span class="spin-icon">↻</span>
+                  </button>
+                  <button
+                    type="button"
+                    id="histCloseBtn"
+                    class="secondary"
+                    title="Thu gọn lịch sử curl"
+                  >
+                    ›
+                  </button>
+                </span>
               </div>
               <div class="hint" id="histInfo"></div>
               <div class="hist-filter">
