@@ -7,7 +7,7 @@ from typing import Any
 
 import httpx
 
-from api import api_get_online_application_list_by_passport
+from api import api_get_online_application_list_by_passport, api_list_all_drafts
 from constants import REGION, REGION_SOUTH
 from database.crud import (
     batch_update_visa_registration_status_and_payload,
@@ -33,6 +33,8 @@ DEFAULT_SYNC_STATUSES = [
     "cancelled",
 ]
 TERMINAL_STATUSES = {"approved", "rejected", "cancelled"}
+# remote_status of a record found only in GetDraftList (the passport search lists submitted forms)
+DRAFT_LIST_STATUS = "待提交 (GetDraftList)"
 
 
 def _extract_remote_rows(response: Any) -> list[dict[str, Any]]:
@@ -302,6 +304,12 @@ async def sync_draft_visa_registrations(
     progress_lock = asyncio.Lock()
     progress = {"done": 0, "matched": 0, "skipped": 0, "display_only": 0}
 
+    # Drafts (待提交) of the house's account: a record the passport search does not find but whose
+    # applyid (or passport) is in this list is still a draft, not a record of another house.
+    draft_applyids: set[str] = set()
+    draft_passports: set[str] = set()
+    draft_rows: dict[str, dict[str, Any]] = {}
+
     async def process_row(
         client: httpx.AsyncClient,
         row: dict[str, Any],
@@ -395,6 +403,46 @@ async def sync_draft_visa_registrations(
             if remote_applyid == first_applyid:
                 matched_row = remote_row
 
+        if matched_row is None and (
+            first_applyid in draft_applyids or passport_number in draft_passports
+        ):
+            draft_row = draft_rows.get(first_applyid) or draft_rows.get(passport_number) or {}
+            existing_payload = row.get("payload") if isinstance(row.get("payload"), dict) else {}
+            update = {
+                "record_id": record_id,
+                "status": "draft",
+                "application_code": str(row.get("application_code") or "").strip(),
+                "payload": {
+                    **existing_payload,
+                    "sync": {
+                        "first_applyid": first_applyid,
+                        "full_name": full_name,
+                        "passport_number": passport_number,
+                        "visa_type": visa_type,
+                        "draft_row": draft_row,
+                        "apply_status": DRAFT_LIST_STATUS,
+                        "internal_status": "draft",
+                    },
+                },
+            }
+            return await finish(
+                {
+                    "id": record_id,
+                    "full_name": full_name,
+                    "passport_number": passport_number,
+                    "visa_type": visa_type,
+                    "first_applyid": first_applyid,
+                    "application_code": update["application_code"],
+                    "approved_date": "",
+                    "ok": False,
+                    "remote_applyid": str(draft_row.get("applyid") or first_applyid),
+                    "remote_status": DRAFT_LIST_STATUS,
+                    "internal_status": "draft",
+                    "previous_status": str(row.get("status") or ""),
+                },
+                update,
+            )
+
         if matched_row is None:
             return await finish(
                 {
@@ -463,6 +511,22 @@ async def sync_draft_visa_registrations(
         flush=True,
     )
     async with httpx.AsyncClient(timeout=60) as client:
+        if api_expected:
+            ok_drafts, drafts, draft_error = await api_list_all_drafts(client, token, tmp_secret)
+            for d in drafts:
+                applyid = _extract_remote_applyid(d)
+                passport = _extract_remote_passport(d)
+                if applyid:
+                    draft_applyids.add(applyid)
+                    draft_rows[applyid] = d
+                if passport:
+                    draft_passports.add(passport)
+                    draft_rows.setdefault(passport, d)
+            summary["draft_list"] = {"ok": ok_drafts, "count": len(drafts), "error": draft_error}
+            print(
+                f"[sync_draft] draft list ok={ok_drafts} count={len(drafts)} error={draft_error}",
+                flush=True,
+            )
         results = await asyncio.gather(
             *(process_row(client, row) for row in total_rows)
         )

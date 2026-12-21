@@ -60,3 +60,38 @@ async def api_get_draft(
             },
         }
  
+
+async def api_list_all_drafts(
+    client: httpx.AsyncClient,
+    token: str,
+    tmp_secret: str,
+    page_size: int = 50,
+    max_pages: int = 40,
+) -> Tuple[bool, list[dict[str, Any]], str]:
+    """Every draft (待提交) of the account, all pages, as COVA sends them (raw dicts: applyid,
+    name, and the passport field if COVA sends one). Returns (ok, items, error)."""
+    url = f"{BASE_URL}/GetDraftList"
+    headers = build_get_draft_headers(token, tmp_secret)
+    items: list[dict[str, Any]] = []
+    for page in range(1, max_pages + 1):
+        payload = asdict(GetDraftListBody(PageNumber=page, PageSize=page_size))
+        try:
+            resp = await client.post(url, headers=headers, json=payload)
+            data = resp.json()
+        except Exception as e:  # noqa: BLE001
+            return False, items, repr(e)
+        raw = data.get("Response") if isinstance(data, dict) else None
+        if resp.status_code not in (200, 201) or not isinstance(raw, dict):
+            return False, items, f"HTTP {resp.status_code}"
+        if raw.get("Error"):
+            return False, items, str(raw["Error"])
+        body = raw.get("Data") if isinstance(raw.get("Data"), dict) else {}
+        rows = [x for x in (body.get("list") or []) if isinstance(x, dict)]
+        items.extend(rows)
+        try:
+            total = int(body.get("total") or 0)
+        except (TypeError, ValueError):
+            total = 0
+        if not rows or len(rows) < page_size or (total and len(items) >= total):
+            break
+    return True, items, ""

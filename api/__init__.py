@@ -4,6 +4,7 @@ from typing import Any
 _EXPORTS = {
     "api_passport_ocr": ("passport", "api_passport_ocr"),
     "api_get_draft": ("draft", "api_get_draft"),
+    "api_list_all_drafts": ("draft", "api_list_all_drafts"),
     "api_save_apply_info": ("apply", "api_save_apply_info"),
     "api_save_education_info": ("education", "api_save_education_info"),
     "api_save_family_info": ("family", "api_save_family_info"),
