@@ -384,7 +384,7 @@
         </div>
 
         <div id="curlCard" class="card hidden">
-          <div class="curl-layout" id="curlLayout">
+          <div class="curl-layout left-open" id="curlLayout">
             <!-- left column: "Ảnh yêu cầu ban đầu" of the curl being read (everyone), then the failed curls (ADMIN) -->
             <aside
               class="curl-fail"
@@ -443,13 +443,13 @@
               </div>
             </aside>
             <div class="curl-main">
-              <!-- the side columns start closed: these open / close them -->
+              <!-- left column (request image / failed curls) starts open, history closed: these open / close them -->
               <div class="curl-bar">
                 <button
                   type="button"
                   id="leftToggle"
-                  class="secondary side-toggle"
-                  aria-expanded="false"
+                  class="secondary side-toggle on"
+                  aria-expanded="true"
                 >
                   ‹ Ảnh yêu cầu ban đầu
                 </button>
