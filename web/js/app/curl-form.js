@@ -426,7 +426,8 @@ function renderCurlForm() {
     groups.push({ title: "Trường khác", note: "Trường hệ thống / ít dùng, giữ nguyên nếu không chắc.", closed: true, fields: rest.map((k) => [k, k, { type: typeof body[k] === "boolean" ? "bool" : body[k] !== null && typeof body[k] === "object" ? "json" : "text" }]) });
   for (const g of groups) {
     const sec = cfEl("details", "cf-group");
-    sec.open = !g.closed;
+    // open only a group that has something filled in (system / other fields stay closed)
+    sec.open = !g.closed && g.fields.some(([k]) => cfHasValue(body[k]));
     const head = cfEl("summary", "", g.title);
     head.append(cfEl("span", "cf-badge"));
     sec.append(head);
