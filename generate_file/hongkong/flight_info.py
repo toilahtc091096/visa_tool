@@ -94,8 +94,13 @@ def _render_pdf_reference(context: dict[str, Any], output_dir: Path) -> str:
         color = ((color_int >> 16 & 255) / 255, (color_int >> 8 & 255) / 255, (color_int & 255) / 255)
         start_size = fontsize or span.get("size", 12)
         fontname = "ArialBold" if font_path == bold else "Arial"
+        ascender = fitz.Font(fontfile=str(font_path)).ascender
+        baseline = span["origin"][1]
         current_size = start_size
         while current_size >= start_size * 0.72:
+            # Keep the source baseline: insert_textbox puts it at y0 + size * ascender.
+            top = baseline - current_size * ascender
+            rect = fitz.Rect(rect.x0, top, rect.x1, max(rect.y1, top + current_size * 1.3))
             spare = page.insert_textbox(
                 rect, value, fontname=fontname, fontfile=str(font_path), fontsize=current_size,
                 color=color, align=align, lineheight=1.0,
@@ -115,6 +120,9 @@ def render_flight_ticket_output_pdf(payload: dict[str, Any], output_dir: str | P
     """Render the new HK ticket layout directly from its source PDF."""
     arrival = parse_flight(payload.get("flight_arr", ""))
     departure = parse_flight(payload.get("flight_dep", ""))
+    # Top block is the outbound leg, bottom the return: the earlier date always goes on top.
+    if arrival["date"] > departure["date"]:
+        arrival["date"], departure["date"] = departure["date"], arrival["date"]
     passenger_data = payload.get("passengers") or []
     if passenger_data:
         passengers = [
