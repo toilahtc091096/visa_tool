@@ -88,7 +88,8 @@ def is_system_file(name: str, kind: str) -> bool:
 
 def render(kind: str, case: dict, output_dir: Path | None = None) -> bytes | None:
     """PDF of the ticket ("ve") or hotel booking ("dat_phong") made from the case (/run-hk body "case"),
-    with generate_file/hongkong (templates resources/hongkong/fl_hk.docx, ht_hk.docx).
+    with generate_file/hongkong, choosing one flight template (fl_hk.docx / hk_fl_2.docx)
+    or one hotel template (ht_hk.docx / hk_ht_2.docx) and filling it from the case trip.
 
     None while the trip lacks what it needs (flights for the ticket, entry date for the hotel).
     A copy stays in output_dir (default resources/hongkong/output/<passport>/) for staff to check.

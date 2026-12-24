@@ -24,8 +24,18 @@ def parse_flight(value: str) -> dict[str, Any]:
         raise ValueError(f"Thông tin chuyến bay không hợp lệ: {value!r}")
     day = datetime.strptime(match.group(2), "%d/%m/%Y").date()
     route = re.search(r"\b([A-Z]{3})-([A-Z]{3})\b", text)
-    number = re.sub(r"^VN", "", match.group(1))
-    return {"number": number, "date": day, "route": route.groups() if route else ("", "")}
+    flight_code = match.group(1)
+    number = re.sub(r"^VN", "", flight_code)
+    times = re.findall(r"\b\d{1,2}:\d{2}\b", text)
+    carrier = re.match(r"^([A-Z0-9]*?)(\d+)$", flight_code)
+    return {
+        "number": number,
+        "carrier_code": carrier.group(1) if carrier else "",
+        "date": day,
+        "route": route.groups() if route else ("", ""),
+        "departure_time": times[0] if times else "",
+        "arrival_time": times[1] if len(times) > 1 else "",
+    }
 
 
 def render_pdf(

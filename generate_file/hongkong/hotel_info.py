@@ -28,21 +28,25 @@ def render_hotel_output_pdf(payload: dict[str, Any], output_dir: str | Path) -> 
     hotel_address = re.sub(r"\s+STREET\b", " St", hotel_address, flags=re.IGNORECASE)
     hotel_name = hotel.get("name") or payload.get("hotel_name") or "Harbour Grand Kowloon"
     hotel_name = str(hotel_name).title()
+    hotel_name_cn = hotel.get("name_cn", "香港九龍海逸君綽酒店")
+    hotel_address_cn = hotel.get("address_cn", "香港紅磡德豐街20號")
+    hotel_phone = hotel.get("phone") or payload.get("hotel_phone") or "+852 2996 8020"
+    template_name = random.choice(("ht_hk.docx", "hk_ht_2.docx"))
 
     context = {
         "names": names,
         "client": ", ".join(names),
-        "guest_phone": payload.get("guest_phone", ""),
+        "guest_phone": hotel_phone,
         "book_id": f"{random.randint(100000000, 999999999)}",
         "book_ref": f"{random.randint(1000, 9999)}.{random.randint(100000, 999999)}",
         "member_id": str(random.randint(100000000, 999999999)),
         "country": "Vietnam / Việt Nam",
         "hotel_name": hotel_name,
-        "hotel_name_cn": hotel.get("name_cn", "香港九龍海逸君綽酒店"),
+        "hotel_name_cn": hotel_name_cn,
         "hotel_address": hotel_address,
-        "hotel_address_cn": hotel.get("address_cn", "香港紅磡德豐街20號"),
-        "hotel_phone": hotel.get("phone", "+852 2996 8020"),
-        "address_contact": f"{hotel.get('address_cn', '香港紅磡德豐街20號')}  |  Tel: {hotel.get('phone', '+852 2996 8020')}",
+        "hotel_address_cn": hotel_address_cn,
+        "hotel_phone": hotel_phone,
+        "address_contact": f"{hotel_address_cn}  |  Tel: {hotel_phone}",
         "extra_beds": 0,
         "number_of_children": 0,
         "room_type": hotel.get("room_type", "Superior"),
@@ -51,7 +55,7 @@ def render_hotel_output_pdf(payload: dict[str, Any], output_dir: str | Path) -> 
         "cancel_month": cancel_day.strftime("%B").upper(),
         "cancel_year": cancel_day.year,
         "cancel_days": 2,
-        "cancel_fee": 100,
+        "cancel_fee": 33 if template_name == "hk_ht_2.docx" else 100,
         "benefits": hotel.get("included_benefits", "Free Wi-Fi"),
         "first": first.day,
         "f_month_num": first.month,
@@ -71,4 +75,4 @@ def render_hotel_output_pdf(payload: dict[str, Any], output_dir: str | Path) -> 
         "promo": hotel.get("promotion", "Standard Rate"),
     }
     env = Environment(autoescape=True)
-    return str(render_pdf(TEMPLATES / "ht_hk.docx", context, Path(output_dir), "ht_hk", env))
+    return str(render_pdf(TEMPLATES / template_name, context, Path(output_dir), "ht_hk", env))
