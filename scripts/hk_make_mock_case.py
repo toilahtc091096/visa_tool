@@ -201,7 +201,7 @@ curl -sS -X POST "$HOST/run-hk" -H "X-Api-Key: $KEY" -H "Content-Type: applicati
 #   case.job       nhóm khách, nghề, nơi làm việc + địa chỉ, lương TB (VND), số dư (VND)
 #                  -> server đổi sang HK$ (tỷ giá env HKD_VND, mặc định 3370)
 #   case.trip      ngày đến, số ngày, số lần nhập cảnh S/D/T/M, khách sạn + địa chỉ,
-#                  chuyến bay "VN592 01/03/2027 10:25 HAN-HKG 13:30" (tối đa 50 ký tự),
+#                  chuyến bay "9G530 01/03/2027 08:55 HAN-HKG 11:55" (tối đa 50 ký tự),
 #                  itinerary "" = server tự viết tóm tắt, previous_hk / previous_visits (tối đa 3), companions
 #   case.files     [ tên file trong thư mục, kind ] ; kind quyết định mục trên ImmD:
 #                  passport -> TRAVEL_DOC, photo -> PHOTO, ve -> TRANSPORT_ARRANGE,

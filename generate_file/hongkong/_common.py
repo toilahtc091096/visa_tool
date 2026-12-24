@@ -17,7 +17,7 @@ TEMPLATES = ROOT / "resources" / "hongkong"
 
 
 def parse_flight(value: str) -> dict[str, Any]:
-    """Parse the case-builder format: VN592 01/03/2027 10:25 HAN-HKG 13:30."""
+    """Parse the case-builder format: 9G530 01/03/2027 08:55 HAN-HKG 11:55."""
     text = (value or "").upper().strip()
     match = re.search(r"^(\S+)\s+(\d{2}/\d{2}/\d{4})", text)
     if not match:
@@ -25,9 +25,9 @@ def parse_flight(value: str) -> dict[str, Any]:
     day = datetime.strptime(match.group(2), "%d/%m/%Y").date()
     route = re.search(r"\b([A-Z]{3})-([A-Z]{3})\b", text)
     flight_code = match.group(1)
-    number = re.sub(r"^VN", "", flight_code)
     times = re.findall(r"\b\d{1,2}:\d{2}\b", text)
     carrier = re.match(r"^([A-Z0-9]*?)(\d+)$", flight_code)
+    number = carrier.group(2) if carrier else flight_code  # 9G530 -> 530
     return {
         "code": flight_code,
         "number": number,

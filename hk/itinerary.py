@@ -87,7 +87,7 @@ def _arrival_evening(hotel: str, address: str) -> str:
 
 
 def _flight(text: str) -> dict:
-    """'VN592 01/03/2027 10:25 HAN-HKG 13:30' -> {no, date, times, airports}. Any part may be missing."""
+    """'9G530 01/03/2027 08:55 HAN-HKG 11:55' -> {no, date, times, airports}. Any part may be missing."""
     text = (text or "").upper()
     tokens = text.split()
     no = tokens[0] if tokens and not re.match(r"^\d{2}/\d{2}/\d{4}$", tokens[0]) else ""

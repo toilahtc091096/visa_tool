@@ -160,12 +160,12 @@ class ItineraryTest(unittest.TestCase):
         self.assertIn("Sample Hotel", p["days"][0]["lines"][1]["text"])
 
     def test_flight_times_and_home_city(self):
-        c = self.with_trip(flight_arr="VN592 01/03/2027 10:25 HAN-HKG 13:30", flight_dep="VN593 05/03/2027 14:30 HKG-HAN 15:35")
+        c = self.with_trip(flight_arr="9G530 01/03/2027 08:55 HAN-HKG 11:55", flight_dep="9G531 05/03/2027 12:55 HKG-HAN 14:00")
         p = itinerary.plan(c)
-        self.assertEqual(p["outbound"], "VN592, 01/03/2027, 10:25 (HAN) to 13:30 (HKG)")
-        self.assertEqual(p["return_flight"], "VN593, 05/03/2027, 14:30 (HKG) to 15:35 (HAN)")
+        self.assertEqual(p["outbound"], "9G530, 01/03/2027, 08:55 (HAN) to 11:55 (HKG)")
+        self.assertEqual(p["return_flight"], "9G531, 05/03/2027, 12:55 (HKG) to 14:00 (HAN)")
         self.assertEqual(p["days"][0]["title"], "DAY 1: HANOI - HONG KONG")
-        self.assertEqual(p["days"][-1]["lines"][-1]["label"], "14:30")
+        self.assertEqual(p["days"][-1]["lines"][-1]["label"], "12:55")
 
     def test_summary_fits_the_form(self):
         for days in (1, 3, 5, 7, 30):

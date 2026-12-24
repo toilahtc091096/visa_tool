@@ -532,8 +532,8 @@ dòng cũ trong lịch sử đánh dấu bỏ, chỉ dùng `ref_no` mới để 
     "tour": false,
     "accommodation": "HARBOUR GRAND KOWLOON",
     "accommodation_address": "20 TAK FUNG STREET, HUNG HOM",
-    "flight_arr": "VN592 01/03/2027",
-    "flight_dep": "VN593 05/03/2027",
+    "flight_arr": "9G530 01/03/2027",
+    "flight_dep": "9G531 05/03/2027",
     "itinerary": "",
     "previous_hk": [{ "date": "01/12/2023", "purpose": "VISIT" }],
     "previous_visits": [{ "date": "10/01/2024", "country": "JPN" }],
@@ -671,7 +671,7 @@ Route nằm ở `hk/web_routes.py`, `server.py` chỉ `include_router`.
   Ngày 1 = bay sang + nhận phòng, ngày cuối = trả phòng + bay về, các ngày giữa lần lượt: City tour, Lantau, Disneyland,
   The Peak, Ocean Park, Stanley, Kowloon, Sai Kung (dài hơn thì lặp lại). `leisureItineraryInfo` = bản tóm tắt ≤ 300 ký tự
   của cùng lịch trình (hoặc `trip.itinerary` nếu nhân viên tự gõ). `flight_arr` / `flight_dep` dạng
-  `VN592 01/03/2027 10:25 HAN-HKG 13:30` (tối đa 50 ký tự); có mã sân bay VN thì ghi đúng thành phố (HAN → HANOI), không có thì VIETNAM.
+  `9G530 01/03/2027 08:55 HAN-HKG 11:55` (tối đa 50 ký tự); có mã sân bay VN thì ghi đúng thành phố (HAN → HANOI), không có thì VIETNAM.
 - Kết quả dry run: `warnings`, `uploads` (tên, loại, mục ImmD, cỡ), `itinerary` (`summary`, `days`, `pdf`), `body` (body `drawFormA`, thumbnail và chữ ký rút gọn).
 - Kết quả chạy thật: `ref_no`, `save_expired_on`, `trn`, `ern`, `email`, `itinerary`, `db_id` (dòng trong `hk_applications`).
 - Lỗi ImmD sau khi đã upload: đóng phiên (tránh file thừa trên TRN cũ), mở phiên mới để chạy lại.
