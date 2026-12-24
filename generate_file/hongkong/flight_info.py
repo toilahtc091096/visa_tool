@@ -55,10 +55,7 @@ def _render_pdf_reference(context: dict[str, Any], output_dir: Path) -> str:
     add("01/01/2027", context["outbound_arrival_date"], rect=fitz.Rect(311, 419, 530, 443), size=16)
     add("Terminal: 1", f"Terminal: {context['outbound_arrival_terminal']}",
         rect=fitz.Rect(311, 443, 530, 467), size=16)
-    add("Airline:", "Airline:", rect=fitz.Rect(545, 358, 604, 382), size=16)
-    add("Airline:", context["outbound_airline"], rect=fitz.Rect(628, 358, 775, 382), size=16)
     add("Flight: 9G530", context["outbound_flight"], rect=fitz.Rect(545, 382, 775, 406), size=16)
-    add("Aircraft: 32Q", context["outbound_aircraft"], rect=fitz.Rect(545, 406, 775, 430), size=16)
 
     add("(Monday) 04/01/2027 Hong Kong - Ha Noi", context["return_heading"],
         rect=fitz.Rect(245, 480, 630, 504), size=16, align=fitz.TEXT_ALIGN_CENTER)
@@ -73,12 +70,7 @@ def _render_pdf_reference(context: dict[str, Any], output_dir: Path) -> str:
     add("04/01/2027", context["return_arrival_date"], rect=fitz.Rect(311, 567, 530, 591), size=16)
     add("Terminal: 2", f"Terminal: {context['return_arrival_terminal']}", occurrence=1,
         rect=fitz.Rect(311, 591, 530, 615), size=16)
-    add("Airline:", "Airline:", occurrence=1, rect=fitz.Rect(545, 506, 604, 530), size=16)
-    add("Airline:", context["return_airline"], occurrence=1,
-        rect=fitz.Rect(628, 506, 775, 530), size=16)
     add("Flight: 9G531", context["return_flight"], rect=fitz.Rect(545, 530, 775, 554), size=16)
-    add("Aircraft: 32Q", context["return_aircraft"], occurrence=1,
-        rect=fitz.Rect(545, 554, 775, 578), size=16)
     add("https://onlineticket.com.vn/MatVe/PRO/261203BKCD2226SH11923/EN",
         "https://onlineticket.com.vn", rect=fitz.Rect(22, 1163, 310, 1178), size=8)
 
@@ -123,23 +115,38 @@ def render_flight_ticket_output_pdf(payload: dict[str, Any], output_dir: str | P
     """Render the new HK ticket layout directly from its source PDF."""
     arrival = parse_flight(payload.get("flight_arr", ""))
     departure = parse_flight(payload.get("flight_dep", ""))
-    names = [str(name).strip().upper() for name in payload.get("names", []) if str(name).strip()]
+    passenger_data = payload.get("passengers") or []
+    if passenger_data:
+        passengers = [
+            {"name": str(person.get("name", "")).strip().upper(),
+             "sex": str(person.get("sex", "")).strip().upper()}
+            for person in passenger_data if str(person.get("name", "")).strip()
+        ]
+    else:
+        raw_names = [str(name).strip().upper() for name in payload.get("names", []) if str(name).strip()]
+        sexes = payload.get("sexes", [])
+        passengers = [
+            {"name": name, "sex": str(sexes[i] if i < len(sexes) else "").strip().upper()}
+            for i, name in enumerate(raw_names)
+        ]
+    names = [person["name"] for person in passengers]
     if not names:
         raise ValueError("Thiếu tên hành khách cho vé Hồng Kông")
     booking_id = "".join(choice("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") for _ in range(6))
-    carrier_names = {"VN": "Vietnam Airlines", "9G": "Sun PhuQuoc Airways"}
     cities = {"HAN": "Ha Noi", "HKG": "Hong Kong"}
     arrive_from, arrive_to = arrival["route"]
     depart_from, depart_to = departure["route"]
-    arrive_airline = carrier_names.get(arrival["carrier_code"], arrival["carrier_code"])
-    departure_airline = carrier_names.get(departure["carrier_code"], departure["carrier_code"])
     arrive_city = cities.get(arrive_from, arrive_from or "Ha Noi")
     arrive_destination = cities.get(arrive_to, arrive_to or "Hong Kong")
     departure_city = cities.get(depart_from, depart_from or "Hong Kong")
     departure_destination = cities.get(depart_to, depart_to or "Ha Noi")
     now = datetime.now()
     issued_at = f"{now:%H:%M} {now.day}/{now:%m/%y}"
-    passenger = "  (MR) " + " / ".join(names)
+    titles = {"M": "MR", "F": "MRS"}
+    passenger = " / ".join(
+        f"({titles[person['sex']]}) {person['name']}" if person["sex"] in titles else person["name"]
+        for person in passengers
+    )
     context = {
         "names": names,
         "booking_id": booking_id,
@@ -162,7 +169,6 @@ def render_flight_ticket_output_pdf(payload: dict[str, Any], output_dir: str | P
         "arrive_arrival_time": arrival["arrival_time"],
         "arrive_depart_terminal": "2",
         "arrive_arrival_terminal": "1",
-        "arrive_airline": carrier_names.get(arrival["carrier_code"], arrival["carrier_code"]),
         "arrive_aircraft": "",
         "departure_day": departure["date"].day,
         "departure_month_MMM": departure["date"].strftime("%b").upper(),
@@ -176,7 +182,6 @@ def render_flight_ticket_output_pdf(payload: dict[str, Any], output_dir: str | P
         "departure_arrival_time": departure["arrival_time"],
         "departure_depart_terminal": "1",
         "departure_arrival_terminal": "2",
-        "departure_airline": carrier_names.get(departure["carrier_code"], departure["carrier_code"]),
         "departure_aircraft": "",
         "bags_ticket_number": "",
         "reservation_url": "",
@@ -189,9 +194,7 @@ def render_flight_ticket_output_pdf(payload: dict[str, Any], output_dir: str | P
         "outbound_arrival": f"Arrival Time: {arrival['arrival_time']}",
         "outbound_arrival_date": arrival["date"].strftime("%d/%m/%Y"),
         "outbound_arrival_terminal": "1",
-        "outbound_airline": arrive_airline,
         "outbound_flight": f"Flight: {arrival['code']}",
-        "outbound_aircraft": f"Aircraft: {'32Q' if arrival['carrier_code'] == '9G' else '321'}",
         "return_heading": f"({departure['date']:%A}) {departure['date']:%d/%m/%Y} {departure_city} - {departure_destination}",
         "return_origin": f"{departure_city} ({depart_from or 'HKG'})",
         "return_departure": f"Depart Time: {departure['departure_time']}",
@@ -201,8 +204,6 @@ def render_flight_ticket_output_pdf(payload: dict[str, Any], output_dir: str | P
         "return_arrival": f"Arrival Time: {departure['arrival_time']}",
         "return_arrival_date": departure["date"].strftime("%d/%m/%Y"),
         "return_arrival_terminal": "2",
-        "return_airline": departure_airline,
         "return_flight": f"Flight: {departure['code']}",
-        "return_aircraft": f"Aircraft: {'32Q' if departure['carrier_code'] == '9G' else '321'}",
     }
     return _render_pdf_reference(context, Path(output_dir))

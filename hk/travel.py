@@ -96,16 +96,23 @@ def render(kind: str, case: dict, output_dir: Path | None = None) -> bytes | Non
     """
     applicant = case.get("applicant") or {}
     trip = case.get("trip") or {}
-    names = [" ".join(x for x in (applicant.get("surname"), applicant.get("given_names")) if x)]
-    names.extend(" ".join(x for x in (c.get("surname"), c.get("given_names")) if x)
-                 for c in trip.get("companions", []))
+    passengers = [{
+        "name": " ".join(x for x in (applicant.get("surname"), applicant.get("given_names")) if x),
+        "sex": applicant.get("sex"),
+    }]
+    passengers.extend({
+        "name": " ".join(x for x in (c.get("surname"), c.get("given_names")) if x),
+        "sex": c.get("sex"),
+    } for c in trip.get("companions", []))
+    passengers = [p for p in passengers if p["name"].strip()]
+    names = [p["name"] for p in passengers]
     out = output_dir or ROOT / "resources" / "hongkong" / "output" / (applicant.get("passport_no") or "unknown")
     if kind == "ve":
         if not (trip.get("flight_arr") and trip.get("flight_dep")):
             return None
         from generate_file.hongkong.flight_info import render_flight_ticket_output_pdf
         path = render_flight_ticket_output_pdf(
-            {"names": names, "flight_arr": trip["flight_arr"], "flight_dep": trip["flight_dep"]}, out)
+            {"passengers": passengers, "flight_arr": trip["flight_arr"], "flight_dep": trip["flight_dep"]}, out)
     elif kind == "dat_phong":
         if not trip.get("entry_date"):
             return None
