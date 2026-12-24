@@ -263,8 +263,8 @@ Code các node Code = `hk/n8n_src/hk_lib.js` + `hk/n8n_src/nodes/*.js`; sửa �
 **Chính sách sinh file thông tin:** không giới hạn số lượng file hoặc số lần sinh. Có thể tạo các file thông tin phục vụ nhân viên và hồ sơ như lịch trình, tóm tắt chuyến đi, thư giải trình, checklist; lưu để xem/tải xuống theo hồ sơ. Giới hạn dung lượng và số file ở mục ImmD chỉ áp dụng cho file tải lên ImmD, không áp dụng cho việc sinh/lưu file thông tin nội bộ.
 
 - `hk/travel.py`: nguồn vé + phòng. `SOURCE` tạm = file gốc người dùng đưa (chốt 15/12): `resources/hongkong/he_thong/ve.pdf`
-  và `dat_phong.pdf` (2 file .docx gốc đã xoá khỏi repo 16/12), chuyến cố định VN592 HAN 10:25 → HKG 13:30,
-  VN593 HKG 14:30 → HAN 15:35, khách sạn HARBOUR GRAND KOWLOON, 20 TAK FUNG STREET, WHAMPOA GARDEN, HUNG HOM, KOWLOON.
+  và `dat_phong.pdf` (2 file .docx gốc đã xoá khỏi repo 16/12), chuyến cố định theo mẫu hk_fl_2.pdf: 9G530 HAN 08:55 → HKG 11:55,
+  9G531 HKG 12:55 → HAN 14:00, khách sạn HARBOUR GRAND KOWLOON, 20 TAK FUNG STREET, WHAMPOA GARDEN, HUNG HOM, KOWLOON.
   Ngày bay = ngày đến / ngày đến + số ngày − 1. **Hai file này là dữ liệu mẫu phục vụ kiểm thử.**
   Có thể thay nguồn dữ liệu mẫu bằng dữ liệu do hệ thống tạo; giữ nguyên `trip_fields()` trả về.
 - `hk/case_builder.py` `build(job)`: form hỏi khách (email, điện thoại, hôn nhân, nhóm, ngày, người đi cùng chọn file `cv_*`)

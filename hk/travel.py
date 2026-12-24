@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 from pathlib import Path
-from secrets import choice
+from secrets import choice, randbelow
 
 from hk.models import parse_date
 
@@ -19,31 +19,23 @@ FILES_DIR = ROOT / "resources" / "hongkong" / "he_thong"
 
 # What the system gives for one trip. Hotel names/addresses are resolved through ImmD addresslookup.
 _FILES = {"ve": "ve.pdf", "dat_phong": "dat_phong.pdf"}  # in FILES_DIR
-_FLIGHTS = [
-    {
-        "arr": {"no": "VN592", "from": "HAN", "dep_time": "10:25", "arr_time": "13:30"},
-        "dep": {"no": "VN593", "to": "HAN", "dep_time": "14:30", "arr_time": "15:35"},
-    },
-    {
-        "arr": {"no": "VN594", "from": "HAN", "dep_time": "12:45", "arr_time": "15:50"},
-        "dep": {"no": "VN595", "to": "HAN", "dep_time": "16:50", "arr_time": "17:55"},
-    },
-    {
-        "arr": {"no": "VN596", "from": "HAN", "dep_time": "08:15", "arr_time": "11:20"},
-        "dep": {"no": "VN597", "to": "HAN", "dep_time": "18:10", "arr_time": "19:15"},
-    },
-]
-FLIGHT = choice(_FLIGHTS)
+# Flights of the sample ticket resources/hongkong/hk_fl_2.pdf (the layout the ticket is rendered on):
+# carrier and times as there, the 3-digit number is drawn on every trip_fields call (see random_flight).
+CARRIER = "9G"
+FLIGHT = {
+    "arr": {"from": "HAN", "dep_time": "08:55", "arr_time": "11:55"},
+    "dep": {"to": "HAN", "dep_time": "12:55", "arr_time": "14:00"},
+}
 SOURCES = [
-    {"label": "file goc tam (resources/hongkong/he_thong)", "files": _FILES, **FLIGHT,
+    {"label": "file goc tam (resources/hongkong/he_thong)", "files": _FILES,
      "hotel": "HARBOUR GRAND KOWLOON", "hotel_address": "20 TAK FUNG STREET, WHAMPOA GARDEN, HUNG HOM, KOWLOON"},
-    {"label": "khach san tra cuu Hong Kong", "files": _FILES, **FLIGHT,
+    {"label": "khach san tra cuu Hong Kong", "files": _FILES,
      "hotel": "HARBOUR PLAZA METROPOLIS", "hotel_address": "7 METROPOLIS DRIVE, HUNG HOM, KOWLOON"},
-    {"label": "khach san tra cuu Hong Kong", "files": _FILES, **FLIGHT,
+    {"label": "khach san tra cuu Hong Kong", "files": _FILES,
      "hotel": "HARBOUR PLAZA 8 DEGREES", "hotel_address": "199 KOWLOON CITY ROAD, TOKWAWAN, KOWLOON"},
-    {"label": "khach san tra cuu Hong Kong", "files": _FILES, **FLIGHT,
+    {"label": "khach san tra cuu Hong Kong", "files": _FILES,
      "hotel": "KERRY HOTEL HONG KONG", "hotel_address": "38 HUNG LUEN ROAD, HUNG HOM BAY, KOWLOON"},
-    {"label": "khach san tra cuu Hong Kong", "files": _FILES, **FLIGHT,
+    {"label": "khach san tra cuu Hong Kong", "files": _FILES,
      "hotel": "THE KOWLOON HOTEL", "hotel_address": "19-21 NATHAN ROAD, TSIM SHA TSUI, KOWLOON"},
 ]
 SOURCE = choice(SOURCES)
@@ -59,19 +51,26 @@ def suggest_entry(today: date | None = None) -> date:
     return (today or date.today()) + timedelta(days=SUGGEST_DAYS)
 
 
+def random_flight() -> tuple[str, str]:
+    """('9G530', '9G531'): random even 3-digit outbound number, the return flight is the next one."""
+    n = 100 + 2 * randbelow(450)  # 100, 102, ... 998
+    return f"{CARRIER}{n:03d}", f"{CARRIER}{n + 1:03d}"
+
+
 def trip_fields(entry_date: str, days: int) -> dict[str, str]:
     """accommodation, accommodation_address, flight_arr, flight_dep of models.Trip for these dates.
 
-    Flights use the format hk/itinerary.py reads: 'VN592 01/03/2027 10:25 HAN-HKG 13:30'.
+    Flights use the format hk/itinerary.py reads: '9G530 01/03/2027 08:55 HAN-HKG 11:55'.
     """
     start = parse_date(entry_date)
     end = start + timedelta(days=max(int(days), 1) - 1)
-    a, d = SOURCE["arr"], SOURCE["dep"]
+    a, d = FLIGHT["arr"], FLIGHT["dep"]
+    no_arr, no_dep = random_flight()
     return {
         "accommodation": SOURCE["hotel"],
         "accommodation_address": SOURCE["hotel_address"],
-        "flight_arr": f"{a['no']} {start:%d/%m/%Y} {a['dep_time']} {a['from']}-HKG {a['arr_time']}",
-        "flight_dep": f"{d['no']} {end:%d/%m/%Y} {d['dep_time']} HKG-{d['to']} {d['arr_time']}",
+        "flight_arr": f"{no_arr} {start:%d/%m/%Y} {a['dep_time']} {a['from']}-HKG {a['arr_time']}",
+        "flight_dep": f"{no_dep} {end:%d/%m/%Y} {d['dep_time']} HKG-{d['to']} {d['arr_time']}",
     }
 
 

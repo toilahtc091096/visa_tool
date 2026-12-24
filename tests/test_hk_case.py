@@ -42,11 +42,29 @@ def job(result=RESULT, form=FORM, status="done"):
             "draft_json": {"form": form}, "result_json": {"files": result}}
 
 
+# The flight number is random on every call (travel.random_flight): fixed here so the tests can compare.
+_FIXED_FLIGHT = mock.patch("hk.travel.random_flight", new=lambda: ("9G530", "9G531"))
+
+
+def setUpModule():
+    _FIXED_FLIGHT.start()
+
+
+def tearDownModule():
+    _FIXED_FLIGHT.stop()
+
+
 class TravelTest(unittest.TestCase):
+    def test_random_flight_changes_per_call(self):
+        with mock.patch.object(travel, "randbelow", side_effect=[215, 7]):
+            first, second = _FIXED_FLIGHT.temp_original(), _FIXED_FLIGHT.temp_original()
+        self.assertEqual(first, ("9G530", "9G531"))
+        self.assertEqual(second, ("9G114", "9G115"))
+
     def test_trip_fields_follow_dates(self):
         t = travel.trip_fields("01/03/2027", 5)
-        self.assertEqual(t["flight_arr"], "VN592 01/03/2027 10:25 HAN-HKG 13:30")
-        self.assertEqual(t["flight_dep"], "VN593 05/03/2027 14:30 HKG-HAN 15:35")
+        self.assertEqual(t["flight_arr"], "9G530 01/03/2027 08:55 HAN-HKG 11:55")
+        self.assertEqual(t["flight_dep"], "9G531 05/03/2027 12:55 HKG-HAN 14:00")
         self.assertEqual(t["accommodation"], "HARBOUR GRAND KOWLOON")
 
     def test_suggest_entry_2_to_3_months(self):
@@ -70,7 +88,7 @@ class CaseBuilderTest(unittest.TestCase):
         self.assertEqual(c["applicant"]["address_lines"], ["SO 1 PHO MAU", "PHUONG MAU", "HA NOI"])
         self.assertEqual((c["job"]["deposit_vnd"], c["job"]["salary_vnd_avg"]), (200000000, 25000000))
         self.assertEqual(c["trip"]["previous_visits"], [{"date": "10/01/2024", "country": "JAPAN"}])
-        self.assertEqual(c["trip"]["flight_dep"], "VN593 05/03/2027 14:30 HKG-HAN 15:35")
+        self.assertEqual(c["trip"]["flight_dep"], "9G531 05/03/2027 12:55 HKG-HAN 14:00")
         kinds = {f["name"]: f["kind"] for f in c["files"]}
         self.assertEqual((kinds["ve_he_thong.pdf"], kinds["dat_phong_he_thong.pdf"]), ("ve", "dat_phong"))
         self.assertNotIn("chu_ky.png", kinds)
@@ -103,7 +121,7 @@ class CaseBuilderTest(unittest.TestCase):
         out = case_builder.build(job(RESULT + [leave]), today=date(2026, 12, 15))
         t = out["body"]["case"]["trip"]
         self.assertEqual((t["entry_date"], t["days"]), ("21/03/2027", 4))
-        self.assertEqual(t["flight_dep"], "VN593 24/03/2027 14:30 HKG-HAN 15:35")
+        self.assertEqual(t["flight_dep"], "9G531 24/03/2027 12:55 HKG-HAN 14:00")
         self.assertTrue(any("đơn xin nghỉ" in n for n in out["notes"]))
         self.assertIn("run_hk_hk-abcd1234.json", out["curl"])
         self.assertEqual(out["missing"], [])
@@ -180,8 +198,8 @@ class CaseDryRunTest(unittest.TestCase):
         body["local_folder"] = self.folder.relative_to(ROOT).as_posix()
         r = run.run(RunHkRequest.model_validate(body), self.store)
         form = r["body"]["form1003A"]
-        self.assertIn("VN592", form["flightInfoArr"])
-        self.assertIn("VN593", form["flightInfoDep"])
+        self.assertIn("9G530", form["flightInfoArr"])
+        self.assertIn("9G531", form["flightInfoDep"])
         ups = {u["name"]: u["file_type"] for u in r["uploads"]}
         self.assertEqual(ups["ve_he_thong.pdf"], "TRANSPORT_ARRANGE")      # + hotel + itinerary, merged
         self.assertNotIn("dat_phong_he_thong.pdf", ups)
