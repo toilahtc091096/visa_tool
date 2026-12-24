@@ -29,6 +29,7 @@ def parse_flight(value: str) -> dict[str, Any]:
     times = re.findall(r"\b\d{1,2}:\d{2}\b", text)
     carrier = re.match(r"^([A-Z0-9]*?)(\d+)$", flight_code)
     return {
+        "code": flight_code,
         "number": number,
         "carrier_code": carrier.group(1) if carrier else "",
         "date": day,
