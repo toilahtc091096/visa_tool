@@ -12,7 +12,7 @@ and saved again under the same reference (newReference false), keeping its trn /
 already on ImmD (same slot + name; only new or "reupload" files and the merged ticket + hotel + itinerary
 are uploaded, the dropped ones deleted after the save). Dry run + edit + session_id: reads the saved application and lists what would change.
 
-Both: the ticket + hotel booking are made from the body (add_travel, generate_file/hongkong) unless the
+Both: ticket and hotel PDFs are rendered from separate variable-filled DOCX/Jinja templates unless the
 customer gave their own; unless the case already has a file of kind "lich_trinh", the itinerary PDF is made from
 hk/templates/itinerary.docx (hk/itinerary.py), added as OTHER "lich_trinh.pdf" and a copy is
 written to resources/hongkong/output/<passport>/ for staff to check.
@@ -235,8 +235,10 @@ def signature_b64(case: HkCase, blobs: dict[str, bytes]) -> str:
 
 
 def add_travel(case: HkCase, blobs: dict[str, bytes]) -> HkCase:
-    """Ticket + hotel booking made from the body (travel.render: generate_file/hongkong fl_hk / ht_hk), then
-    merged with the itinerary by merge_travel. A ticket / hotel file the customer gave (another name) is kept."""
+    """Render ticket + hotel pages from separate DOCX/Jinja templates, then merge with the itinerary.
+
+    A ticket / hotel file the customer gave (another name) is kept.
+    """
     files = list(case.files)
     for kind, label in (("ve", "vé máy bay"), ("dat_phong", "xác nhận đặt phòng")):
         own = [f for f in files if f.kind == kind]

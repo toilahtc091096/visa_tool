@@ -1,10 +1,6 @@
-"""Ticket + hotel of a Hong Kong case (docs/hk_spec.md 3.1 A, HK-F4).
+"""Ticket + hotel documents for a Hong Kong case (docs/hk_spec.md 3.1 A, HK-F4).
 
-The ticket and the hotel booking come from the system that makes them, not from the customer's folder,
-and n8n does not read them. Until that system is wired in, SOURCE is the original files the user gave
-(resources/hongkong/he_thong/, PDF of Ve_VNA_*.docx and ve_bandau_*.docx): fixed flights + hotel, the
-dates follow the trip. Test only: those files carry another name and other dates, never Submit a case
-made with them.
+Render the ticket and hotel from separate variable-filled DOCX templates. The itinerary uses its own Jinja DOCX. hk/run.py merges the three PDFs in order.
 """
 from __future__ import annotations
 
@@ -86,13 +82,7 @@ def is_system_file(name: str, kind: str) -> bool:
 
 
 def render(kind: str, case: dict, output_dir: Path | None = None) -> bytes | None:
-    """PDF of the ticket ("ve") or hotel booking ("dat_phong") made from the case (/run-hk body "case"),
-    with generate_file/hongkong, using the new flight template and choosing one of two
-    hotel profiles and layouts; hk_ht_2 is filled directly on its source PDF.
-
-    None while the trip lacks what it needs (flights for the ticket, entry date for the hotel).
-    A copy stays in output_dir (default resources/hongkong/output/<passport>/) for staff to check.
-    """
+    """Render one variable-filled DOCX to PDF: flight, hotel, or nothing when incomplete."""
     applicant = case.get("applicant") or {}
     trip = case.get("trip") or {}
     passengers = [{
@@ -103,15 +93,19 @@ def render(kind: str, case: dict, output_dir: Path | None = None) -> bytes | Non
         "name": " ".join(x for x in (c.get("surname"), c.get("given_names")) if x),
         "sex": c.get("sex"),
     } for c in trip.get("companions", []))
-    passengers = [p for p in passengers if p["name"].strip()]
-    names = [p["name"] for p in passengers]
+    passengers = [person for person in passengers if person["name"].strip()]
+    names = [person["name"] for person in passengers]
     out = output_dir or ROOT / "resources" / "hongkong" / "output" / (applicant.get("passport_no") or "unknown")
+
     if kind == "ve":
         if not (trip.get("flight_arr") and trip.get("flight_dep")):
             return None
         from generate_file.hongkong.flight_info import render_flight_ticket_output_pdf
-        path = render_flight_ticket_output_pdf(
-            {"passengers": passengers, "flight_arr": trip["flight_arr"], "flight_dep": trip["flight_dep"]}, out)
+        path = render_flight_ticket_output_pdf({
+            "passengers": passengers,
+            "flight_arr": trip["flight_arr"],
+            "flight_dep": trip["flight_dep"],
+        }, out)
     elif kind == "dat_phong":
         if not trip.get("entry_date"):
             return None
@@ -119,10 +113,13 @@ def render(kind: str, case: dict, output_dir: Path | None = None) -> bytes | Non
         first = parse_date(trip["entry_date"])
         end = first + timedelta(days=max(int(trip.get("days") or DEFAULT_DAYS), 2) - 1)
         path = render_hotel_output_pdf({
-            "names": names, "first": first, "end": end,
-            "hotel_name": trip.get("accommodation"), "hotel_address": trip.get("accommodation_address"),
+            "names": names,
+            "first": first,
+            "end": end,
+            "hotel_name": trip.get("accommodation"),
+            "hotel_address": trip.get("accommodation_address"),
             "guest_phone": applicant.get("phone", ""),
         }, out)
     else:
-        raise ValueError(f"kind không phải vé / phòng: {kind}")
+        raise ValueError(f"kind khong phai ve / phong: {kind}")
     return Path(path).read_bytes()

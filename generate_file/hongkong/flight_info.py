@@ -5,115 +5,9 @@ from random import choice
 from pathlib import Path
 from typing import Any
 
-import fitz
+from jinja2 import Environment
 
-from generate_file.hongkong._common import TEMPLATES, parse_flight
-
-
-def _render_pdf_reference(context: dict[str, Any], output_dir: Path) -> str:
-    """Fill the original Hong Kong ticket PDF without Word reflowing its fixed layout."""
-    source = TEMPLATES / "hk_fl_2.pdf"
-    output_dir.mkdir(parents=True, exist_ok=True)
-    target = output_dir / "fl_hk.pdf"
-    pdf = fitz.open(source)
-    page = pdf[0]
-    spans = [
-        span
-        for block in page.get_text("dict")["blocks"]
-        for line in block.get("lines", [])
-        for span in line.get("spans", [])
-        if span.get("text", "").strip()
-    ]
-
-    def span_for(text: str, occurrence: int = 0) -> dict:
-        matches = [span for span in spans if span["text"].strip() == text]
-        if len(matches) <= occurrence:
-            raise ValueError(f"Missing ticket source text: {text!r} #{occurrence + 1}")
-        return matches[occurrence]
-
-    fields: list[tuple[dict, str, fitz.Rect | None, float | None, int]] = []
-
-    def add(source_text: str, value: str, occurrence: int = 0, *, rect=None, size=None, align=fitz.TEXT_ALIGN_LEFT):
-        fields.append((span_for(source_text, occurrence), str(value), rect, size, align))
-
-    add("22:26 3/12/26", context["issued_at"], rect=fitz.Rect(22, 12, 120, 27), size=8)
-    add("DOU6B7_NGO-QUANG-TUNG_Reservation_Details", context["file_label"],
-        rect=fitz.Rect(365, 12, 650, 27), size=8)
-    add("DOU6B7", context["booking_id"], rect=fitz.Rect(125, 110, 295, 148), size=28,
-        align=fitz.TEXT_ALIGN_CENTER)
-    add("(MR)  NGO QUANG TUNG", context["passenger"], rect=fitz.Rect(80, 258, 510, 280), size=14)
-
-    add("(Friday) 01/01/2027 Ha Noi - Hong Kong", context["outbound_heading"],
-        rect=fitz.Rect(245, 331, 630, 355), size=16, align=fitz.TEXT_ALIGN_CENTER)
-    add("Ha Noi (HAN)", context["outbound_origin"], rect=fitz.Rect(70, 368, 290, 392), size=16)
-    add("Depart Time: 08:55", context["outbound_departure"], rect=fitz.Rect(70, 395, 290, 419), size=16)
-    add("01/01/2027 (Friday)", context["outbound_departure_date"], rect=fitz.Rect(70, 419, 290, 443), size=16)
-    add("Terminal: 2", f"Terminal: {context['outbound_departure_terminal']}",
-        rect=fitz.Rect(70, 443, 290, 467), size=16)
-    add("Hong Kong (HKG)", context["outbound_destination"], rect=fitz.Rect(311, 368, 530, 392), size=16)
-    add("Arrival Time: 11:55", context["outbound_arrival"], rect=fitz.Rect(311, 395, 530, 419), size=16)
-    add("01/01/2027", context["outbound_arrival_date"], rect=fitz.Rect(311, 419, 530, 443), size=16)
-    add("Terminal: 1", f"Terminal: {context['outbound_arrival_terminal']}",
-        rect=fitz.Rect(311, 443, 530, 467), size=16)
-    add("Flight: 9G530", context["outbound_flight"], rect=fitz.Rect(545, 382, 775, 406), size=16)
-
-    add("(Monday) 04/01/2027 Hong Kong - Ha Noi", context["return_heading"],
-        rect=fitz.Rect(245, 480, 630, 504), size=16, align=fitz.TEXT_ALIGN_CENTER)
-    add("Hong Kong (HKG)", context["return_origin"], occurrence=1,
-        rect=fitz.Rect(70, 516, 290, 540), size=16)
-    add("Depart Time: 12:55", context["return_departure"], rect=fitz.Rect(70, 543, 290, 567), size=16)
-    add("04/01/2027 (Monday)", context["return_departure_date"], rect=fitz.Rect(70, 567, 290, 591), size=16)
-    add("Terminal: 1", f"Terminal: {context['return_departure_terminal']}", occurrence=1,
-        rect=fitz.Rect(70, 591, 290, 615), size=16)
-    add("Ha Noi (HAN)", context["return_destination"], occurrence=1, rect=fitz.Rect(311, 516, 530, 540), size=16)
-    add("Arrival Time: 14:00", context["return_arrival"], rect=fitz.Rect(311, 543, 530, 567), size=16)
-    add("04/01/2027", context["return_arrival_date"], rect=fitz.Rect(311, 567, 530, 591), size=16)
-    add("Terminal: 2", f"Terminal: {context['return_arrival_terminal']}", occurrence=1,
-        rect=fitz.Rect(311, 591, 530, 615), size=16)
-    add("Flight: 9G531", context["return_flight"], rect=fitz.Rect(545, 530, 775, 554), size=16)
-    add("https://onlineticket.com.vn/MatVe/PRO/261203BKCD2226SH11923/EN",
-        "https://onlineticket.com.vn", rect=fitz.Rect(22, 1163, 310, 1178), size=8)
-
-    for span, _, _, _, _ in fields:
-        source_rect = fitz.Rect(span["bbox"])
-        page.add_redact_annot(
-            fitz.Rect(source_rect.x0 - 0.35, source_rect.y0 - 0.35,
-                      source_rect.x1 + 0.35, source_rect.y1 + 0.35),
-            fill=False,
-        )
-    page.apply_redactions(images=0, graphics=0)
-
-    regular = Path("C:/Windows/Fonts/arial.ttf")
-    bold = Path("C:/Windows/Fonts/arialbd.ttf")
-    for span, value, box, fontsize, align in fields:
-        source_rect = box or fitz.Rect(span["bbox"])
-        rect = fitz.Rect(source_rect.x0 - 0.5, source_rect.y0 - 1.5,
-                         source_rect.x1 + 0.5, source_rect.y1 + 1.5)
-        font_path = bold if span.get("flags", 0) & 16 else regular
-        color_int = span.get("color", 0)
-        color = ((color_int >> 16 & 255) / 255, (color_int >> 8 & 255) / 255, (color_int & 255) / 255)
-        start_size = fontsize or span.get("size", 12)
-        fontname = "ArialBold" if font_path == bold else "Arial"
-        ascender = fitz.Font(fontfile=str(font_path)).ascender
-        baseline = span["origin"][1]
-        current_size = start_size
-        while current_size >= start_size * 0.72:
-            # Keep the source baseline: insert_textbox puts it at y0 + size * ascender.
-            top = baseline - current_size * ascender
-            rect = fitz.Rect(rect.x0, top, rect.x1, max(rect.y1, top + current_size * 1.3))
-            spare = page.insert_textbox(
-                rect, value, fontname=fontname, fontfile=str(font_path), fontsize=current_size,
-                color=color, align=align, lineheight=1.0,
-            )
-            if spare >= 0:
-                break
-            current_size -= 0.5
-        else:
-            page.insert_textbox(rect, value, fontname="helv", fontsize=start_size * 0.72,
-                                color=color, align=align, lineheight=1.0)
-    pdf.save(target, garbage=4, deflate=True)
-    pdf.close()
-    return str(target)
+from generate_file.hongkong._common import TEMPLATES, parse_flight, render_pdf
 
 
 def render_flight_ticket_output_pdf(payload: dict[str, Any], output_dir: str | Path) -> str:
@@ -152,8 +46,10 @@ def render_flight_ticket_output_pdf(payload: dict[str, Any], output_dir: str | P
     issued_at = f"{now:%H:%M} {now.day}/{now:%m/%y}"
     titles = {"M": "MR", "F": "MRS"}
     passenger = " / ".join(
-        f"({titles[person['sex']]}) {person['name']}" if person["sex"] in titles else person["name"]
-        for person in passengers
+        (f"({titles[person['sex']]}) " if person["sex"] in titles else "") + person["name"]
+        if index == 0 else
+        f"{index + 1}." + (f"({titles[person['sex']]}) " if person["sex"] in titles else "") + person["name"]
+        for index, person in enumerate(passengers)
     )
     context = {
         "names": names,
@@ -214,4 +110,15 @@ def render_flight_ticket_output_pdf(payload: dict[str, Any], output_dir: str | P
         "return_arrival_terminal": "2",
         "return_flight": f"Flight: {departure['code']}",
     }
-    return _render_pdf_reference(context, Path(output_dir))
+    context.update({
+        "issued_time": now.strftime("%H:%M"),
+        "issued_date": f"{now.day}/{now:%m/%y}",
+        "outbound_flight": f"Flight: {arrival['code']}",
+        "outbound_departure": f"Depart Time: {arrival['departure_time']}",
+        "outbound_arrival": f"Arrival Time: {arrival['arrival_time']}",
+        "return_flight": f"Flight: {departure['code']}",
+        "return_departure": f"Depart Time: {departure['departure_time']}",
+        "return_arrival": f"Arrival Time: {departure['arrival_time']}",
+    })
+    return str(render_pdf(TEMPLATES / "hk_flight_template.docx", context, Path(output_dir),
+                          "fl_hk", Environment(autoescape=True)))
