@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import os
 import re
 import zipfile
 from datetime import date, datetime
 from pathlib import Path
+import fitz
 from typing import Any
 
 from docxtpl import DocxTemplate
@@ -54,49 +56,69 @@ def render_pdf(
     output_dir.mkdir(parents=True, exist_ok=True)
     docx_path = output_dir / f"{output_name}.docx"
     pdf_path = output_dir / f"{output_name}.pdf"
-    # The legacy hotel template uses curly quotes in its join filter; fix a temporary copy.
-    normalized = output_dir / f".{output_name}_template.docx"
-    source = template
-    if template.name == "ht_hk.docx":
-        textbox_values = {
-            "{{guest_phone}}": context.get("guest_phone", ""),
-            "{{hotel_name}}": context.get("hotel_name", ""),
-            "{{hotel_name_cn}}": context.get("hotel_name_cn", ""),
-            "{{hotel_address}}": context.get("hotel_address", ""),
-            "{{address_contact}}": context.get("address_contact", ""),
-            "{{rooms}}": str((len(context.get("names", [])) + 1) // 2),
-            "{{beds}}": str(context.get("extra_beds", 0)),
-            "{{adults}}": str(len(context.get("names", []))),
-            "{{children}}": str(context.get("number_of_children", 0)),
-            "{{room_type}}": context.get("room_type", ""),
-            "{{promo}}": context.get("promo", ""),
-        }
-        with zipfile.ZipFile(template) as source_zip, zipfile.ZipFile(normalized, "w", zipfile.ZIP_DEFLATED) as target_zip:
-            for item in source_zip.infolist():
-                data = source_zip.read(item.filename)
-                if item.filename == "word/document.xml":
-                    root = etree.fromstring(data)
-                    ns = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
-                    for paragraph in root.xpath(".//w:txbxContent//w:p", namespaces=ns):
-                        text = "".join(paragraph.xpath(".//w:t/text()", namespaces=ns)).strip()
-                        if not text or "agoda" in text.lower():
-                            continue
-                        value = textbox_values.get(text, "")
-                        nodes = paragraph.xpath(".//w:t", namespaces=ns)
-                        if nodes:
-                            nodes[0].text = value
-                            for node in nodes[1:]:
-                                node.text = ""
-                    data = etree.tostring(root, xml_declaration=True, encoding="UTF-8", standalone=True)
-                    data = data.decode("utf-8").replace("join(\u2018,\u2019)", "join(',')").encode("utf-8")
-                target_zip.writestr(item, data)
-        source = normalized
     try:
-        doc = DocxTemplate(str(source))
+        doc = DocxTemplate(str(template))
         doc.render(context, jinja_env=jinja_env)
         doc.save(str(docx_path))
+        if template.name == "hk_hotel_template.docx":
+            _render_textbox_placeholders(docx_path, context)
         convert_docx_to_pdf(str(docx_path), str(pdf_path))
+        _normalize_pdf_pages_to_a4(pdf_path)
     finally:
         docx_path.unlink(missing_ok=True)
-        normalized.unlink(missing_ok=True)
     return pdf_path
+
+
+def _render_textbox_placeholders(
+    docx_path: Path,
+    context: dict[str, Any],
+) -> None:
+    """Render Jinja fields inside Word text boxes, which docxtpl skips."""
+    # XML serialization escapes the rendered text itself, so disable HTML
+    # escaping here to avoid displaying entities such as ``&amp;`` in Word.
+    env = Environment(autoescape=False)
+    rewritten = docx_path.with_name(f".{docx_path.stem}_textboxes.docx")
+    ns = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
+    with zipfile.ZipFile(docx_path) as source_zip, zipfile.ZipFile(
+        rewritten, "w", zipfile.ZIP_DEFLATED
+    ) as target_zip:
+        for item in source_zip.infolist():
+            data = source_zip.read(item.filename)
+            if item.filename == "word/document.xml":
+                root = etree.fromstring(data)
+                for paragraph in root.xpath(".//w:txbxContent//w:p", namespaces=ns):
+                    nodes = paragraph.xpath(".//w:t", namespaces=ns)
+                    text = "".join(node.text or "" for node in nodes)
+                    if "{{" not in text or "agoda" in text.lower():
+                        continue
+                    nodes[0].text = env.from_string(text).render(context)
+                    for node in nodes[1:]:
+                        node.text = ""
+                data = etree.tostring(root, xml_declaration=True, encoding="UTF-8", standalone=True)
+            target_zip.writestr(item, data)
+    try:
+        os.replace(rewritten, docx_path)
+    finally:
+        rewritten.unlink(missing_ok=True)
+
+
+def _normalize_pdf_pages_to_a4(pdf_path: Path) -> None:
+    """Put every Hong Kong output page on A4 while preserving its full layout."""
+    target_width, target_height = 595.32, 841.92
+    source = fitz.open(pdf_path)
+    if all(abs(page.rect.width - target_width) < 0.01 and abs(page.rect.height - target_height) < 0.01
+           for page in source):
+        source.close()
+        return
+
+    normalized_path = pdf_path.with_name(f".{pdf_path.stem}_a4.pdf")
+    output = fitz.open()
+    try:
+        for index in range(len(source)):
+            target = output.new_page(width=target_width, height=target_height)
+            target.show_pdf_page(target.rect, source, index, keep_proportion=True)
+        output.save(normalized_path, garbage=3, deflate=True)
+    finally:
+        output.close()
+        source.close()
+    os.replace(normalized_path, pdf_path)
