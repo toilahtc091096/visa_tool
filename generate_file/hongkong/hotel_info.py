@@ -132,8 +132,8 @@ def render_hotel_output_pdf(payload: dict[str, Any], output_dir: str | Path) -> 
     cancellation_vi = (
         f"Cancellation Policy: Stay flexible! Cancel for free before {context['cancel_date']}. "
         f"Any cancellation received within 2 days prior to the arrival date will incur a charge of "
-        f"{context['cancel_fee']}% of the booking value. Failure to arrive at your hotel or property will be treated as a No-Show "
-        f"and will incur a charge of {context['cancel_fee']}% of the booking value (Hotel policy)."
+        f"\n{context['cancel_fee']}% of the booking value. Failure to arrive at your hotel or property will be treated as a No-Show "
+        f"and will incur a charge of\n{context['cancel_fee']}% of the booking value (Hotel policy)."
     )
     context['cancellation_vi'] = cancellation_vi
     context['benefits'] = context['benefits']
