@@ -54,8 +54,11 @@ class ImmdQueueError(ImmdError):
 
 
 class ImmdClient:
-    def __init__(self, ticket_id: str = "", timeout: float = 30, session: requests.Session | None = None):
+    def __init__(self, ticket_id: str = "", timeout: float = 30, session: requests.Session | None = None,
+                 trn: str = "", web_access_token: str = ""):
         self.ticket_id = ticket_id
+        self.trn = trn
+        self.web_access_token = web_access_token
         self.timeout = timeout
         self.http = session or requests.Session()
         self.http.headers.update({"User-Agent": USER_AGENT, "Accept": "application/json, text/plain, */*"})
@@ -66,6 +69,8 @@ class ImmdClient:
         h = {"Origin": WEB, "Referer": CLIENT_PAGE + page}
         if app:
             h.update(_APP_HEADERS)
+            if self.web_access_token:
+                h["webAccessToken"] = self.web_access_token
         if with_ticket:
             if not self.ticket_id:
                 raise ImmdError("ticket", "Chưa có ticket ImmD")
@@ -103,7 +108,10 @@ class ImmdClient:
                    page: str = "form1003A") -> Any:
         data = body if raw else json.dumps(body, ensure_ascii=False)
         res = self._request(step, "POST", API + path, data=data.encode("utf-8"), headers=self._headers(page), retries=retries)
-        return self._json(step, res) if res.content else {}
+        parsed = self._json(step, res) if res.content else {}
+        if isinstance(parsed, dict) and isinstance(parsed.get("webAccessToken"), str) and parsed["webAccessToken"]:
+            self.web_access_token = parsed["webAccessToken"]
+        return parsed
 
     # ---- ticket (surge-control gate) ----
 
@@ -163,10 +171,13 @@ class ImmdClient:
         secure = self._post_json("getSecureTrn", f"common/getSecureTrnEx?appId={APP_ID}", {
             "captchaCode": (captcha_code or "").strip().upper(), "captchaId": captcha_id,
         }, retries=1, page="declaration")
-        trn = str((secure or {}).get("result", ""))[:16] if isinstance(secure, dict) else ""
+        raw_result = str((secure or {}).get("result", "")) if isinstance(secure, dict) else ""
+        trn = raw_result[:16]
         # A rejected captcha has no TRN; let the session refresh the image and retry.
         if not (trn.isdigit() and len(trn) == 16):
             return None
+        self.trn = trn
+        self.web_access_token = raw_result[16:]
         alt = self._json("getTrnNew", self._request(
             "getTrnNew", "GET", API + f"common/getTrnNew?appId={APP_ID}", headers=self._headers(), retries=1))
         alt_trn = str(alt.get("result", ""))
@@ -176,27 +187,36 @@ class ImmdClient:
 
     # ---- saved application (Save and Exit -> Retrieve), docs/hk_spec.md 6.7 ----
 
-    def search_saved_app(self, ref_no: str, dob: str) -> str:
+    def search_saved_app(self, ref_no: str, dob: str, *, trn: str = "", token: str = "") -> str:
         """trn of a saved, not yet submitted application. ref_no = Temporary Application Reference Number,
         dob = applicant's date of birth DD/MM/YYYY. Needs a ticket that passed the captcha."""
         day, month, year = dob.split("/")
-        body = {"lang": "", "dobDay": day, "dobMonth": month, "dobYear": year, "flowType": "2VT", "previousArn": "",
+        session_trn = trn or self.trn
+        access_token = token or self.web_access_token
+        body = {
+            "token": access_token,
+            "visasAppInfoVO": {
+                "lang": "", "dobDay": day, "dobMonth": month, "dobYear": year, "flowType": "2VT", "previousArn": "",
                 "tdExpDay": "", "tdExpMonth": "", "tdExpYear": "", "option1": "", "option2": "", "option3": "",
                 "option4": "", "option5": "", "extraInfo": "", "altTrn": "", "companyKey": "", "needPassword": False,
                 "newReference": False, "inputInfo": False, "readyToSave": False, "emailDifferent": False,
                 "emailInvalid": False, "saveCompleted": False, "saveError": False, "savedExpDate": None,
-                "saveVer": 2, "refNo": ref_no}
+                "saveVer": 2, "refNo": ref_no, "trn": session_trn,
+            },
+        }
         try:
-            result = self._post_json("searchSavedAppInfo", "pnv/common/searchSavedAppInfo", body, page="declaration")
+            result = self._post_json("searchSavedAppInfo", "pnv/common/searchSavedAppInfoWithValidation",
+                                     body, page="declaration")
         except ImmdError as exc:
             if exc.status == 400:
                 raise ImmdError("searchSavedAppInfo", f"ImmD không tìm thấy đơn {ref_no}: sai ref_no / ngày sinh, "
                                 "hoặc đơn đã nộp / hết hạn lưu", 400) from exc
             raise
-        trn = str((result or {}).get("trn", ""))
-        if not (trn.isdigit() and len(trn) == 16):
+        saved_trn = str((result or {}).get("trn", ""))
+        if not (saved_trn.isdigit() and len(saved_trn) == 16):
             raise ImmdError("searchSavedAppInfo", f"ImmD không trả số hồ sơ của đơn {ref_no}")
-        return trn
+        self.trn = saved_trn
+        return saved_trn
 
     def retrieve_app(self, trn: str, dob_yyyymmdd: str) -> dict:
         """The saved application: applicationInfo (refNo, altTrn, saveCnt…) + form1003A (ern, suppDocList…)."""

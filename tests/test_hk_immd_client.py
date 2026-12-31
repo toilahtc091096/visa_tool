@@ -90,12 +90,16 @@ class TrnTest(unittest.TestCase):
             "getSecureTrnEx": response(200, {"result": "8380000000000001FAKEtokenFAKEtoken=="}),
             "getTrnNew": response(200, {"result": "8380000000000002"}),
         })
-        self.assertEqual(ImmdClient(ticket_id=TICKET, session=http).new_trn(CAPTCHA_ID, " ab12 "),
+        client = ImmdClient(ticket_id=TICKET, session=http)
+        self.assertEqual(client.new_trn(CAPTCHA_ID, " ab12 "),
                          ("8380000000000001", "8380000000000002"))
+        self.assertEqual(client.trn, "8380000000000001")
+        self.assertEqual(client.web_access_token, "FAKEtokenFAKEtoken==")
         method, url, kw = http.calls[0]
         self.assertEqual(method, "POST")
         self.assertTrue(url.endswith("common/getSecureTrnEx?appId=838"))
         self.assertEqual(json.loads(kw["data"]), {"captchaCode": "AB12", "captchaId": CAPTCHA_ID})
+        self.assertEqual(http.calls[1][2]["headers"]["webAccessToken"], "FAKEtokenFAKEtoken==")
 
     def test_secure_trn_empty_result_means_captcha_rejected(self):
         http = FakeHttp({"getSecureTrnEx": response(200, {"result": ""})})
@@ -131,24 +135,35 @@ class UploadAndFormTest(unittest.TestCase):
 
     def test_search_saved_app_and_retrieve(self):
         http = FakeHttp({
-            "searchSavedAppInfo": response(200, {"status": 0, "trn": "8380000000000009", "flowType": "2VT4",
-                                                 "webAccessToken": "x"}),
-            "retrieveApp": response(200, {"trn": "8380000000000009", "form1003A": {"ern": "E"},
-                                          "applicationInfo": {"refNo": "100000001", "altTrn": "8380000000000010"}}),
+            "searchSavedAppInfoWithValidation": response(
+                200, {"status": 0, "trn": "8380000000000009", "flowType": "2VT4", "webAccessToken": "tok-after-search"}
+            ),
+            "retrieveApp": response(
+                200, {"trn": "8380000000000009", "webAccessToken": "tok-after-retrieve", "form1003A": {"ern": "E"},
+                      "applicationInfo": {"refNo": "100000001", "altTrn": "8380000000000010"}}
+            ),
         })
-        c = ImmdClient(ticket_id=TICKET, session=http)
+        c = ImmdClient(ticket_id=TICKET, session=http, trn="8380000000000001", web_access_token="tok-initial")
         self.assertEqual(c.search_saved_app("100000001", "01/02/1990"), "8380000000000009")
-        body = json.loads(http.calls[0][2]["data"])
-        self.assertEqual((body["dobDay"], body["dobMonth"], body["dobYear"], body["refNo"], body["flowType"]),
-                         ("01", "02", "1990", "100000001", "2VT"))
+        self.assertTrue(http.calls[0][1].endswith("pnv/common/searchSavedAppInfoWithValidation"))
+        self.assertEqual(http.calls[0][2]["headers"]["webAccessToken"], "tok-initial")
         self.assertTrue(http.calls[0][2]["headers"]["Referer"].endswith("/declaration"))
+        body = json.loads(http.calls[0][2]["data"])
+        self.assertEqual(body["token"], "tok-initial")
+        vo = body["visasAppInfoVO"]
+        self.assertEqual((vo["dobDay"], vo["dobMonth"], vo["dobYear"], vo["refNo"], vo["flowType"], vo["trn"]),
+                         ("01", "02", "1990", "100000001", "2VT", "8380000000000001"))
+        self.assertEqual((c.trn, c.web_access_token), ("8380000000000009", "tok-after-search"))
+
         saved = c.retrieve_app("8380000000000009", "19900201")
         self.assertEqual(saved["applicationInfo"]["refNo"], "100000001")
+        self.assertEqual(http.calls[1][2]["headers"]["webAccessToken"], "tok-after-search")
         body = json.loads(http.calls[1][2]["data"])
         self.assertEqual((body["trn"], body["dob"]), ("8380000000000009", "19900201"))
+        self.assertEqual(c.web_access_token, "tok-after-retrieve")
 
     def test_search_saved_app_wrong_dob_is_400(self):
-        http = FakeHttp({"searchSavedAppInfo": response(400, {"errorMessages": []})})
+        http = FakeHttp({"searchSavedAppInfoWithValidation": response(400, {"errorMessages": []})})
         with self.assertRaises(ImmdError) as cm:
             ImmdClient(ticket_id=TICKET, session=http).search_saved_app("100000001", "01/02/1990")
         self.assertEqual((cm.exception.step, cm.exception.status), ("searchSavedAppInfo", 400))
