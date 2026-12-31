@@ -65,7 +65,7 @@ def render_pdf(
         convert_docx_to_pdf(str(docx_path), str(pdf_path))
         _normalize_pdf_pages_to_a4(pdf_path)
         if template.name == "hk_hotel_template.docx":
-            _paint_hk_hotel_lower_block(pdf_path, context)
+            _paint_hk_hotel_lower_block(pdf_path, context, template)
     finally:
         docx_path.unlink(missing_ok=True)
     return pdf_path
@@ -131,7 +131,11 @@ def _normalize_pdf_pages_to_a4(pdf_path: Path) -> None:
     os.replace(normalized_path, pdf_path)
 
 
-def _paint_hk_hotel_lower_block(pdf_path: Path, context: dict[str, Any]) -> None:
+def _paint_hk_hotel_lower_block(
+    pdf_path: Path,
+    context: dict[str, Any],
+    template_path: Path,
+) -> None:
     """Repaint the lower booking block to keep Word layout drift out of the PDF."""
     fixed_path = pdf_path.with_name(f".{pdf_path.stem}_lower_block.pdf")
     doc = fitz.open(pdf_path)
@@ -326,35 +330,74 @@ def _paint_hk_hotel_lower_block(pdf_path: Path, context: dict[str, Any]) -> None
             overlay=True,
         )
 
-        # Always source the signature artwork from the DOCX template itself.
-        # Do NOT reuse any image found in the rendered PDF signature area:
-        # LibreOffice may have placed the Agoda logo there by mistake.
-        # Image 31 in the DOCX is left completely untouched.
-        signature = None
-        template_path = TEMPLATES / "hk_hotel_template.docx"
-        with zipfile.ZipFile(template_path) as source_zip:
-            candidates = []
-            for media_name in source_zip.namelist():
-                if not (
-                    media_name.startswith("word/media/")
-                    and media_name.lower().endswith(".png")
-                ):
-                    continue
-                media_bytes = source_zip.read(media_name)
-                if len(media_bytes) >= 24 and media_bytes[:8] == b"\x89PNG\r\n\x1a\n":
-                    width, height = struct.unpack(">II", media_bytes[16:24])
-                    # The original Authorized Stamp & Signature artwork is 158 x 95 px.
-                    if (width, height) == (158, 95):
-                        candidates.append((media_name, media_bytes))
-            if not candidates:
-                raise RuntimeError(
-                    "Không tìm thấy ảnh chữ ký gốc 158x95 trong DOCX template. "
-                    "Không chèn ảnh thay thế để tránh làm sai Image 31."
-                )
-            # Multiple identical signature copies may exist in the template;
-            # use the first source asset. All have the same original dimensions.
-            signature = candidates[0][1]
+        # Extract the exact image linked to Word object "Image 31".
+        # Do not guess by filename, dimensions, or image order: those can select
+        # the Agoda logo when a template is revised.
+        from lxml import etree
 
+        signature = None
+        ns = {
+            "wp": "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing",
+            "a": "http://schemas.openxmlformats.org/drawingml/2006/main",
+            "r": "http://schemas.openxmlformats.org/officeDocument/2006/relationships",
+            "pic": "http://schemas.openxmlformats.org/drawingml/2006/picture",
+        }
+        rel_ns = {
+            "rel": "http://schemas.openxmlformats.org/package/2006/relationships"
+        }
+
+        with zipfile.ZipFile(template_path) as source_zip:
+            document_root = etree.fromstring(source_zip.read("word/document.xml"))
+            rels_root = etree.fromstring(
+                source_zip.read("word/_rels/document.xml.rels")
+            )
+            relationships = {
+                rel.get("Id"): rel.get("Target")
+                for rel in rels_root.xpath(".//rel:Relationship", namespaces=rel_ns)
+            }
+
+            image31 = document_root.xpath(
+                ".//wp:docPr[@name='Image 31']", namespaces=ns
+            )
+            if not image31:
+                raise RuntimeError(
+                    f"Không tìm thấy đối tượng Image 31 trong template: {template_path.name}. "
+                    "Dừng xuất PDF để không lấy nhầm logo."
+                )
+
+            picture = image31[0]
+            while picture is not None and not picture.xpath(".//a:blip", namespaces=ns):
+                picture = picture.getparent()
+            if picture is None:
+                raise RuntimeError(
+                    "Image 31 không có liên kết ảnh hợp lệ trong DOCX."
+                )
+
+            embeds = picture.xpath(".//a:blip/@r:embed", namespaces=ns)
+            if not embeds:
+                raise RuntimeError(
+                    "Không tìm thấy relationship ảnh của Image 31 trong DOCX."
+                )
+
+            media_target = relationships.get(embeds[0])
+            if not media_target:
+                raise RuntimeError(
+                    f"Relationship {embeds[0]} của Image 31 không tồn tại."
+                )
+
+            media_path = (
+                media_target.lstrip("/")
+                if media_target.startswith("/")
+                else f"word/{media_target}"
+            )
+            try:
+                signature = source_zip.read(media_path)
+            except KeyError as exc:
+                raise RuntimeError(
+                    f"Không đọc được ảnh chữ ký của Image 31: {media_path}"
+                ) from exc
+
+        signature_box = fitz.Rect(432, 396, 555, 480)
         signature_box = fitz.Rect(432, 396, 555, 480)
         page.draw_rect(
             signature_box, color=border, fill=(1, 1, 1), width=0.6, overlay=True
