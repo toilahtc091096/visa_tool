@@ -155,31 +155,9 @@ def _paint_hk_hotel_lower_block(pdf_path: Path, context: dict[str, Any]) -> None
         border = (0.82, 0.82, 0.82)
         muted = (0.5, 0.5, 0.5)
 
-        # Preserve the signature image(s) already rendered from the DOCX.
-        # Image 31 must remain untouched in the source template.  The previous
-        # implementation cleared this area and then inserted a hard-coded
-        # word/media/image6.png, which is not the signature in the current
-        # template and caused the policy image to appear in the signature box.
-        signature_area = fitz.Rect(432, 396, 555, 480)
-        preserved_signature_images: list[tuple[fitz.Rect, bytes]] = []
-        for image_info in page.get_image_info(xrefs=True):
-            xref = int(image_info.get("xref") or 0)
-            bbox = fitz.Rect(image_info["bbox"])
-            if xref > 0 and signature_area.intersects(bbox):
-                extracted = doc.extract_image(xref)
-                if extracted and extracted.get("image"):
-                    preserved_signature_images.append((bbox, extracted["image"]))
-
-        if not preserved_signature_images:
-            raise RuntimeError(
-                "Không tìm thấy ảnh chữ ký đã render trong vùng chữ ký. "
-                "Dừng hậu xử lý để tránh thay thế nhầm Image 31."
-            )
-
-        # Clear the unstable Word-flow area. The original signature image(s)
-        # are restored below at their exact rendered PDF coordinates.
+        # Clear the unstable Word-flow area, keeping the signature image on the right.
         page.draw_rect(
-            fitz.Rect(38, 300, 559, 515), color=(1, 1, 1), fill=(1, 1, 1), overlay=True
+            fitz.Rect(38, 300, 559, 584), color=(1, 1, 1), fill=(1, 1, 1), overlay=True
         )
 
         page.draw_rect(
@@ -348,16 +326,45 @@ def _paint_hk_hotel_lower_block(pdf_path: Path, context: dict[str, Any]) -> None
             overlay=True,
         )
 
+        # Always source the signature artwork from the DOCX template itself.
+        # Do NOT reuse any image found in the rendered PDF signature area:
+        # LibreOffice may have placed the Agoda logo there by mistake.
+        # Image 31 in the DOCX is left completely untouched.
+        signature = None
+        template_path = TEMPLATES / "hk_hotel_template.docx"
+        with zipfile.ZipFile(template_path) as source_zip:
+            candidates = []
+            for media_name in source_zip.namelist():
+                if not (
+                    media_name.startswith("word/media/")
+                    and media_name.lower().endswith(".png")
+                ):
+                    continue
+                media_bytes = source_zip.read(media_name)
+                if len(media_bytes) >= 24 and media_bytes[:8] == b"\x89PNG\r\n\x1a\n":
+                    width, height = struct.unpack(">II", media_bytes[16:24])
+                    # The original Authorized Stamp & Signature artwork is 158 x 95 px.
+                    if (width, height) == (158, 95):
+                        candidates.append((media_name, media_bytes))
+            if not candidates:
+                raise RuntimeError(
+                    "Không tìm thấy ảnh chữ ký gốc 158x95 trong DOCX template. "
+                    "Không chèn ảnh thay thế để tránh làm sai Image 31."
+                )
+            # Multiple identical signature copies may exist in the template;
+            # use the first source asset. All have the same original dimensions.
+            signature = candidates[0][1]
+
+        signature_box = fitz.Rect(432, 396, 555, 480)
         page.draw_rect(
-            signature_area, color=border, fill=(1, 1, 1), width=0.6, overlay=True
+            signature_box, color=border, fill=(1, 1, 1), width=0.6, overlay=True
         )
-        for signature_bbox, signature_bytes in preserved_signature_images:
-            page.insert_image(
-                signature_bbox,
-                stream=signature_bytes,
-                keep_proportion=False,
-                overlay=True,
-            )
+        page.insert_image(
+            fitz.Rect(436, 400, 551, 476),
+            stream=signature,
+            keep_proportion=True,
+            overlay=True,
+        )
 
         page.insert_text(
             (43, 506),
