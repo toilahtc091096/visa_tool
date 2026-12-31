@@ -85,17 +85,21 @@ class CaptchaTest(unittest.TestCase):
 
 
 class TrnTest(unittest.TestCase):
-    def test_trn_is_first_16_digits(self):
+    def test_trn_uses_captcha_bound_secure_endpoint(self):
         http = FakeHttp({
-            "getSecureTrn": response(200, {"result": "8380000000000001FAKEtokenFAKEtoken=="}),
+            "getSecureTrnEx": response(200, {"result": "8380000000000001FAKEtokenFAKEtoken=="}),
             "getTrnNew": response(200, {"result": "8380000000000002"}),
         })
-        self.assertEqual(ImmdClient(ticket_id=TICKET, session=http).new_trn(), ("8380000000000001", "8380000000000002"))
+        self.assertEqual(ImmdClient(ticket_id=TICKET, session=http).new_trn(CAPTCHA_ID, " ab12 "),
+                         ("8380000000000001", "8380000000000002"))
+        method, url, kw = http.calls[0]
+        self.assertEqual(method, "POST")
+        self.assertTrue(url.endswith("common/getSecureTrnEx?appId=838"))
+        self.assertEqual(json.loads(kw["data"]), {"captchaCode": "AB12", "captchaId": CAPTCHA_ID})
 
-    def test_trn_refused(self):
-        http = FakeHttp({"getSecureTrn": response(200, {"result": ""}), "getTrnNew": response(200, {"result": ""})})
-        with self.assertRaises(ImmdError):
-            ImmdClient(ticket_id=TICKET, session=http).new_trn()
+    def test_secure_trn_empty_result_means_captcha_rejected(self):
+        http = FakeHttp({"getSecureTrnEx": response(200, {"result": ""})})
+        self.assertIsNone(ImmdClient(ticket_id=TICKET, session=http).new_trn(CAPTCHA_ID, "AB12"))
 
 
 class UploadAndFormTest(unittest.TestCase):

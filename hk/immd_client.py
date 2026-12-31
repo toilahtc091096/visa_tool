@@ -158,15 +158,19 @@ class ImmdClient:
 
     # ---- application numbers ----
 
-    def new_trn(self) -> tuple[str, str]:
-        """(trn, altTrn). getSecureTrn returns trn + a token for iAM Smart / phone signing we do not use."""
-        secure = self._json("getSecureTrn", self._request(
-            "getSecureTrn", "GET", API + f"common/getSecureTrn?appId={APP_ID}", headers=self._headers(), retries=1))
-        trn = str(secure.get("result", ""))[:16]
+    def new_trn(self, captcha_id: str, captcha_code: str) -> tuple[str, str] | None:
+        """Get (trn, altTrn) after captcha. ImmD now validates captcha in getSecureTrnEx."""
+        secure = self._post_json("getSecureTrn", f"common/getSecureTrnEx?appId={APP_ID}", {
+            "captchaCode": (captcha_code or "").strip().upper(), "captchaId": captcha_id,
+        }, retries=1, page="declaration")
+        trn = str((secure or {}).get("result", ""))[:16] if isinstance(secure, dict) else ""
+        # A rejected captcha has no TRN; let the session refresh the image and retry.
+        if not (trn.isdigit() and len(trn) == 16):
+            return None
         alt = self._json("getTrnNew", self._request(
             "getTrnNew", "GET", API + f"common/getTrnNew?appId={APP_ID}", headers=self._headers(), retries=1))
         alt_trn = str(alt.get("result", ""))
-        if not (trn.isdigit() and len(trn) == 16 and alt_trn.isdigit()):
+        if not alt_trn.isdigit():
             raise ImmdError("getSecureTrn", "ImmD không cấp số hồ sơ (captcha chưa qua hoặc ticket hết hạn?)")
         return trn, alt_trn
 

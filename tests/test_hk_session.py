@@ -31,10 +31,9 @@ class FakeClient:
         self.reloads += reload
         return b"jpeg"
 
-    def validate_captcha(self, captcha_id, code):
-        return code.strip().upper() == self.code
-
-    def new_trn(self):
+    def new_trn(self, captcha_id, code):
+        if code.strip().upper() != self.code:
+            return None
         return "1" * 16, "2" * 16
 
 

@@ -130,15 +130,15 @@ class HkSessionStore:
             s.last_used = self._clock()
             s.tries += 1
             try:
-                ok = s.client.validate_captcha(s.captcha_id, code)
-                if not ok:
+                numbers = s.client.new_trn(s.captcha_id, code)
+                if not numbers:
                     if s.tries >= MAX_CAPTCHA_TRIES:
                         self._close_locked(s, "too_many_captcha")
                         raise HkSessionError("Sai captcha quá nhiều lần; phiên đã đóng, hãy bấm Bắt đầu khai lại")
                     image = s.client.captcha_image(s.captcha_id, reload=True)
                     return {**s.public(), "ok": False, "error": "Sai mã captcha, gõ lại mã trong ảnh mới",
                             "captcha_image": _image_data_url(image)}
-                s.trn, s.alt_trn = s.client.new_trn()
+                s.trn, s.alt_trn = numbers
             except ImmdError as exc:
                 raise HkSessionError(f"ImmD lỗi ở bước {exc.step}: {exc.message}", 502) from exc
             s.state = STATE_READY
