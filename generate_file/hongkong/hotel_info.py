@@ -33,6 +33,17 @@ HOTELS = (
 )
 
 
+def _single_line(text: str) -> str:
+    return re.sub(r"\s+", " ", str(text or "")).strip()
+
+
+def _clip(text: str, limit: int) -> str:
+    value = _single_line(text)
+    if len(value) <= limit:
+        return value
+    return value[: max(0, limit - 3)].rstrip(" ,") + "..."
+
+
 def _is_default_hotel(name: str, address: str) -> bool:
     normalized_name = re.sub(r"[^A-Z0-9]", "", name.upper())
     normalized_address = re.sub(r"[^A-Z0-9]", "", address.upper())
@@ -76,13 +87,18 @@ def render_hotel_output_pdf(payload: dict[str, Any], output_dir: str | Path) -> 
     hotel_name_cn = hotel.get("name_cn", HOTELS[0]["name_cn"])
     hotel_address_cn = hotel.get("address_cn", HOTELS[0]["address_cn"])
     hotel_phone = hotel.get("phone") or payload.get("hotel_phone") or HOTELS[0]["phone"]
-    cancel_fee = 100
+    cancel_fee = 25
     rooms = (len(names) + 1) // 2
     total = f"{hotel.get('total_price_hkd', payload.get('total_price_hkd', 1380 * (end - first).days * rooms)):,.2f}"
     book_ref = f"{random.randint(1000, 9999)}.{random.randint(100000, 999999)}"
+    client = ", ".join(names)
+    client_single_line = client.replace(" ", "\u00a0")
+    hotel_address_line = _clip(hotel_address, 42)
+    hotel_address_cn_line = _clip(hotel_address_cn, 34)
+    promotion_line = _clip(hotel.get("promotion", "Standard Rate"), 34)
     context = {
         "names": names,
-        "client": ", ".join(names),
+        "client": client_single_line,
         "guest_phone": hotel_phone,
         "book_id": str(random.randint(100000000, 999999999)),
         "book_ref": book_ref,
@@ -90,8 +106,8 @@ def render_hotel_output_pdf(payload: dict[str, Any], output_dir: str | Path) -> 
         "country": "Vietnam / Việt Nam",
         "hotel_name": hotel_name,
         "hotel_name_cn": hotel_name_cn,
-        "hotel_address": hotel_address,
-        "hotel_address_cn": hotel_address_cn,
+        "hotel_address": hotel_address_line,
+        "hotel_address_cn": hotel_address_cn_line,
         "hotel_phone": hotel_phone,
         "address_contact": f"{hotel_address_cn}  |  Tel: {hotel_phone}",
         "extra_beds": 0,
@@ -100,14 +116,14 @@ def render_hotel_output_pdf(payload: dict[str, Any], output_dir: str | Path) -> 
         "adults": len(names),
         "children": 0,
         "room_type": hotel.get("room_type", "Superior"),
-        "promotion": hotel.get("promotion", "Standard Rate"),
+        "promotion": promotion_line,
         "cancel_day": cancel_day.day,
         "cancel_month": cancel_day.strftime("%B").upper(),
         "cancel_year": cancel_day.year,
         "cancel_days": 2,
         "cancel_fee": cancel_fee,
         "cancel_date": cancel_day.strftime("%B %d, %Y"),
-        "benefits": hotel.get("included_benefits", "Free Wi-Fi"),
+        "benefits": hotel.get("included_benefits", "WiFi miễn phí"),
         "first": first.day,
         "f_month_num": first.month,
         "f_month_text": first.strftime("%B").upper(),
@@ -123,6 +139,12 @@ def render_hotel_output_pdf(payload: dict[str, Any], output_dir: str | Path) -> 
         "card_last4": str(hotel.get("card_last4") or random.randint(1000, 9999)),
         "total": total,
         "payment_text": f"You will pay HKD {total} to the property on your check-in date of {first.strftime('%A, %B')} {first.day}, {first.year}.",
+        "payment_statement_vi": (
+            "Quý khách đã chọn thanh toán sau. Vào ngày thanh toán, quý khách sẽ bị tính phí bằng loại "
+            f"tiền tệ quý khách đã chọn, tương đương với HKD {total} dựa trên tỷ giá Bloomberg vào ngày đó. "
+            "Khoản ước tính trên dựa trên tỷ giá ngày hôm nay của Bloomberg. Nhà phát hành thẻ của quý khách "
+            "có thể thu phí đối với các giao dịch bằng loại tiền tệ này."
+        ),
         "special": hotel.get("special_requests_notice", ""),
         "promo": hotel.get("promotion", "Standard Rate"),
         "property_text": f"{hotel_name_cn}\n({hotel_name})\n{hotel_name_cn}",
@@ -130,14 +152,18 @@ def render_hotel_output_pdf(payload: dict[str, Any], output_dir: str | Path) -> 
     }
 
     cancellation_vi = (
-        f"Cancellation Policy: Stay flexible! Cancel for free before {context['cancel_date']}. "
-        f"Any cancellation received within 2 days prior to the arrival date will incur a charge of "
-        f"\n{context['cancel_fee']}% of the booking value. Failure to arrive at your hotel or property will be treated as a No-Show "
-        f"and will incur a charge of\n{context['cancel_fee']}% of the booking value (Hotel policy)."
+        f"Chính sách hủy phòng: Đơn đặt phòng không có rủi ro! Hủy trước {cancel_day.day} tháng "
+        f"{cancel_day.month}, {cancel_day.year} và quý khách sẽ không phải thanh toán bất cứ khoản nào! "
+        f"Bất kỳ việc hủy phòng nào nhận được trong vòng 2 ngày trước ngày đến sẽ phải trả một khoản tiền là "
+        f"{context['cancel_fee']}% giá trị đặt phòng. Không đến khách sạn hoặc chỗ nghỉ sẽ được giải quyết "
+        f"như là Vắng Mặt và sẽ phải trả một khoản tiền là {context['cancel_fee']}% giá trị đặt phòng "
+        f"(Quy định của khách sạn)."
     )
     context['cancellation_vi'] = cancellation_vi
     context['benefits'] = context['benefits']
     context['number_of_children'] = context['children']
-    context['payment_statement_vi'] = context['payment_text']
+    context["special_requests_vi"] = (
+        "Tất cả Yêu Cầu Đặc Biệt được đáp ứng tùy theo khả năng của khách sạn khi khách hàng nhận phòng."
+    )
     env = Environment(autoescape=True)
     return str(render_pdf(TEMPLATES / "hk_hotel_template.docx", context, Path(output_dir), "ht_hk", env))
