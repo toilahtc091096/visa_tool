@@ -7,10 +7,12 @@ from typing import Any
 
 from jinja2 import Environment
 
-from generate_file.hongkong._common import TEMPLATES, parse_flight, render_pdf
+from generate_file.hongkong._common_bk import TEMPLATES, parse_flight, render_pdf
 
 
-def render_flight_ticket_output_pdf(payload: dict[str, Any], output_dir: str | Path) -> str:
+def render_flight_ticket_output_pdf(
+    payload: dict[str, Any], output_dir: str | Path
+) -> str:
     """Render the new HK ticket layout directly from its source PDF."""
     arrival = parse_flight(payload.get("flight_arr", ""))
     departure = parse_flight(payload.get("flight_dep", ""))
@@ -20,21 +22,33 @@ def render_flight_ticket_output_pdf(payload: dict[str, Any], output_dir: str | P
     passenger_data = payload.get("passengers") or []
     if passenger_data:
         passengers = [
-            {"name": str(person.get("name", "")).strip().upper(),
-             "sex": str(person.get("sex", "")).strip().upper()}
-            for person in passenger_data if str(person.get("name", "")).strip()
+            {
+                "name": str(person.get("name", "")).strip().upper(),
+                "sex": str(person.get("sex", "")).strip().upper(),
+            }
+            for person in passenger_data
+            if str(person.get("name", "")).strip()
         ]
     else:
-        raw_names = [str(name).strip().upper() for name in payload.get("names", []) if str(name).strip()]
+        raw_names = [
+            str(name).strip().upper()
+            for name in payload.get("names", [])
+            if str(name).strip()
+        ]
         sexes = payload.get("sexes", [])
         passengers = [
-            {"name": name, "sex": str(sexes[i] if i < len(sexes) else "").strip().upper()}
+            {
+                "name": name,
+                "sex": str(sexes[i] if i < len(sexes) else "").strip().upper(),
+            }
             for i, name in enumerate(raw_names)
         ]
     names = [person["name"] for person in passengers]
     if not names:
         raise ValueError("Thiếu tên hành khách cho vé Hồng Kông")
-    booking_id = "".join(choice("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") for _ in range(6))
+    booking_id = "".join(
+        choice("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") for _ in range(6)
+    )
     cities = {"HAN": "Ha Noi", "HKG": "Hong Kong"}
     arrive_from, arrive_to = arrival["route"]
     depart_from, depart_to = departure["route"]
@@ -46,9 +60,14 @@ def render_flight_ticket_output_pdf(payload: dict[str, Any], output_dir: str | P
     issued_at = f"{now:%H:%M} {now.day}/{now:%m/%y}"
     titles = {"M": "MR", "F": "MRS"}
     passenger = " / ".join(
-        (f"({titles[person['sex']]}) " if person["sex"] in titles else "") + person["name"]
-        if index == 0 else
-        f"{index + 1}." + (f"({titles[person['sex']]}) " if person["sex"] in titles else "") + person["name"]
+        (
+            (f"({titles[person['sex']]}) " if person["sex"] in titles else "")
+            + person["name"]
+            if index == 0
+            else f"{index + 1}."
+            + (f"({titles[person['sex']]}) " if person["sex"] in titles else "")
+            + person["name"]
+        )
         for index, person in enumerate(passengers)
     )
     context = {
@@ -110,15 +129,24 @@ def render_flight_ticket_output_pdf(payload: dict[str, Any], output_dir: str | P
         "return_arrival_terminal": "2",
         "return_flight": f"Flight: {departure['code']}",
     }
-    context.update({
-        "issued_time": now.strftime("%H:%M"),
-        "issued_date": f"{now.day}/{now:%m/%y}",
-        "outbound_flight": f"Flight: {arrival['code']}",
-        "outbound_departure": f"Depart Time: {arrival['departure_time']}",
-        "outbound_arrival": f"Arrival Time: {arrival['arrival_time']}",
-        "return_flight": f"Flight: {departure['code']}",
-        "return_departure": f"Depart Time: {departure['departure_time']}",
-        "return_arrival": f"Arrival Time: {departure['arrival_time']}",
-    })
-    return str(render_pdf(TEMPLATES / "hk_flight_template.docx", context, Path(output_dir),
-                          "fl_hk", Environment(autoescape=True)))
+    context.update(
+        {
+            "issued_time": now.strftime("%H:%M"),
+            "issued_date": f"{now.day}/{now:%m/%y}",
+            "outbound_flight": f"Flight: {arrival['code']}",
+            "outbound_departure": f"Depart Time: {arrival['departure_time']}",
+            "outbound_arrival": f"Arrival Time: {arrival['arrival_time']}",
+            "return_flight": f"Flight: {departure['code']}",
+            "return_departure": f"Depart Time: {departure['departure_time']}",
+            "return_arrival": f"Arrival Time: {departure['arrival_time']}",
+        }
+    )
+    return str(
+        render_pdf(
+            TEMPLATES / "hk_flight_template.docx",
+            context,
+            Path(output_dir),
+            "fl_hk",
+            Environment(autoescape=True),
+        )
+    )

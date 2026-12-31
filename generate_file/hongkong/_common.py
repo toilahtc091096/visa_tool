@@ -96,7 +96,9 @@ def _render_textbox_placeholders(
                     nodes[0].text = env.from_string(text).render(context)
                     for node in nodes[1:]:
                         node.text = ""
-                data = etree.tostring(root, xml_declaration=True, encoding="UTF-8", standalone=True)
+                data = etree.tostring(
+                    root, xml_declaration=True, encoding="UTF-8", standalone=True
+                )
             target_zip.writestr(item, data)
     try:
         os.replace(rewritten, docx_path)
@@ -108,8 +110,11 @@ def _normalize_pdf_pages_to_a4(pdf_path: Path) -> None:
     """Put every Hong Kong output page on A4 while preserving its full layout."""
     target_width, target_height = 595.32, 841.92
     source = fitz.open(pdf_path)
-    if all(abs(page.rect.width - target_width) < 0.01 and abs(page.rect.height - target_height) < 0.01
-           for page in source):
+    if all(
+        abs(page.rect.width - target_width) < 0.01
+        and abs(page.rect.height - target_height) < 0.01
+        for page in source
+    ):
         source.close()
         return
 
@@ -134,8 +139,14 @@ def _paint_hk_hotel_lower_block(pdf_path: Path, context: dict[str, Any]) -> None
     bold_path = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts" / "arialbd.ttf"
     try:
         page = doc[0]
-        page.insert_font(fontname="ArialLocal", fontfile=str(font_path) if font_path.is_file() else None)
-        page.insert_font(fontname="ArialBoldLocal", fontfile=str(bold_path) if bold_path.is_file() else None)
+        page.insert_font(
+            fontname="ArialLocal",
+            fontfile=str(font_path) if font_path.is_file() else None,
+        )
+        page.insert_font(
+            fontname="ArialBoldLocal",
+            fontfile=str(bold_path) if bold_path.is_file() else None,
+        )
         font = "ArialLocal"
         bold = "ArialBoldLocal"
         black = (0, 0, 0)
@@ -144,10 +155,36 @@ def _paint_hk_hotel_lower_block(pdf_path: Path, context: dict[str, Any]) -> None
         border = (0.82, 0.82, 0.82)
         muted = (0.5, 0.5, 0.5)
 
-        # Clear the unstable Word-flow area, keeping the signature image on the right.
-        page.draw_rect(fitz.Rect(38, 300, 559, 515), color=(1, 1, 1), fill=(1, 1, 1), overlay=True)
+        # Preserve the signature image(s) already rendered from the DOCX.
+        # Image 31 must remain untouched in the source template.  The previous
+        # implementation cleared this area and then inserted a hard-coded
+        # word/media/image6.png, which is not the signature in the current
+        # template and caused the policy image to appear in the signature box.
+        signature_area = fitz.Rect(432, 396, 555, 480)
+        preserved_signature_images: list[tuple[fitz.Rect, bytes]] = []
+        for image_info in page.get_image_info(xrefs=True):
+            xref = int(image_info.get("xref") or 0)
+            bbox = fitz.Rect(image_info["bbox"])
+            if xref > 0 and signature_area.intersects(bbox):
+                extracted = doc.extract_image(xref)
+                if extracted and extracted.get("image"):
+                    preserved_signature_images.append((bbox, extracted["image"]))
 
-        page.draw_rect(fitz.Rect(43, 303, 559, 344), color=None, fill=grey, overlay=True)
+        if not preserved_signature_images:
+            raise RuntimeError(
+                "Không tìm thấy ảnh chữ ký đã render trong vùng chữ ký. "
+                "Dừng hậu xử lý để tránh thay thế nhầm Image 31."
+            )
+
+        # Clear the unstable Word-flow area. The original signature image(s)
+        # are restored below at their exact rendered PDF coordinates.
+        page.draw_rect(
+            fitz.Rect(38, 300, 559, 515), color=(1, 1, 1), fill=(1, 1, 1), overlay=True
+        )
+
+        page.draw_rect(
+            fitz.Rect(43, 303, 559, 344), color=None, fill=grey, overlay=True
+        )
         page.insert_textbox(
             fitz.Rect(47, 309, 552, 340),
             str(context.get("cancellation_vi", "")),
@@ -158,40 +195,178 @@ def _paint_hk_hotel_lower_block(pdf_path: Path, context: dict[str, Any]) -> None
             overlay=True,
         )
 
-        page.draw_rect(fitz.Rect(43, 347, 559, 365), color=None, fill=grey, overlay=True)
-        page.insert_text((47, 359), f"Bao gồm các quyền lợi {context.get('benefits', '')}", fontsize=6.2, fontname=font, color=black, overlay=True)
+        page.draw_rect(
+            fitz.Rect(43, 347, 559, 365), color=None, fill=grey, overlay=True
+        )
+        page.insert_text(
+            (47, 359),
+            f"Bao gồm các quyền lợi {context.get('benefits', '')}",
+            fontsize=6.2,
+            fontname=font,
+            color=black,
+            overlay=True,
+        )
 
-        page.draw_rect(fitz.Rect(43, 368, 559, 490), color=border, fill=(1, 1, 1), width=1.2, overlay=True)
+        page.draw_rect(
+            fitz.Rect(43, 368, 559, 490),
+            color=border,
+            fill=(1, 1, 1),
+            width=1.2,
+            overlay=True,
+        )
 
-        page.insert_text((50, 388), "Arrival :", fontsize=6.0, fontname=bold, color=black, overlay=True)
-        page.insert_text((50, 398), "Ngày Đến :", fontsize=5.0, fontname=bold, color=black, overlay=True)
-        page.draw_rect(fitz.Rect(88, 377, 218, 396), color=None, fill=grey, overlay=True)
-        page.insert_textbox(fitz.Rect(88, 381, 218, 394), str(context.get("arrival_text", "")), fontsize=6.0, fontname=bold, color=black, align=fitz.TEXT_ALIGN_CENTER, overlay=True)
+        page.insert_text(
+            (50, 388),
+            "Arrival :",
+            fontsize=6.0,
+            fontname=bold,
+            color=black,
+            overlay=True,
+        )
+        page.insert_text(
+            (50, 398),
+            "Ngày Đến :",
+            fontsize=5.0,
+            fontname=bold,
+            color=black,
+            overlay=True,
+        )
+        page.draw_rect(
+            fitz.Rect(88, 377, 218, 396), color=None, fill=grey, overlay=True
+        )
+        page.insert_textbox(
+            fitz.Rect(88, 381, 218, 394),
+            str(context.get("arrival_text", "")),
+            fontsize=6.0,
+            fontname=bold,
+            color=black,
+            align=fitz.TEXT_ALIGN_CENTER,
+            overlay=True,
+        )
 
-        page.insert_text((230, 388), "Departure :", fontsize=6.0, fontname=bold, color=black, overlay=True)
-        page.insert_text((230, 398), "Ngày Đi :", fontsize=5.0, fontname=bold, color=black, overlay=True)
-        page.draw_rect(fitz.Rect(294, 377, 423, 396), color=None, fill=grey, overlay=True)
-        page.insert_textbox(fitz.Rect(294, 381, 423, 394), str(context.get("departure_text", "")), fontsize=6.0, fontname=bold, color=black, align=fitz.TEXT_ALIGN_CENTER, overlay=True)
+        page.insert_text(
+            (230, 388),
+            "Departure :",
+            fontsize=6.0,
+            fontname=bold,
+            color=black,
+            overlay=True,
+        )
+        page.insert_text(
+            (230, 398),
+            "Ngày Đi :",
+            fontsize=5.0,
+            fontname=bold,
+            color=black,
+            overlay=True,
+        )
+        page.draw_rect(
+            fitz.Rect(294, 377, 423, 396), color=None, fill=grey, overlay=True
+        )
+        page.insert_textbox(
+            fitz.Rect(294, 381, 423, 394),
+            str(context.get("departure_text", "")),
+            fontsize=6.0,
+            fontname=bold,
+            color=black,
+            align=fitz.TEXT_ALIGN_CENTER,
+            overlay=True,
+        )
 
-        page.draw_rect(fitz.Rect(50, 407, 218, 420), color=None, fill=grey, overlay=True)
-        page.draw_rect(fitz.Rect(241, 407, 378, 420), color=None, fill=grey, overlay=True)
-        page.insert_text((53, 417), f"Phương Thức Thanh Toán : {context.get('card_type', '')}", fontsize=5.2, fontname=font, color=muted, overlay=True)
-        page.insert_text((244, 417), f"Số Thẻ : XXXX-XXXX-XXXX-{context.get('card_last4', '')}", fontsize=5.2, fontname=font, color=muted, overlay=True)
+        page.draw_rect(
+            fitz.Rect(50, 407, 218, 420), color=None, fill=grey, overlay=True
+        )
+        page.draw_rect(
+            fitz.Rect(241, 407, 378, 420), color=None, fill=grey, overlay=True
+        )
+        page.insert_text(
+            (53, 417),
+            f"Phương Thức Thanh Toán : {context.get('card_type', '')}",
+            fontsize=5.2,
+            fontname=font,
+            color=muted,
+            overlay=True,
+        )
+        page.insert_text(
+            (244, 417),
+            f"Số Thẻ : XXXX-XXXX-XXXX-{context.get('card_last4', '')}",
+            fontsize=5.2,
+            fontname=font,
+            color=muted,
+            overlay=True,
+        )
 
-        page.insert_text((50, 432), "Booked And Payable Through :", fontsize=6.0, fontname=bold, color=black, overlay=True)
-        page.insert_text((50, 441), "Đặt và thanh toán qua:", fontsize=5.0, fontname=bold, color=black, overlay=True)
-        page.draw_rect(fitz.Rect(50, 447, 423, 486), color=None, fill=grey, overlay=True)
-        page.insert_text((63, 457), "Agoda Company Pte. Ltd.", fontsize=5.7, fontname=font, color=black, overlay=True)
-        page.insert_text((63, 467), "36 Robinson Road, City House #20-01, Singapore 068877", fontsize=5.2, fontname=font, color=black, overlay=True)
-        page.insert_text((63, 477), "Note to property:", fontsize=5.2, fontname=bold, color=red, overlay=True)
-        page.insert_text((109, 477), "Reservation was made under Booking.com booking ID: 6468033907", fontsize=5.2, fontname=font, color=black, overlay=True)
+        page.insert_text(
+            (50, 432),
+            "Booked And Payable Through :",
+            fontsize=6.0,
+            fontname=bold,
+            color=black,
+            overlay=True,
+        )
+        page.insert_text(
+            (50, 441),
+            "Đặt và thanh toán qua:",
+            fontsize=5.0,
+            fontname=bold,
+            color=black,
+            overlay=True,
+        )
+        page.draw_rect(
+            fitz.Rect(50, 447, 423, 486), color=None, fill=grey, overlay=True
+        )
+        page.insert_text(
+            (63, 457),
+            "Agoda Company Pte. Ltd.",
+            fontsize=5.7,
+            fontname=font,
+            color=black,
+            overlay=True,
+        )
+        page.insert_text(
+            (63, 467),
+            "36 Robinson Road, City House #20-01, Singapore 068877",
+            fontsize=5.2,
+            fontname=font,
+            color=black,
+            overlay=True,
+        )
+        page.insert_text(
+            (63, 477),
+            "Note to property:",
+            fontsize=5.2,
+            fontname=bold,
+            color=red,
+            overlay=True,
+        )
+        page.insert_text(
+            (109, 477),
+            "Reservation was made under Booking.com booking ID: 6468033907",
+            fontsize=5.2,
+            fontname=font,
+            color=black,
+            overlay=True,
+        )
 
-        with zipfile.ZipFile(TEMPLATES / "hk_hotel_template.docx") as source_zip:
-            signature = source_zip.read("word/media/image6.png")
-        page.draw_rect(fitz.Rect(432, 396, 555, 480), color=border, fill=(1, 1, 1), width=0.6, overlay=True)
-        page.insert_image(fitz.Rect(436, 400, 551, 476), stream=signature, keep_proportion=True, overlay=True)
+        page.draw_rect(
+            signature_area, color=border, fill=(1, 1, 1), width=0.6, overlay=True
+        )
+        for signature_bbox, signature_bytes in preserved_signature_images:
+            page.insert_image(
+                signature_bbox,
+                stream=signature_bytes,
+                keep_proportion=False,
+                overlay=True,
+            )
 
-        page.insert_text((43, 506), "Remarks :", fontsize=7.0, fontname=bold, color=black, overlay=True)
+        page.insert_text(
+            (43, 506),
+            "Remarks :",
+            fontsize=7.0,
+            fontname=bold,
+            color=black,
+            overlay=True,
+        )
         page.insert_textbox(
             fitz.Rect(43, 518, 555, 552),
             str(context.get("payment_statement_vi", "")),
@@ -201,7 +376,14 @@ def _paint_hk_hotel_lower_block(pdf_path: Path, context: dict[str, Any]) -> None
             align=fitz.TEXT_ALIGN_LEFT,
             overlay=True,
         )
-        page.insert_text((43, 556), f"Danh sách khách: {context.get('client', '')}", fontsize=6.4, fontname=bold, color=black, overlay=True)
+        page.insert_text(
+            (43, 556),
+            f"Danh sách khách: {context.get('client', '')}",
+            fontsize=6.4,
+            fontname=bold,
+            color=black,
+            overlay=True,
+        )
         page.insert_textbox(
             fitz.Rect(43, 566, 555, 584),
             str(context.get("special_requests_vi", "")),

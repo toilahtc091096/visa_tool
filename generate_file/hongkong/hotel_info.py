@@ -8,8 +8,7 @@ from typing import Any
 
 from jinja2 import Environment
 
-from generate_file.hongkong._common import TEMPLATES, render_pdf
-
+from generate_file.hongkong._common_bk import TEMPLATES, render_pdf
 
 HOTELS = (
     {
@@ -47,26 +46,45 @@ def _clip(text: str, limit: int) -> str:
 def _is_default_hotel(name: str, address: str) -> bool:
     normalized_name = re.sub(r"[^A-Z0-9]", "", name.upper())
     normalized_address = re.sub(r"[^A-Z0-9]", "", address.upper())
-    return (not normalized_name and not normalized_address) or normalized_name == "HARBOURGRANDKOWLOON" \
-        or normalized_address in {"20TAKFUNGSTHUNGHOMKOWLOON", "20TAKFUNGSTREETWHAMPOAGARDENHUNGHOMKOWLOON"}
+    return (
+        (not normalized_name and not normalized_address)
+        or normalized_name == "HARBOURGRANDKOWLOON"
+        or normalized_address
+        in {"20TAKFUNGSTHUNGHOMKOWLOON", "20TAKFUNGSTREETWHAMPOAGARDENHUNGHOMKOWLOON"}
+    )
 
 
 def render_hotel_output_pdf(payload: dict[str, Any], output_dir: str | Path) -> str:
     """Render an HK hotel confirmation with the case stay and one of two hotel profiles."""
     first = payload["first"]
     end = payload["end"]
-    names = [str(name).strip().upper() for name in payload.get("names", []) if str(name).strip()]
+    names = [
+        str(name).strip().upper()
+        for name in payload.get("names", [])
+        if str(name).strip()
+    ]
     if not isinstance(first, date) or not isinstance(end, date) or end <= first:
         raise ValueError("Ngày nhận/trả phòng không hợp lệ")
     if not names:
         raise ValueError("Thiếu tên khách trong xác nhận khách sạn")
 
     supplied_hotel = payload.get("hotel") or {}
-    supplied_name = str(supplied_hotel.get("name") or payload.get("hotel_name") or "").strip()
-    supplied_address = str(supplied_hotel.get("address") or payload.get("hotel_address") or "").strip()
-    known_hotel = next((profile for profile in HOTELS if supplied_name.casefold() == profile["name"].casefold()
-                        or re.sub(r"[^A-Z0-9]", "", supplied_address.upper()) ==
-                        re.sub(r"[^A-Z0-9]", "", profile["address"].upper())), None)
+    supplied_name = str(
+        supplied_hotel.get("name") or payload.get("hotel_name") or ""
+    ).strip()
+    supplied_address = str(
+        supplied_hotel.get("address") or payload.get("hotel_address") or ""
+    ).strip()
+    known_hotel = next(
+        (
+            profile
+            for profile in HOTELS
+            if supplied_name.casefold() == profile["name"].casefold()
+            or re.sub(r"[^A-Z0-9]", "", supplied_address.upper())
+            == re.sub(r"[^A-Z0-9]", "", profile["address"].upper())
+        ),
+        None,
+    )
     if _is_default_hotel(supplied_name, supplied_address):
         hotel = random.choice(HOTELS).copy()
     elif known_hotel:
@@ -74,14 +92,22 @@ def render_hotel_output_pdf(payload: dict[str, Any], output_dir: str | Path) -> 
     else:
         hotel = HOTELS[0].copy()
         hotel.update(supplied_hotel)
-        hotel["name"] = supplied_hotel.get("name") or payload.get("hotel_name") or hotel["name"]
-        hotel["address"] = supplied_hotel.get("address") or payload.get("hotel_address") or hotel["address"]
+        hotel["name"] = (
+            supplied_hotel.get("name") or payload.get("hotel_name") or hotel["name"]
+        )
+        hotel["address"] = (
+            supplied_hotel.get("address")
+            or payload.get("hotel_address")
+            or hotel["address"]
+        )
         for key in ("phone", "name_cn", "address_cn", "room_type", "promotion"):
             if payload.get(f"hotel_{key}"):
                 hotel[key] = payload[f"hotel_{key}"]
 
     cancel_day = first - timedelta(days=2)
-    hotel_address = re.sub(r"\bWHAMPOA GARDEN,?\s*", "", str(hotel["address"]), flags=re.IGNORECASE)
+    hotel_address = re.sub(
+        r"\bWHAMPOA GARDEN,?\s*", "", str(hotel["address"]), flags=re.IGNORECASE
+    )
     hotel_address = re.sub(r"\s+STREET\b", " St", hotel_address, flags=re.IGNORECASE)
     hotel_name = str(hotel["name"]).title()
     hotel_name_cn = hotel.get("name_cn", HOTELS[0]["name_cn"])
@@ -159,11 +185,19 @@ def render_hotel_output_pdf(payload: dict[str, Any], output_dir: str | Path) -> 
         f"như là Vắng Mặt và sẽ phải trả một khoản tiền là {context['cancel_fee']}% giá trị đặt phòng "
         f"(Quy định của khách sạn)."
     )
-    context['cancellation_vi'] = cancellation_vi
-    context['benefits'] = context['benefits']
-    context['number_of_children'] = context['children']
+    context["cancellation_vi"] = cancellation_vi
+    context["benefits"] = context["benefits"]
+    context["number_of_children"] = context["children"]
     context["special_requests_vi"] = (
         "Tất cả Yêu Cầu Đặc Biệt được đáp ứng tùy theo khả năng của khách sạn khi khách hàng nhận phòng."
     )
     env = Environment(autoescape=True)
-    return str(render_pdf(TEMPLATES / "hk_hotel_template.docx", context, Path(output_dir), "ht_hk", env))
+    return str(
+        render_pdf(
+            TEMPLATES / "hk_hotel_template.docx",
+            context,
+            Path(output_dir),
+            "ht_hk",
+            env,
+        )
+    )
